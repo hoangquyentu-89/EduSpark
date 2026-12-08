@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 3D: Ứng Dụng Đạo Hàm</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D Simulations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Chart.js for 2D Graphing -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- MathJax for rendering Mathematical Formulas -->
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Montserrat', sans-serif;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden;
+            background: 
+                radial-gradient(circle at 15% 50%, rgba(16, 185, 129, 0.15), transparent 35%),
+                radial-gradient(circle at 85% 30%, rgba(59, 130, 246, 0.15), transparent 35%),
+                linear-gradient(135deg, #020617 0%, #0f172a 100%);
+            color: #f8fafc;
+        }
+
+        /* Glassmorphism */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1.25rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 0 1px rgba(255,255,255,0.2);
+        }
+
+        .glass-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+        .glass-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+        .glass-btn.active {
+            background: linear-gradient(135deg, #2563eb, #3b82f6);
+            border-color: #60a5fa;
+            font-weight: 700;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+        }
+
+        /* Sliders */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -7px;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+
+        /* 3D Canvas */
+        #stage-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1; 
+        }
+
+        #ui-layer {
+            position: relative;
+            z-index: 10;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            pointer-events: none; 
+        }
+        
+        .pointer-events-auto { pointer-events: auto; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+
+        /* Nút Sub-tab Lý thuyết/Quiz */
+        .sub-tab-btn {
+            color: #94a3b8; border-bottom: 2px solid transparent; transition: all 0.2s;
+        }
+        .sub-tab-btn.active {
+            color: #38bdf8; border-bottom-color: #38bdf8; font-weight: bold;
+        }
+        
+        .math-block {
+            background: rgba(0,0,0,0.3);
+            border-left: 3px solid #38bdf8;
+            padding: 10px;
+            border-radius: 0 8px 8px 0;
+            font-family: serif;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="stage-container"></div>
+
+    <div id="ui-layer" class="p-3 md:p-5 max-w-[1800px] mx-auto w-full">
+        
+        <!-- Header -->
+        <header class="flex flex-wrap justify-between items-center mb-4 pointer-events-auto gap-4">
+            <div class="glass-panel px-6 py-2 flex items-center gap-4">
+                <div class="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center border border-blue-400">
+                    <i class="fa-solid fa-atom text-blue-400 text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg md:text-xl font-bold tracking-wide uppercase text-white drop-shadow-lg">Bài 5: Ứng dụng đạo hàm</h1>
+                    <p class="text-xs text-blue-200">Giải quyết vấn đề thực tiễn (Sát SGK Toán 12)</p>
+                </div>
+            </div>
+            
+            <nav class="glass-panel p-2 flex gap-2 overflow-x-auto">
+                <button onclick="switchTab('physics')" id="btn-physics" class="glass-btn active px-4 py-2 rounded-xl flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-rocket"></i> <span class="text-sm">1. Tốc độ thay đổi (VD 1)</span>
+                </button>
+                <button onclick="switchTab('economics')" id="btn-economics" class="glass-btn px-4 py-2 rounded-xl flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-chart-pie"></i> <span class="text-sm">2. Tối ưu Kinh tế (VD 7)</span>
+                </button>
+                <button onclick="switchTab('geometry')" id="btn-geometry" class="glass-btn px-4 py-2 rounded-xl flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-cube"></i> <span class="text-sm">3. Tối ưu Hình học (VD 5)</span>
+                </button>
+                <button onclick="switchTab('boat')" id="btn-boat" class="glass-btn px-4 py-2 rounded-xl flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-person-swimming"></i> <span class="text-sm">4. Bài toán qua sông (LT 2)</span>
+                </button>
+            </nav>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="flex-1 flex flex-col lg:flex-row gap-5 min-h-0 pointer-events-none">
+            
+            <!-- Left Panel: Điều khiển & Đồ thị -->
+            <aside class="w-full lg:w-[450px] flex flex-col gap-5 shrink-0 pointer-events-auto">
+                
+                <div class="glass-panel p-5 flex flex-col gap-4 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -mr-10 -mt-10"></div>
+                    <div id="controls-container">
+                        <!-- Controls injected here -->
+                    </div>
+                </div>
+
+                <div class="glass-panel p-4 flex-1 flex flex-col min-h-[320px] relative">
+                    <div class="text-sm font-semibold text-slate-300 mb-2 flex justify-between items-center">
+                        <span><i class="fa-solid fa-chart-line mr-2 text-sky-400"></i>Mô phỏng Đồ thị</span>
+                    </div>
+                    <div class="flex-1 relative w-full h-full">
+                        <canvas id="mathChart"></canvas>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Center: 3D Viewport -->
+            <div class="flex-1 relative pointer-events-none flex flex-col justify-end items-center pb-8">
+                <div class="glass-panel px-6 py-2 pointer-events-auto bg-black/40 inline-block text-center border-white/10 shadow-xl backdrop-blur-md">
+                    <i class="fa-solid fa-arrows-up-down-left-right text-sky-400 mr-2"></i>
+                    <span class="text-slate-200 text-sm font-medium">Kéo chuột giữa màn hình để xoay mô hình 3D</span>
+                </div>
+            </div>
+
+            <!-- Right Panel: Sách giáo khoa & Quiz -->
+            <aside class="w-full lg:w-[480px] glass-panel flex flex-col shrink-0 pointer-events-auto overflow-hidden">
+                
+                <!-- Sub-tabs -->
+                <div class="flex border-b border-slate-700/50 bg-slate-900/40">
+                    <button onclick="switchSubTab('theory')" id="sub-theory" class="sub-tab-btn active flex-1 py-3 text-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-book-open"></i> Lý thuyết SGK
+                    </button>
+                    <button onclick="switchSubTab('quiz')" id="sub-quiz" class="sub-tab-btn flex-1 py-3 text-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-clipboard-question"></i> Thực hành
+                    </button>
+                </div>
+
+                <!-- Theory Content -->
+                <div id="theory-content" class="p-5 overflow-y-auto flex-1 text-sm text-slate-200 leading-relaxed">
+                    <!-- Theory injected here -->
+                </div>
+
+                <!-- Quiz Content -->
+                <div id="quiz-content" class="p-5 overflow-y-auto flex-1 hidden flex-col">
+                    <h3 class="text-base font-bold text-amber-400 mb-3 border-b border-amber-500/30 pb-2">
+                        Kiểm tra & Nhận xét
+                    </h3>
+                    <div id="quiz-question" class="mb-4 text-slate-200"></div>
+                    <div id="quiz-options" class="flex flex-col gap-2"></div>
+                    <div id="feedback-box" class="mt-4 p-4 rounded-xl hidden border bg-slate-900/80 backdrop-blur-md"></div>
+                </div>
+
+            </aside>
+
+        </main>
+    </div>
+
+    <script>
+        // --- DATA THEO ĐÚNG SGK TOÁN 12 ---
+        const labData = {
+            physics: {
+                title: "Ví dụ 1 (Trang 34): Tốc độ thay đổi",
+                controlHTML: `
+                    <div class="text-sky-300 font-bold mb-1">Phương trình chuyển động:</div>
+                    <div class="text-white text-lg mb-4 text-center bg-black/30 py-2 rounded">\\( h(t) = 2 + v_0 t - 4.9t^2 \\)</div>
+                    <label class="text-sm text-slate-300 flex justify-between mb-1">Thay đổi Vận tốc ném \\( v_0 \\) (m/s): <span id="val-v0" class="text-white font-bold">24.5</span></label>
+                    <input type="range" min="10" max="40" step="0.5" value="24.5" oninput="updatePhysics(this.value)">
+                    <div class="text-sm text-slate-400 mt-3">Đạo hàm (vận tốc tức thời):<br>\\( v(t) = h'(t) = v_0 - 9.8t \\)</div>
+                `,
+                theoryHTML: `
+                    <h4 class="text-sky-400 font-bold text-base mb-2">1. Ý nghĩa cơ học của đạo hàm</h4>
+                    <p class="mb-2">Theo SGK, tốc độ thay đổi tức thời của đại lượng \\( s=f(t) \\) tại thời điểm \\( t \\) là đạo hàm \\( f'(t) \\).</p>
+                    <ul class="list-disc pl-5 mb-4 text-slate-300">
+                        <li class="mb-1">Vận tốc tức thời của vật chuyển động: <b>\\( v(t) = s'(t) \\)</b></li>
+                        <li>Nếu vật được ném lên, khi chạm tới độ cao lớn nhất, vận tốc sẽ giảm về 0 trước khi rơi xuống. Nghĩa là <b>\\( h'(t) = 0 \\)</b>.</li>
+                    </ul>
+                    <div class="math-block">
+                        <b>Ví dụ 1 (SGK):</b><br>
+                        Độ cao của vật: \\( h(t) = 2 + 24.5t - 4.9t^2 \\)<br>
+                        Vận tốc: \\( v(t) = h'(t) = 24.5 - 9.8t \\)<br>
+                        Vật đạt độ cao lớn nhất khi \\( v(t) = 0 \\)<br>
+                        \\( \\Rightarrow 24.5 - 9.8t = 0 \\Rightarrow t = 2.5 \\text{ (giây)} \\)<br>
+                        Độ cao lớn nhất: \\( h(2.5) = 32.625 \\text{ (m)} \\)
+                    </div>
+                `,
+                quizQuestion: "Quan sát đồ thị bên trái, khi thay đổi vận tốc ném $v_0$, đường thẳng đạo hàm (vận tốc $v(t)$ màu đỏ) cắt trục hoành tại thời điểm nào?",
+                options: [
+                    "Tại thời điểm vật bắt đầu rơi",
+                    "Tại thời điểm vật chạm đất",
+                    "Tại thời điểm vật đạt độ cao cực đại (h lớn nhất)",
+                    "Tại thời điểm t = 0"
+                ],
+                correct: 2,
+                feedback: "Chính xác! Khi đường thẳng đạo hàm cắt trục hoành (tức $v(t) = h'(t) = 0$), đó chính là điểm cực trị của hàm số. Vật dừng lại trên không trung trong chớp mắt trước khi rơi xuống."
+            },
+            economics: {
+                title: "Ví dụ 7 (Trang 38): Tối ưu Lợi nhuận",
+                controlHTML: `
+                    <div class="text-emerald-300 font-bold mb-1">Hàm Lợi nhuận P(x):</div>
+                    <div class="text-white mb-4 text-center bg-black/30 py-2 rounded text-sm">\\( P(x) = -0.3x^3 + 36x^2 - C\\cdot x - 48000 \\)</div>
+                    <label class="text-sm text-slate-300 flex justify-between mb-1">Thay đổi chi phí biến đổi C: <span id="val-cost" class="text-white font-bold">1800</span></label>
+                    <input type="range" min="1000" max="2500" step="50" value="1800" oninput="updateEconomics(this.value)">
+                    <div class="text-sm text-slate-400 mt-3">Đạo hàm (Lợi nhuận biên):<br>\\( P'(x) = -0.9x^2 + 72x - C \\)</div>
+                `,
+                theoryHTML: `
+                    <h4 class="text-emerald-400 font-bold text-base mb-2">2. Một số khái niệm Kinh tế</h4>
+                    <ul class="list-disc pl-5 mb-4 text-slate-300 space-y-2">
+                        <li><b>Hàm chi phí $C(x)$:</b> Tổng chi phí để sản xuất $x$ đơn vị. Đạo hàm $C'(x)$ gọi là <i>chi phí biên</i>.</li>
+                        <li><b>Hàm doanh thu $R(x)$:</b> Tổng doanh thu bán $x$ đơn vị. Đạo hàm $R'(x)$ gọi là <i>doanh thu biên</i>.</li>
+                        <li><b>Hàm lợi nhuận $P(x)$:</b> Bằng Doanh thu trừ Chi phí. $P(x) = R(x) - C(x)$. Đạo hàm $P'(x)$ gọi là <i>lợi nhuận biên</i>.</li>
+                    </ul>
+                    <div class="math-block">
+                        <b>Giải Ví dụ 7 (SGK):</b><br>
+                        Khảo sát \\( P(x) = -0.3x^3 + 36x^2 + 1800x - 48000 \\)<br>
+                        \\( P'(x) = -0.9x^2 + 72x + 1800 \\)<br>
+                        Cho \\( P'(x) = 0 \\Rightarrow x = 100 \\text{ (nhận)} \\) hoặc \\( x = -20 \\text{ (loại)} \\).<br>
+                        Lập Bảng biến thiên, ta thấy hàm số đạt cực đại tại \\( x = 100 \\).<br>
+                        Lợi nhuận lớn nhất: \\( P(100) = 192000 \\text{ (nghìn đồng)} \\).
+                    </div>
+                `,
+                quizQuestion: "Theo Bảng biến thiên trong SGK, nếu công ty sản xuất vượt quá x = 100 chiếc (ví dụ x = 120), thì lợi nhuận sẽ như thế nào?",
+                options: [
+                    "Tiếp tục tăng vì bán được nhiều hơn",
+                    "Giảm xuống vì P'(x) < 0 khi x > 100",
+                    "Giữ nguyên ở mức 192 triệu",
+                    "Công ty bắt đầu bị lỗ ngay lập tức"
+                ],
+                correct: 1,
+                feedback: "Đúng! Khi $x > 100$, đạo hàm $P'(x)$ mang dấu âm (lợi nhuận biên âm), nghĩa là chi phí sản xuất thêm lớn hơn doanh thu thu về. Đồ thị hàm $P(x)$ lúc này đang đi xuống."
+            },
+            geometry: {
+                title: "Ví dụ 5 (Trang 37): Tối ưu Hình học",
+                controlHTML: `
+                    <div class="text-amber-300 font-bold mb-1">Tổng diện tích bề mặt S(r):</div>
+                    <div class="text-white text-sm mb-4 text-center bg-black/30 py-2 rounded">\\( S(r) = 2\\pi r^2 + \\frac{2000}{r} \\)</div>
+                    <label class="text-sm text-slate-300 flex justify-between mb-1">Thay đổi bán kính đáy r (cm): <span id="val-r" class="text-white font-bold">5.42</span></label>
+                    <input type="range" min="2" max="15" step="0.1" value="5.42" oninput="updateGeometry(this.value)">
+                    <div class="text-sm text-slate-400 mt-3">Đạo hàm diện tích theo r:<br>\\( S'(r) = 4\\pi r - \\frac{2000}{r^2} \\)</div>
+                `,
+                theoryHTML: `
+                    <h4 class="text-amber-400 font-bold text-base mb-2">3. Bài toán Tối ưu hóa trong Hình học</h4>
+                    <p class="mb-2">Mục tiêu: Tìm kích thước để diện tích vật liệu sản xuất (diện tích toàn phần) là nhỏ nhất trong khi thể tích không đổi.</p>
+                    <div class="math-block text-sm">
+                        <b>Giải Ví dụ 5 (SGK):</b><br>
+                        Thể tích hộp \\( V = 1000 \\text{ cm}^3 \\).<br>
+                        Gọi \\( r \\) là bán kính đáy, \\( h \\) là chiều cao.<br>
+                        Ta có: \\( V = \\pi r^2 h = 1000 \\Rightarrow h = \\frac{1000}{\\pi r^2} \\)<br>
+                        Diện tích toàn phần: \\( S(r) = 2\\pi r^2 + 2\\pi rh = 2\\pi r^2 + \\frac{2000}{r} \\)<br>
+                        Đạo hàm: \\( S'(r) = 4\\pi r - \\frac{2000}{r^2} \\)<br>
+                        \\( S'(r) = 0 \\Leftrightarrow 4\\pi r^3 = 2000 \\Rightarrow r = \\sqrt[3]{\\frac{500}{\\pi}} \\approx 5.42 \\text{ (cm)} \\)<br>
+                        Từ Bảng biến thiên, ta thấy \\( S(r) \\) đạt GTNN tại \\( r \\approx 5.42 \\).
+                    </div>
+                `,
+                quizQuestion: "Tại sao khi bán kính $r$ tăng lên quá mức (ví dụ $r = 10$), tổng diện tích $S(r)$ lại tăng vọt lên dù hộp lùn đi (chiều cao h giảm)?",
+                options: [
+                    "Vì diện tích xung quanh tăng lên.",
+                    "Vì diện tích của 2 hình tròn đáy (tỉ lệ với $r^2$) tăng lên quá nhanh, bù trừ mất phần giảm của diện tích xung quanh.",
+                    "Vì thể tích V tăng lên.",
+                    "Bởi vì đạo hàm S'(r) < 0."
+                ],
+                correct: 1,
+                feedback: "Rất giỏi! Khi $r > 5.42$, đạo hàm $S'(r) > 0$. Lúc này, dù chiều cao $h$ bị ép thấp xuống làm giảm diện tích xung quanh, nhưng diện tích hai hình tròn đáy ($2\\pi r^2$) lại tăng quá nhanh (theo bậc 2), khiến tổng diện tích tốn kém hơn."
+            },
+            boat: {
+                title: "Luyện tập 2 (Trang 38): Tối ưu Thời gian",
+                controlHTML: `
+                    <div class="text-indigo-300 font-bold mb-1">Tổng thời gian T(x):</div>
+                    <div class="text-white text-sm mb-4 text-center bg-black/30 py-2 rounded">\\( T(x) = \\frac{\\sqrt{x^2 + 9}}{6} + \\frac{8 - x}{8} \\)</div>
+                    <label class="text-sm text-slate-300 flex justify-between mb-1">Điểm đến D cách C đoạn x (km): <span id="val-x" class="text-white font-bold">3.4</span></label>
+                    <input type="range" min="0" max="8" step="0.1" value="3.4" oninput="updateBoat(this.value)">
+                    <div class="text-sm text-slate-400 mt-3 text-center">x = 0: Chèo ngang sông (C)<br>x = 8: Chèo thẳng một mạch đến (B)</div>
+                `,
+                theoryHTML: `
+                    <h4 class="text-indigo-400 font-bold text-base mb-2">4. Bài toán tối ưu thời gian</h4>
+                    <p class="mb-2">Tìm lộ trình để thời gian di chuyển là nhỏ nhất, cân bằng giữa việc chèo thuyền (đường ngắn hơn nhưng vận tốc chậm) và chạy bộ (đường vòng nhưng vận tốc nhanh).</p>
+                    <div class="math-block text-sm">
+                        <b>Giải Luyện tập 2 (SGK):</b><br>
+                        Gọi \\( x \\) là khoảng cách từ C đến D (km), \\( 0 \\le x \\le 8 \\).<br>
+                        Quãng đường chèo thuyền AD: \\( \\sqrt{3^2 + x^2} = \\sqrt{x^2 + 9} \\)<br>
+                        Quãng đường chạy bộ DB: \\( 8 - x \\)<br>
+                        Thời gian: \\( T(x) = \\frac{\\sqrt{x^2 + 9}}{6} + \\frac{8 - x}{8} \\)<br>
+                        Đạo hàm: \\( T'(x) = \\frac{x}{6\\sqrt{x^2 + 9}} - \\frac{1}{8} \\)<br>
+                        \\( T'(x) = 0 \\Leftrightarrow \\frac{x}{6\\sqrt{x^2 + 9}} = \\frac{1}{8} \\Rightarrow 8x = 6\\sqrt{x^2 + 9} \\)<br>
+                        \\( \\Leftrightarrow 64x^2 = 36(x^2 + 9) \\Rightarrow 28x^2 = 324 \\Rightarrow x = \\frac{9}{\\sqrt{7}} \\approx 3.4 \\text{ (km)} \\)<br>
+                        Lập bảng biến thiên trên \\( [0; 8] \\), ta thấy \\( T(x) \\) đạt Giá trị nhỏ nhất tại \\( x \\approx 3.4 \\).
+                    </div>
+                `,
+                quizQuestion: "Quan sát mô hình và đồ thị, điều gì xảy ra nếu anh An chọn chèo thuyền thẳng một mạch từ điểm xuất phát A đến tận đích B (tức là chọn x = 8)?",
+                options: [
+                    "Thời gian là ngắn nhất vì đi theo đường chim bay luôn là tối ưu nhất.",
+                    "Thời gian là lâu nhất vì anh phải chèo thuyền (vận tốc rất chậm) trên toàn bộ quãng đường dài.",
+                    "Thời gian bằng với việc chèo ngang sang điểm C rồi chạy bộ.",
+                    "Anh An không thể chèo thẳng đến B vì nước sông chảy xiết đẩy anh đi."
+                ],
+                correct: 1,
+                feedback: "Chính xác! Dù đi đường chim bay (x=8) là ngắn nhất về mặt khoảng cách, nhưng do vận tốc chèo thuyền (6km/h) chậm hơn chạy bộ (8km/h), việc chèo thuyền quãng đường dài sẽ khiến tổng thời gian lớn hơn so với việc anh chèo chéo một đoạn rồi lên bờ chạy bộ bù lại."
+            }
+        };
+
+        // --- GLOBAL VARIABLES ---
+        let currentTab = 'physics';
+        let currentSubTab = 'theory';
+        let chartInstance = null;
+        
+        // --- THREE.JS INIT ---
+        const stage = document.getElementById('stage-container');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        stage.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.5;
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 20, 10);
+        scene.add(dirLight);
+
+        const gridHelper = new THREE.GridHelper(30, 30, 0x3b82f6, 0xffffff);
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.1;
+        gridHelper.position.y = -5;
+        scene.add(gridHelper);
+
+        let currentModel = new THREE.Group();
+        scene.add(currentModel);
+
+        // --- 3D BUILDERS ---
+        function buildPhysics3D(v0) {
+            currentModel.clear();
+            controls.autoRotate = false; 
+            camera.position.set(0, 5, 25);
+            
+            const material = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 3 });
+            const points = [];
+            for (let t = 0; t <= v0/4.9 * 1.2; t += 0.1) {
+                let h = 2 + v0 * t - 4.9 * t * t;
+                if(h >= 0) points.push(new THREE.Vector3(t*3 - 10, h/2 - 5, 0)); // Scale for view
+            }
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const line = new THREE.Line(geometry, material);
+            currentModel.add(line);
+
+            const t_max = v0 / 9.8;
+            const h_max = 2 + v0*t_max - 4.9*t_max*t_max;
+            
+            const ballMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.5, roughness: 0.2 });
+            const ball = new THREE.Mesh(new THREE.SphereGeometry(0.8, 32, 32), ballMat);
+            ball.position.set(t_max*3 - 10, h_max/2 - 5, 0);
+            currentModel.add(ball);
+
+            // Ground line
+            const dashGeo = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(t_max*3 - 10, -5, 0), new THREE.Vector3(t_max*3 - 10, h_max/2 - 5, 0)
+            ]);
+            const dashLine = new THREE.Line(dashGeo, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.5, gapSize: 0.5 }));
+            dashLine.computeLineDistances();
+            currentModel.add(dashLine);
+        }
+
+        function buildGeometry3D(r) {
+            currentModel.clear();
+            controls.autoRotate = true;
+            camera.position.set(0, 5, 25);
+
+            let h = 1000 / (Math.PI * r * r); 
+            const scale = 0.5;
+            
+            const cylGeo = new THREE.CylinderGeometry(r * scale, r * scale, h * scale, 32);
+            const cylMat = new THREE.MeshPhysicalMaterial({ 
+                color: 0xf59e0b, transparent: true, opacity: 0.6, roughness: 0.2, transmission: 0.5
+            });
+            const cylinder = new THREE.Mesh(cylGeo, cylMat);
+            cylinder.position.y = (h*scale)/2 - 5; 
+            
+            const edges = new THREE.EdgesGeometry(cylGeo);
+            const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.8, transparent: true }));
+            cylinder.add(line);
+
+            currentModel.add(cylinder);
+        }
+
+        function buildBoat3D(x) {
+            currentModel.clear();
+            controls.autoRotate = false;
+            camera.position.set(0, 10, 15);
+            camera.lookAt(0, 0, 0);
+
+            // Tỉ lệ scale trục tọa độ
+            const scale = 1.5;
+            const startX = -4 * scale; 
+            
+            // Dòng sông (Màu xanh dương)
+            const riverGeo = new THREE.PlaneGeometry(12 * scale, 3 * scale);
+            const riverMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.6, side: THREE.DoubleSide });
+            const river = new THREE.Mesh(riverGeo, riverMat);
+            river.rotation.x = -Math.PI / 2;
+            currentModel.add(river);
+
+            // Bờ sông bên chạy bộ (Màu xanh lá)
+            const landGeo = new THREE.PlaneGeometry(12 * scale, 2 * scale);
+            const landMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+            const land = new THREE.Mesh(landGeo, landMat);
+            land.rotation.x = -Math.PI / 2;
+            land.position.z = -2.5 * scale;
+            currentModel.add(land);
+
+            // Điểm A (Xuất phát)
+            const ptA = new THREE.Vector3(startX, 0, 1.5 * scale);
+            // Điểm C (Đối diện A)
+            const ptC = new THREE.Vector3(startX, 0, -1.5 * scale);
+            // Điểm B (Đích)
+            const ptB = new THREE.Vector3(startX + 8 * scale, 0, -1.5 * scale);
+            // Điểm D (Cập bến)
+            const ptD = new THREE.Vector3(startX + x * scale, 0, -1.5 * scale);
+
+            // Hàm vẽ quả cầu đánh dấu điểm
+            const createPoint = (pos, color) => {
+                const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.25), new THREE.MeshBasicMaterial({ color: color }));
+                mesh.position.copy(pos);
+                return mesh;
+            };
+
+            currentModel.add(createPoint(ptA, 0xffffff)); // A
+            currentModel.add(createPoint(ptB, 0xf59e0b)); // B đích
+            currentModel.add(createPoint(ptC, 0x94a3b8)); // C tham chiếu
+            currentModel.add(createPoint(ptD, 0xef4444)); // D cập bến
+
+            // Quãng đường chèo thuyền AD (Đường nét liền cam)
+            const adGeo = new THREE.BufferGeometry().setFromPoints([ptA, ptD]);
+            const adLine = new THREE.Line(adGeo, new THREE.LineBasicMaterial({ color: 0xf97316, linewidth: 4 }));
+            currentModel.add(adLine);
+
+            // Quãng đường chạy bộ DB (Đường nét liền xanh lá)
+            const dbGeo = new THREE.BufferGeometry().setFromPoints([ptD, ptB]);
+            const dbLine = new THREE.Line(dbGeo, new THREE.LineBasicMaterial({ color: 0x22c55e, linewidth: 4 }));
+            currentModel.add(dbLine);
+
+            // Đường AC tham chiếu (Nét đứt)
+            const acGeo = new THREE.BufferGeometry().setFromPoints([ptA, ptC]);
+            const acLine = new THREE.Line(acGeo, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.2, gapSize: 0.2 }));
+            acLine.computeLineDistances();
+            currentModel.add(acLine);
+        }
+
+        // --- CHART INIT ---
+        function initChart() {
+            const ctx = document.getElementById('mathChart').getContext('2d');
+            Chart.defaults.color = '#94a3b8';
+            Chart.defaults.font.family = 'Montserrat';
+            
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'Hàm số f(x)', data: [], borderColor: '#38bdf8', backgroundColor: 'rgba(56, 189, 248, 0.1)', borderWidth: 3, tension: 0.4, fill: true, pointRadius: 0 },
+                        { label: 'Đạo hàm f\'(x)', data: [], borderColor: '#ef4444', borderDash: [5, 5], borderWidth: 2, tension: 0.4, pointRadius: 0 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: { grid: { color: 'rgba(255,255,255,0.05)' } },
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' } }
+                    },
+                    plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } }
+                }
+            });
+        }
+
+        // --- UPDATE LOGIC ---
+        function updatePhysics(v0) {
+            v0 = parseFloat(v0);
+            document.getElementById('val-v0').innerText = v0;
+            buildPhysics3D(v0);
+
+            let labels = [], dataH = [], dataV = [];
+            let t_end = (v0 + Math.sqrt(v0*v0 - 4*(-4.9)*2)) / 9.8; 
+            for(let t=0; t<=t_end; t+=0.1) {
+                labels.push(t.toFixed(1));
+                dataH.push(2 + v0*t - 4.9*t*t);
+                dataV.push(v0 - 9.8*t);
+            }
+            updateChartData(labels, dataH, dataV, 'Độ cao h(t)', 'Vận tốc v(t)');
+        }
+
+        function updateEconomics(cost) {
+            cost = parseFloat(cost);
+            document.getElementById('val-cost').innerText = cost;
+            currentModel.clear(); 
+            
+            // Add a simple 3D Bar chart representation
+            const barGeo = new THREE.BoxGeometry(4, cost/100, 4);
+            const barMat = new THREE.MeshStandardMaterial({color: 0x10b981});
+            const bar = new THREE.Mesh(barGeo, barMat);
+            bar.position.y = cost/200 - 5;
+            currentModel.add(bar);
+            controls.autoRotate = true;
+
+            let labels = [], dataP = [], dataDp = [];
+            for(let x=0; x<=140; x+=5) {
+                labels.push(x);
+                let p = -0.3*Math.pow(x,3) + 36*Math.pow(x,2) - cost*x - 48000;
+                let dp = -0.9*Math.pow(x,2) + 72*x - cost;
+                dataP.push(p);
+                dataDp.push(dp * 100); // Scale down derivative for view
+            }
+            updateChartData(labels, dataP, dataDp, 'Lợi nhuận P(x)', "Lợi nhuận biên P'(x) (x100)");
+        }
+
+        function updateGeometry(r) {
+            r = parseFloat(r);
+            document.getElementById('val-r').innerText = r;
+            buildGeometry3D(r);
+
+            let labels = [], dataS = [], dataDs = [];
+            for(let x=2; x<=15; x+=0.5) {
+                labels.push(x.toFixed(1));
+                let s = 2*Math.PI*x*x + 2000/x;
+                let ds = 4*Math.PI*x - 2000/(x*x);
+                dataS.push(s);
+                dataDs.push(ds * 10); 
+            }
+            updateChartData(labels, dataS, dataDs, 'Diện tích S(r)', "Đạo hàm S'(r) (x10)");
+        }
+
+        function updateBoat(x) {
+            x = parseFloat(x);
+            document.getElementById('val-x').innerText = x.toFixed(1);
+            buildBoat3D(x);
+
+            let labels = [], dataT = [], dataDt = [];
+            for(let i=0; i<=8; i+=0.5) {
+                labels.push(i.toFixed(1));
+                let t = Math.sqrt(i*i + 9)/6 + (8-i)/8;
+                let dt = i / (6*Math.sqrt(i*i + 9)) - 1/8;
+                dataT.push(t);
+                // Nhân hệ số đạo hàm để đồ thị dễ nhìn hơn trên cùng thang đo
+                dataDt.push(dt * 5); 
+            }
+            updateChartData(labels, dataT, dataDt, 'Thời gian T(x) (giờ)', "Đạo hàm T'(x) (x5)");
+        }
+
+        function updateChartData(labels, data1, data2, label1, label2) {
+            chartInstance.data.labels = labels;
+            chartInstance.data.datasets[0].data = data1;
+            chartInstance.data.datasets[0].label = label1;
+            chartInstance.data.datasets[1].data = data2;
+            chartInstance.data.datasets[1].label = label2;
+            chartInstance.update();
+        }
+
+        // --- NAVIGATION ---
+        function switchTab(tabId) {
+            currentTab = tabId;
+            const data = labData[tabId];
+
+            document.querySelectorAll('.glass-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('btn-' + tabId).classList.add('active');
+
+            document.getElementById('controls-container').innerHTML = data.controlHTML;
+            document.getElementById('theory-content').innerHTML = data.theoryHTML;
+            
+            // Build Quiz
+            let quizHTML = '';
+            data.options.forEach((opt, idx) => {
+                quizHTML += `
+                    <div class="cursor-pointer border border-slate-600 rounded-lg p-3 text-sm text-slate-200 hover:bg-slate-700/50 transition-colors" onclick="checkAnswer(this, ${idx})">
+                        <b>${String.fromCharCode(65+idx)}.</b> ${opt}
+                    </div>
+                `;
+            });
+            document.getElementById('quiz-question').innerText = data.quizQuestion;
+            document.getElementById('quiz-options').innerHTML = quizHTML;
+            document.getElementById('feedback-box').classList.add('hidden');
+
+            if(tabId === 'physics') updatePhysics(24.5);
+            if(tabId === 'economics') updateEconomics(1800);
+            if(tabId === 'geometry') updateGeometry(5.42);
+            if(tabId === 'boat') updateBoat(3.4);
+
+            if(window.MathJax) MathJax.typesetPromise();
+        }
+
+        function switchSubTab(subId) {
+            currentSubTab = subId;
+            document.querySelectorAll('.sub-tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('sub-' + subId).classList.add('active');
+
+            document.getElementById('theory-content').style.display = subId === 'theory' ? 'block' : 'none';
+            document.getElementById('quiz-content').style.display = subId === 'quiz' ? 'flex' : 'none';
+        }
+
+        function checkAnswer(el, idx) {
+            const data = labData[currentTab];
+            const feedback = document.getElementById('feedback-box');
+            
+            // Highlight answer
+            Array.from(el.parentElement.children).forEach(child => {
+                child.style.pointerEvents = 'none';
+                child.classList.remove('bg-emerald-900/50', 'border-emerald-500', 'bg-rose-900/50', 'border-rose-500');
+            });
+
+            feedback.classList.remove('hidden');
+            if (idx === data.correct) {
+                el.classList.add('bg-emerald-900/50', 'border-emerald-500');
+                feedback.className = 'mt-4 p-4 rounded-xl border border-emerald-500/50 bg-emerald-900/40 text-emerald-100 text-sm';
+                feedback.innerHTML = `<div class="font-bold mb-1"><i class="fa-solid fa-check text-emerald-400"></i> Lời giải đúng</div>${data.feedback}`;
+            } else {
+                el.classList.add('bg-rose-900/50', 'border-rose-500');
+                el.parentElement.children[data.correct].classList.add('bg-emerald-900/50', 'border-emerald-500');
+                feedback.className = 'mt-4 p-4 rounded-xl border border-rose-500/50 bg-rose-900/40 text-rose-100 text-sm';
+                feedback.innerHTML = `<div class="font-bold mb-1"><i class="fa-solid fa-xmark text-rose-400"></i> Xem lại nhé</div>${data.feedback}`;
+            }
+            if(window.MathJax) MathJax.typesetPromise();
+        }
+
+        // --- RENDER LOOP ---
+        window.onload = () => {
+            initChart();
+            switchTab('physics');
+            switchSubTab('theory');
+            animate();
+        };
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Phòng Thí Nghiệm Công Nghệ 10 - Hình Chiếu Phối Cảnh</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background-color: #0f172a; color: white; }
+        #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        
+        /* UI Layer Overlay */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; }
+        .pointer-events-auto { pointer-events: auto; }
+        
+        /* Architecture/Blueprint Theme */
+        .glass-panel { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 12px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6); }
+        .glass-btn { transition: all 0.3s ease; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.4); color: #7dd3fc; font-family: 'Inter', sans-serif; }
+        .glass-btn:hover { background: rgba(56, 189, 248, 0.3); border-color: rgba(14, 165, 233, 0.9); transform: translateY(-2px); box-shadow: 0 0 15px rgba(56, 189, 248, 0.4); color: white; }
+        .glass-btn.active { background: rgba(2, 132, 199, 0.6); border-color: #38bdf8; color: white; box-shadow: 0 0 20px rgba(56, 189, 248, 0.6); }
+        
+        /* Custom Sliders */
+        input[type=range] { -webkit-appearance: none; background: transparent; width: 100%; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%; background: #38bdf8; cursor: pointer; margin-top: -6px; box-shadow: 0 0 10px #38bdf8; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: rgba(255,255,255,0.2); border-radius: 2px; }
+        
+        .font-math { font-family: 'JetBrains Mono', monospace; }
+        
+        /* 3D Labels */
+        #labels-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .label-3d { position: absolute; transform: translate(-50%, -50%); background: rgba(2, 6, 23, 0.85); border: 1px solid rgba(56, 189, 248, 0.5); padding: 4px 10px; border-radius: 6px; font-weight: 600; font-size: 13px; text-align: center; white-space: nowrap; transition: opacity 0.2s; opacity: 0; color: #f8fafc; pointer-events: none; }
+        .label-3d.visible { opacity: 1; }
+
+        /* Quiz Overlay */
+        #quiz-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(2,6,23,0.9); backdrop-filter: blur(8px); z-index: 50; display: none; justify-content: center; align-items: center; pointer-events: auto; }
+        .quiz-option { transition: all 0.2s; cursor: pointer; }
+        .quiz-option:hover { background: rgba(56, 189, 248, 0.2); border-color: #38bdf8; }
+        .quiz-option.selected { background: rgba(2, 132, 199, 0.8); border-color: #7dd3fc; }
+        .quiz-option.correct { background: rgba(22, 163, 74, 0.8); border-color: #4ade80; }
+        .quiz-option.wrong { background: rgba(220, 38, 38, 0.8); border-color: #f87171; }
+        
+        /* Scrollbar */
+        .scroll-custom::-webkit-scrollbar { height: 6px; width: 6px; }
+        .scroll-custom::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); border-radius: 6px; }
+        .scroll-custom::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.5); border-radius: 6px; }
+        
+        /* Loading Screen */
+        #loader { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #0f172a; z-index: 99; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.8s; }
+        .spinner { width: 70px; height: 70px; border: 4px solid rgba(56, 189, 248, 0.1); border-radius: 50%; border-top-color: #38bdf8; animation: spin 1s linear infinite; box-shadow: 0 0 30px rgba(56, 189, 248, 0.3); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loader">
+        <div class="spinner mb-6"></div>
+        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-blue-500 tracking-widest">THIẾT LẬP BẢN VẼ...</h2>
+        <p class="text-sky-200 mt-2 text-sm opacity-70">Khởi tạo không gian Phối cảnh 3D</p>
+    </div>
+
+    <!-- WebGL Canvas -->
+    <div id="webgl-container"></div>
+    <div id="labels-container"></div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer" class="p-4 md:p-6 pb-8">
+        
+        <!-- Top Section -->
+        <div class="flex flex-col md:flex-row justify-between items-start gap-4 pointer-events-none h-full">
+            
+            <!-- Left Info Panel -->
+            <div class="glass-panel p-4 w-full md:w-[320px] pointer-events-auto flex flex-col h-auto max-h-[85vh] overflow-y-auto scroll-custom">
+                <div class="flex justify-between items-center mb-4 border-b border-sky-900 pb-3">
+                    <h1 class="text-lg md:text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-blue-400">Công Nghệ 10 - Bài 12</h1>
+                    <span class="bg-sky-900 text-sky-200 text-[10px] px-2 py-1 rounded-sm border border-sky-700 font-mono">PERSPECTIVE</span>
+                </div>
+                
+                <h2 id="station-title" class="text-base font-bold text-white mb-2">Đang tải...</h2>
+                <div id="station-desc" class="text-sm text-gray-300 mb-4 leading-relaxed min-h-[80px]">
+                    Vui lòng chờ.
+                </div>
+
+                <!-- Dynamic Controls -->
+                <div id="controls-panel" class="mt-4 pt-4 border-t border-sky-900 hidden">
+                    
+                    <!-- Controls cho Trạm 1: Cách vẽ HCPC -->
+                    <div id="ctrl-st1" class="hidden space-y-4">
+                        <div class="bg-slate-800 bg-opacity-60 p-3 rounded-lg border border-slate-700 text-sm">
+                            <span class="text-sky-300 font-bold">Quy trình tạo hình:</span> Tia chiếu từ mắt người quan sát (Tâm chiếu) đi qua các đỉnh của vật thể và xuyên qua Mặt tranh (kính), tạo ra hình ảnh 2D trên đó.
+                        </div>
+                        <div class="flex gap-2">
+                            <button id="btn-project" class="w-full bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-500 hover:to-sky-500 text-white font-bold py-2 px-4 rounded shadow-[0_0_15px_rgba(14,165,233,0.5)] transition">👁️ CHIẾU CÁC TIA</button>
+                        </div>
+                    </div>
+
+                    <!-- Controls cho Trạm 2: 1 Điểm Tụ -->
+                    <div id="ctrl-st2" class="hidden space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-sky-200 mb-2">
+                                <span>Vị trí Điểm tụ trên Đường chân trời</span>
+                                <span><span id="val-vp1" class="text-white font-mono">0</span></span>
+                            </div>
+                            <input type="range" id="slider-vp1" min="-15" max="15" value="0" step="0.5">
+                        </div>
+                        <p class="text-xs text-gray-400 italic">HCPC 1 điểm tụ nhận được khi mặt trước của vật thể song song với mặt phẳng hình chiếu.</p>
+                    </div>
+
+                    <!-- Controls cho Trạm 3: 2 Điểm Tụ -->
+                    <div id="ctrl-st3" class="hidden space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-pink-200 mb-2">
+                                <span>Góc xoay của vật thể ($\alpha$)</span>
+                                <span><span id="val-angle" class="text-white font-mono font-bold">45</span>°</span>
+                            </div>
+                            <input type="range" id="slider-angle" min="15" max="75" value="45" step="1">
+                        </div>
+                        <p class="text-xs text-gray-400 italic">Khi vật thể xoay chéo so với mặt tranh, các đường thẳng song song chiều sâu sẽ hội tụ về 2 điểm tụ riêng biệt ($F_1$ và $F_2$).</p>
+                    </div>
+
+                </div>
+
+                <div class="mt-auto pt-6">
+                    <button id="btn-open-quiz" class="w-full bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold py-3 px-6 rounded-xl shadow-[0_0_20px_rgba(79,70,229,0.4)] transition transform hover:scale-105">
+                        📝 BÀI TẬP VẬN DỤNG
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Right Legend -->
+            <div class="glass-panel p-4 pointer-events-auto hidden md:block w-64" id="legend-panel">
+                <h3 class="text-xs font-bold text-sky-400 uppercase tracking-widest mb-3 border-b border-sky-900 pb-2">Các yếu tố cơ bản</h3>
+                <div class="grid grid-cols-1 gap-3 text-xs font-medium text-gray-200">
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 rounded-full bg-[#facc15] shadow-[0_0_8px_#facc15]"></div> Điểm tụ ($F$)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-[#ef4444] shadow-[0_0_8px_#ef4444]"></div> Đường chân trời</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 rounded border border-[#38bdf8] bg-[rgba(56,189,248,0.2)]"></div> Mặt phẳng hình chiếu</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-white border-t border-dashed"></div> Tia chiếu / Tia hội tụ</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="w-full pointer-events-auto overflow-x-auto scroll-custom pb-2 mt-auto">
+            <div class="glass-panel p-2 flex gap-2 w-max mx-auto rounded-xl">
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide active" data-target="0">0. Tổng quan</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="1">1. Hệ thống xây dựng HCPC</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="2">2. Phối cảnh 1 Điểm tụ</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="3">3. Phối cảnh 2 Điểm tụ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Panel -->
+    <div id="quiz-overlay">
+        <div class="glass-panel p-6 w-full max-w-2xl mx-4 relative max-h-[90vh] overflow-y-auto scroll-custom">
+            <button id="btn-close-quiz" class="absolute top-4 right-4 text-gray-400 hover:text-white text-2xl font-bold leading-none">&times;</button>
+            <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-blue-500 mb-6 border-b border-slate-700 pb-2">📝 BÀI TẬP: HÌNH CHIẾU PHỐI CẢNH</h2>
+            
+            <div id="quiz-container" class="space-y-6">
+                <!-- Questions injected via JS -->
+            </div>
+            
+            <div class="mt-6 pt-4 border-t border-slate-700 flex justify-between items-center">
+                <div class="text-lg font-mono font-bold text-yellow-300">Điểm: <span id="quiz-score" class="text-green-400">0</span> / 5</div>
+                <button id="btn-submit-quiz" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-6 rounded-lg transition">Nộp bài</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0f172a, 0.015); // Blueprint blue fog
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+
+        // Blueprint Grid background
+        const gridHelper = new THREE.GridHelper(200, 100, 0x38bdf8, 0x1e293b);
+        gridHelper.position.y = -0.01;
+        scene.add(gridHelper);
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 30, 20);
+        scene.add(dirLight);
+
+        // Core data
+        const activeLabels = [];
+        const stations = []; 
+        let currentStation = 0;
+        const clock = new THREE.Clock();
+
+        // State Machine
+        const state = {
+            st1: { active: false, raysGroup: null, drawing: false, t: 0, raysData: [] },
+            st2: { active: false, vpX: 0, linesGroup: null, vpLabel: null },
+            st3: { active: false, angle: 45, linesGroup: null, boxGroup: null, vp1Pos: 0, vp2Pos: 0, vp1Label: null, vp2Label: null }
+        };
+
+        function createLabel(text, position, parent = scene, extraClass = "") {
+            const el = document.createElement('div');
+            el.className = `label-3d ${extraClass}`;
+            el.innerHTML = text;
+            document.getElementById('labels-container').appendChild(el);
+            const obj = { element: el, pos: position.clone(), parent: parent };
+            activeLabels.push(obj);
+            return obj;
+        }
+
+        // Tạo vật liệu phong cách Blueprint/Line-art
+        const matWireframe = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2 });
+        const matBox = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+        const matGlass = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.15, transmission: 0.9, roughness: 0.1, side: THREE.DoubleSide });
+
+        function createArchitecturalBox(w, h, d) {
+            const group = new THREE.Group();
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const box = new THREE.Mesh(geo, matBox);
+            const edges = new THREE.EdgesGeometry(geo);
+            const lines = new THREE.LineSegments(edges, matWireframe);
+            group.add(box, lines);
+            return { group, vertices: [
+                new THREE.Vector3(w/2, h/2, d/2), new THREE.Vector3(-w/2, h/2, d/2),
+                new THREE.Vector3(w/2, -h/2, d/2), new THREE.Vector3(-w/2, -h/2, d/2),
+                new THREE.Vector3(w/2, h/2, -d/2), new THREE.Vector3(-w/2, h/2, -d/2),
+                new THREE.Vector3(w/2, -h/2, -d/2), new THREE.Vector3(-w/2, -h/2, -d/2)
+            ]};
+        }
+
+        function buildStation1(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // 1. Mặt phẳng vật thể (Ground plane - màu cát/vàng nhạt)
+            const groundGeo = new THREE.PlaneGeometry(30, 20);
+            const groundMat = new THREE.MeshBasicMaterial({color: 0xfde047, side: THREE.DoubleSide});
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = Math.PI / 2;
+            ground.position.set(0, -4, -5);
+            group.add(ground);
+            createLabel("Mặt phẳng<br>vật thể", new THREE.Vector3(12, -3.8, -10), group, "text-yellow-600");
+
+            // 2. Điểm nhìn (Tâm chiếu - Người quan sát)
+            const eyePos = new THREE.Vector3(0, 4, 10);
+            const eyeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 2, 16), new THREE.MeshStandardMaterial({color: 0x94a3b8}));
+            eyeMesh.position.set(0, -3, 10); // Thân người
+            const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 16), new THREE.MeshBasicMaterial({color: 0xfacc15}));
+            headMesh.position.copy(eyePos);
+            group.add(eyeMesh, headMesh);
+            createLabel("Điểm nhìn", eyePos.clone().add(new THREE.Vector3(0, 1.5, 0)), group, "text-yellow-300");
+
+            // 3. Mặt phẳng tầm mắt (Horizon plane - màu xanh lam nhạt)
+            const horizonPlaneGeo = new THREE.PlaneGeometry(30, 20);
+            const horizonPlaneMat = new THREE.MeshBasicMaterial({color: 0x93c5fd, side: THREE.DoubleSide, transparent: true, opacity: 0.5});
+            const horizonPlane = new THREE.Mesh(horizonPlaneGeo, horizonPlaneMat);
+            horizonPlane.rotation.x = Math.PI / 2;
+            horizonPlane.position.set(0, eyePos.y, -5);
+            group.add(horizonPlane);
+            createLabel("Mặt phẳng<br>tầm mắt", new THREE.Vector3(-12, eyePos.y + 0.5, -5), group, "text-blue-300");
+
+            // 4. Mặt phẳng tranh (Picture plane - dựng đứng, màu xanh lục nhạt)
+            const planeZ = 2;
+            const planeGeo = new THREE.PlaneGeometry(24, 16);
+            const planeMat = new THREE.MeshPhysicalMaterial({ color: 0xd9f99d, transparent: true, opacity: 0.3, transmission: 0.8, side: THREE.DoubleSide });
+            const plane = new THREE.Mesh(planeGeo, planeMat);
+            plane.position.set(0, 4, planeZ);
+            const planeEdges = new THREE.LineSegments(new THREE.EdgesGeometry(planeGeo), new THREE.LineBasicMaterial({color: 0x84cc16}));
+            planeEdges.position.set(0, 4, planeZ);
+            group.add(plane, planeEdges);
+            createLabel("Mặt phẳng tranh", new THREE.Vector3(-10, 12, planeZ), group, "text-green-300");
+
+            // Đường chân trời (Giao tuyến của MP Tầm mắt và MP Tranh)
+            const ttLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-12, eyePos.y, planeZ), new THREE.Vector3(12, eyePos.y, planeZ)]);
+            const ttLine = new THREE.Line(ttLineGeo, new THREE.LineBasicMaterial({color: 0x1e3a8a, linewidth: 2}));
+            group.add(ttLine);
+            createLabel("t", new THREE.Vector3(-11, eyePos.y + 0.5, planeZ), group, "text-blue-400 font-bold");
+            createLabel("t", new THREE.Vector3(11, eyePos.y + 0.5, planeZ), group, "text-blue-400 font-bold");
+
+            // 5. Ngôi nhà 3D (Vật thể)
+            const houseGroup = new THREE.Group();
+            houseGroup.position.set(2, -4, -8); // Đặt trên mặt đất, lùi về sau
+            
+            // Thân nhà (vàng)
+            const houseW = 4, houseH = 5, houseD = 6;
+            const houseBody = new THREE.Mesh(new THREE.BoxGeometry(houseW, houseH, houseD), new THREE.MeshStandardMaterial({color: 0xfde047}));
+            houseBody.position.y = houseH / 2;
+            const bodyEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(houseW, houseH, houseD)), new THREE.LineBasicMaterial({color: 0x000000}));
+            bodyEdges.position.y = houseH / 2;
+            
+            // Mái nhà (đỏ)
+            const roofGeo = new THREE.ConeGeometry(3.5, 3, 4); // Dùng nón 4 mặt để làm mái chóp (hoặc lăng trụ)
+            roofGeo.rotateY(Math.PI / 4); // Xoay để tạo mái vuông vức
+            const roof = new THREE.Mesh(roofGeo, new THREE.MeshStandardMaterial({color: 0xef4444}));
+            roof.position.y = houseH + 1.5;
+            const roofEdges = new THREE.LineSegments(new THREE.EdgesGeometry(roofGeo), new THREE.LineBasicMaterial({color: 0x000000}));
+            roofEdges.position.y = houseH + 1.5;
+
+            houseGroup.add(houseBody, bodyEdges, roof, roofEdges);
+            group.add(houseGroup);
+
+            // Các đỉnh của ngôi nhà để chiếu tia
+            const houseVertices = [
+                // Đáy
+                new THREE.Vector3(houseW/2, 0, houseD/2), new THREE.Vector3(-houseW/2, 0, houseD/2),
+                new THREE.Vector3(houseW/2, 0, -houseD/2), new THREE.Vector3(-houseW/2, 0, -houseD/2),
+                // Trần
+                new THREE.Vector3(houseW/2, houseH, houseD/2), new THREE.Vector3(-houseW/2, houseH, houseD/2),
+                new THREE.Vector3(houseW/2, houseH, -houseD/2), new THREE.Vector3(-houseW/2, houseH, -houseD/2),
+                // Chóp mái
+                new THREE.Vector3(0, houseH + 3, 0)
+            ];
+
+            // 6. Chiếu tia và vẽ hình 2D
+            const raysGroup = new THREE.Group();
+            group.add(raysGroup);
+            state.st1.raysGroup = raysGroup;
+            state.st1.raysData = [];
+
+            houseVertices.forEach(vLocal => {
+                const vWorld = vLocal.clone().add(houseGroup.position);
+                const t = (planeZ - eyePos.z) / (vWorld.z - eyePos.z);
+                
+                const intersectX = eyePos.x + t * (vWorld.x - eyePos.x);
+                const intersectY = eyePos.y + t * (vWorld.y - eyePos.y);
+                const intersectPoint = new THREE.Vector3(intersectX, intersectY, planeZ);
+
+                // Dây chiếu (Nét đứt)
+                const lineGeo = new THREE.BufferGeometry().setFromPoints([eyePos, vWorld]);
+                const lineMat = new THREE.LineDashedMaterial({ color: 0x333333, dashSize: 0.3, gapSize: 0.2, transparent: true, opacity: 0 });
+                const line = new THREE.Line(lineGeo, lineMat);
+                line.computeLineDistances();
+                raysGroup.add(line);
+
+                // Chấm đỏ trên kính
+                const dot = new THREE.Mesh(new THREE.SphereGeometry(0.1), new THREE.MeshBasicMaterial({color: 0xef4444, transparent: true, opacity: 0}));
+                dot.position.copy(intersectPoint);
+                raysGroup.add(dot);
+
+                state.st1.raysData.push({ line, dot, start: eyePos, end: vWorld, intersect: intersectPoint });
+            });
+
+            // Viền 2D trên kính (Nối các điểm giao lại thành hình ngôi nhà)
+            const edgeIndices = [ 
+                [0,1], [1,3], [3,2], [2,0], // Đáy
+                [4,5], [5,7], [7,6], [6,4], // Trần
+                [0,4], [1,5], [2,6], [3,7], // Cột
+                [4,8], [5,8], [6,8], [7,8]  // Mái
+            ];
+            const projLinesMat = new THREE.LineBasicMaterial({ color: 0xef4444, linewidth: 2, transparent: true, opacity: 0 });
+            state.st1.projLines = [];
+
+            edgeIndices.forEach(pair => {
+                const p1 = state.st1.raysData[pair[0]].intersect;
+                const p2 = state.st1.raysData[pair[1]].intersect;
+                const edgeLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), projLinesMat);
+                raysGroup.add(edgeLine);
+                state.st1.projLines.push(edgeLine);
+            });
+
+            scene.add(group);
+            // Căn chỉnh góc nhìn chéo từ bên phải qua để thấy rõ các mặt phẳng
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(-25, 12, 15)) };
+        }
+
+        function buildStation2(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Mặt phẳng cắt ngang (Cửa sổ nhìn vào phòng) Z = 0
+            const frameW = 24, frameH = 14;
+            const floorY = -5;
+
+            // Đường chân trời (tt')
+            const horizonY = 2; // Tầm mắt
+            const horizonGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-frameW/2, horizonY, 0), new THREE.Vector3(frameW/2, horizonY, 0)]);
+            const horizonMat = new THREE.LineBasicMaterial({color: 0x1e3a8a, linewidth: 2});
+            group.add(new THREE.Line(horizonGeo, horizonMat));
+            createLabel("t", new THREE.Vector3(-frameW/2 - 1, horizonY, 0), group, "text-blue-400 font-bold");
+            createLabel("t", new THREE.Vector3(frameW/2 + 1, horizonY, 0), group, "text-blue-400 font-bold");
+
+            // Điểm tụ F'
+            const vpMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3), new THREE.MeshBasicMaterial({color: 0x000000}));
+            vpMesh.position.set(0, horizonY, -30); // VP lùi sâu về phía sau
+            group.add(vpMesh);
+            state.st2.vpMesh = vpMesh;
+            state.st2.vpLabel = createLabel("F'", new THREE.Vector3(0, horizonY + 1, -30), group, "text-black font-bold bg-white px-1 rounded");
+
+            // Group chứa toàn bộ các nét vẽ phối cảnh
+            const linesGroup = new THREE.Group();
+            group.add(linesGroup);
+            state.st2.linesGroup = linesGroup;
+
+            // Trang trí thêm viền ngoài của khung nhìn
+            const borderGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(frameW, frameH));
+            const borderMat = new THREE.LineBasicMaterial({color: 0x000000, linewidth: 3});
+            const border = new THREE.LineSegments(borderGeo, borderMat);
+            border.position.set(0, floorY + frameH/2, 0);
+            group.add(border);
+
+            scene.add(group);
+            // View trực diện để thấy rõ góc phối cảnh 1 điểm tụ
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 2, 25)) };
+        }
+
+        function updateSt2Lines() {
+            while(state.st2.linesGroup.children.length > 0) {
+                state.st2.linesGroup.remove(state.st2.linesGroup.children[0]);
+            }
+
+            const vp = state.st2.vpMesh.position;
+            const floorY = -5;
+            const ceilY = 9;
+            const leftX = -12;
+            const rightX = 12;
+            const backZ = -15; // Bức tường phía sau cách khung 15 đơn vị
+
+            // Vật liệu vẽ nét liền (màu đen) và vật liệu tô màu (MeshBasicMaterial)
+            const lineMat = new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 });
+            const gridMat = new THREE.LineBasicMaterial({ color: 0x333333, linewidth: 1 });
+
+            // Hàm hỗ trợ vẽ đoạn thẳng
+            const drawLine = (p1, p2, mat = lineMat) => {
+                const geom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+                state.st2.linesGroup.add(new THREE.Line(geom, mat));
+            };
+
+            // Hàm nội suy tìm điểm trên bức tường sau
+            const getBackPoint = (frontPoint) => {
+                const t = (backZ - frontPoint.z) / (vp.z - frontPoint.z);
+                return new THREE.Vector3(
+                    frontPoint.x + t * (vp.x - frontPoint.x),
+                    frontPoint.y + t * (vp.y - frontPoint.y),
+                    backZ
+                );
+            };
+
+            // 1. Góc phòng (Từ khung trước nối về bức tường sau)
+            const fl = new THREE.Vector3(leftX, floorY, 0);
+            const fr = new THREE.Vector3(rightX, floorY, 0);
+            const cl = new THREE.Vector3(leftX, ceilY, 0);
+            const cr = new THREE.Vector3(rightX, ceilY, 0);
+
+            const b_fl = getBackPoint(fl);
+            const b_fr = getBackPoint(fr);
+            const b_cl = getBackPoint(cl);
+            const b_cr = getBackPoint(cr);
+
+            drawLine(fl, b_fl); drawLine(fr, b_fr); // Cạnh sàn
+            drawLine(cl, b_cl); drawLine(cr, b_cr); // Cạnh trần
+
+            // 2. Bức tường sau
+            drawLine(b_fl, b_fr); drawLine(b_cl, b_cr);
+            drawLine(b_fl, b_cl); drawLine(b_fr, b_cr);
+
+            // Tô màu tường (Tường: Xanh lơ, Trần/Sàn: Vàng nhạt)
+            const createPlane = (p1, p2, p3, p4, color) => {
+                const geo = new THREE.BufferGeometry().setFromPoints([p1, p2, p4, p4, p2, p3]);
+                geo.computeVertexNormals();
+                state.st2.linesGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color: color, side: THREE.DoubleSide})));
+            };
+            createPlane(fl, fr, b_fr, b_fl, 0xecfccb); // Sàn
+            createPlane(cl, cr, b_cr, b_cl, 0xecfccb); // Trần
+            createPlane(fl, b_fl, b_cl, cl, 0xa5f3fc); // Tường trái
+            createPlane(fr, b_fr, b_cr, cr, 0xa5f3fc); // Tường phải
+            createPlane(b_fl, b_fr, b_cr, b_cl, 0xbae6fd); // Tường sau
+
+            // 3. Sàn gạch caro
+            // Đường dọc (Hội tụ về VP)
+            for(let i = 1; i < 8; i++) {
+                const x = leftX + (rightX - leftX) * (i / 8);
+                const pFront = new THREE.Vector3(x, floorY, 0);
+                const pBack = getBackPoint(pFront);
+                drawLine(pFront, pBack, gridMat);
+            }
+            // Đường ngang (Song song với trục X)
+            for(let i = 1; i < 6; i++) {
+                const tz = i * (backZ / 6);
+                // Tìm tọa độ X giới hạn bởi 2 cạnh góc sàn tại Z = tz
+                const t_left = (tz - fl.z) / (vp.z - fl.z);
+                const x_left = fl.x + t_left * (vp.x - fl.x);
+                const t_right = (tz - fr.z) / (vp.z - fr.z);
+                const x_right = fr.x + t_right * (vp.x - fr.x);
+                drawLine(new THREE.Vector3(x_left, floorY, tz), new THREE.Vector3(x_right, floorY, tz), gridMat);
+            }
+
+            // 4. Bàn ở giữa phòng (Khối hộp)
+            const tableW = 4, tableH = 2, tableD = 5;
+            const tFrontZ = -3;
+            // 4 điểm mặt trước của bàn
+            const tfl = new THREE.Vector3(-3, floorY, tFrontZ);
+            const tfr = new THREE.Vector3(-3 + tableW, floorY, tFrontZ);
+            const tcl = new THREE.Vector3(-3, floorY + tableH, tFrontZ);
+            const tcr = new THREE.Vector3(-3 + tableW, floorY + tableH, tFrontZ);
+            
+            // Vẽ mặt trước bàn
+            createPlane(tfl, tfr, tcr, tcl, 0xfca5a5); // Màu đỏ nhạt
+            drawLine(tfl, tfr); drawLine(tcl, tcr); drawLine(tfl, tcl); drawLine(tfr, tcr);
+            
+            // Tìm mặt sau bàn (Chiếu từ mặt trước về VP, cắt ở độ sâu Z = tFrontZ - tableD)
+            const tableBackZ = tFrontZ - tableD;
+            const getTableBackPoint = (fp) => {
+                const t = (tableBackZ - fp.z) / (vp.z - fp.z);
+                return new THREE.Vector3(fp.x + t * (vp.x - fp.x), fp.y + t * (vp.y - fp.y), tableBackZ);
+            };
+            const tb_cl = getTableBackPoint(tcl);
+            const tb_cr = getTableBackPoint(tcr);
+            const tb_fr = getTableBackPoint(tfr);
+
+            // Cạnh chiều sâu của bàn (nối về VP)
+            drawLine(tcl, tb_cl); drawLine(tcr, tb_cr); drawLine(tfr, tb_fr);
+            // Mặt trên của bàn
+            createPlane(tcl, tcr, tb_cr, tb_cl, 0xfca5a5);
+            drawLine(tb_cl, tb_cr);
+
+            // 5. Cửa sổ bên tường trái
+            // Nằm trên mp tường trái, giới hạn Z từ -2 đến -10
+            const winFrontZ = -2; const winBackZ = -10;
+            const winBotY = 0; const winTopY = 5;
+            
+            // Tọa độ cửa sổ trên mặt phẳng Z=0 ảo
+            const w_front_bot = new THREE.Vector3(leftX, winBotY, 0);
+            const w_front_top = new THREE.Vector3(leftX, winTopY, 0);
+            
+            // Chiếu lên tường
+            const getWallPoint = (frontPt, targetZ) => {
+                const t = (targetZ - frontPt.z) / (vp.z - frontPt.z);
+                return new THREE.Vector3(frontPt.x + t * (vp.x - frontPt.x), frontPt.y + t * (vp.y - frontPt.y), targetZ);
+            };
+            
+            const wf_b = getWallPoint(w_front_bot, winFrontZ);
+            const wf_t = getWallPoint(w_front_top, winFrontZ);
+            const wb_b = getWallPoint(w_front_bot, winBackZ);
+            const wb_t = getWallPoint(w_front_top, winBackZ);
+
+            createPlane(wf_b, wb_b, wb_t, wf_t, 0xffffff); // Nền cửa sổ trắng
+            drawLine(wf_b, wf_t); drawLine(wb_b, wb_t); // Hai cột đứng
+            drawLine(wf_b, wb_b); drawLine(wf_t, wb_t); // Cạnh trên dưới (hội tụ về VP)
+
+            // Tia gióng từ cửa sổ về VP (mô phỏng theo SGK)
+            drawLine(w_front_top, vp, new THREE.LineDashedMaterial({color: 0x000000, dashSize: 0.5, gapSize: 0.5}));
+            drawLine(w_front_bot, vp, new THREE.LineDashedMaterial({color: 0x000000, dashSize: 0.5, gapSize: 0.5}));
+
+            // 6. Cửa đi bên tường phải
+            const doorFrontZ = -4; const doorBackZ = -12;
+            const doorTopY = 6;
+            
+            const d_front_top = new THREE.Vector3(rightX, doorTopY, 0);
+            const d_front_bot = new THREE.Vector3(rightX, floorY, 0); // Chân cửa chạm sàn
+
+            const df_t = getWallPoint(d_front_top, doorFrontZ);
+            const db_t = getWallPoint(d_front_top, doorBackZ);
+            const df_b = getWallPoint(d_front_bot, doorFrontZ);
+            const db_b = getWallPoint(d_front_bot, doorBackZ);
+
+            createPlane(df_b, db_b, db_t, df_t, 0xfca5a5); // Màu đỏ nhạt
+            drawLine(df_b, df_t); drawLine(db_b, db_t);
+            drawLine(df_t, db_t); // Cạnh trên (hội tụ về VP)
+            
+            // Tia gióng cửa đi
+            drawLine(d_front_top, vp, new THREE.LineDashedMaterial({color: 0x000000, dashSize: 0.5, gapSize: 0.5}));
+        }
+
+        function buildStation2(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Đường chân trời (Horizon line)
+            const horizonY = 3;
+            const horizonZ = -30;
+            const horizonGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-40, horizonY, horizonZ), new THREE.Vector3(40, horizonY, horizonZ)]);
+            const horizonMat = new THREE.LineBasicMaterial({color: 0xef4444, linewidth: 2});
+            const horizon = new THREE.Line(horizonGeo, horizonMat);
+            group.add(horizon);
+            createLabel("Đường chân trời (tt')", new THREE.Vector3(20, horizonY + 1, horizonZ), group, "text-red-400");
+
+            // Điểm tụ
+            const vpMesh = new THREE.Mesh(new THREE.SphereGeometry(0.5), new THREE.MeshBasicMaterial({color: 0xfacc15}));
+            vpMesh.position.set(0, horizonY, horizonZ);
+            group.add(vpMesh);
+            state.st2.vpMesh = vpMesh;
+            state.st2.vpLabel = createLabel("Điểm tụ (F)", new THREE.Vector3(0, horizonY + 2, horizonZ), group, "text-yellow-400");
+
+            // Mặt đường/Vỉa hè tiến về điểm tụ
+            const linesGroup = new THREE.Group();
+            group.add(linesGroup);
+            state.st2.linesGroup = linesGroup;
+
+            // Xây dựng dãy nhà (Cubes) bên trái và phải
+            const buildRow = (xSign) => {
+                for(let i=0; i<4; i++) {
+                    const zPos = -i * 8;
+                    const b = createArchitecturalBox(3, 4, 3);
+                    b.group.position.set(xSign * 6, 2, zPos);
+                    group.add(b.group);
+                }
+            };
+            buildRow(1); buildRow(-1);
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 5, 15)) };
+        }
+
+        // Logic cập nhật tia chiếu của 1 điểm tụ
+        function updateSt2Lines() {
+            // Xóa line cũ
+            while(state.st2.linesGroup.children.length > 0) {
+                state.st2.linesGroup.remove(state.st2.linesGroup.children[0]);
+            }
+
+            const vp = state.st2.vpMesh.position;
+            const lineMat = new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.5, gapSize: 0.5 });
+            
+            // Vẽ các đường ray từ mặt phẳng trước hướng về VP
+            const drawRay = (x, y, z) => {
+                const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, y, z), vp]);
+                const line = new THREE.Line(geom, lineMat);
+                line.computeLineDistances();
+                state.st2.linesGroup.add(line);
+            };
+
+            // Ray từ chân tường và mép trên tường (các khối Z=0)
+            drawRay(4.5, 0, 0); drawRay(7.5, 0, 0); // Đáy phải
+            drawRay(4.5, 4, 0); drawRay(7.5, 4, 0); // Đỉnh phải
+            
+            drawRay(-4.5, 0, 0); drawRay(-7.5, 0, 0); // Đáy trái
+            drawRay(-4.5, 4, 0); drawRay(-7.5, 4, 0); // Đỉnh trái
+        }
+
+        function buildStation3(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Đường chân trời
+            const horizonY = 5;
+            const horizonZ = -20;
+            const horizonGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-60, horizonY, horizonZ), new THREE.Vector3(60, horizonY, horizonZ)]);
+            const horizonMat = new THREE.LineBasicMaterial({color: 0xef4444, linewidth: 2});
+            group.add(new THREE.Line(horizonGeo, horizonMat));
+            createLabel("Đường chân trời", new THREE.Vector3(0, horizonY + 1, horizonZ), group, "text-red-400");
+
+            // Hai điểm tụ F1, F2
+            const vpMat = new THREE.MeshBasicMaterial({color: 0xfacc15});
+            const vp1 = new THREE.Mesh(new THREE.SphereGeometry(0.5), vpMat); vp1.position.y = horizonY; vp1.position.z = horizonZ;
+            const vp2 = new THREE.Mesh(new THREE.SphereGeometry(0.5), vpMat); vp2.position.y = horizonY; vp2.position.z = horizonZ;
+            group.add(vp1, vp2);
+            state.st3.vp1 = vp1; state.st3.vp2 = vp2;
+            state.st3.vp1Label = createLabel("F1", new THREE.Vector3(0, horizonY + 2, horizonZ), group, "text-yellow-400");
+            state.st3.vp2Label = createLabel("F2", new THREE.Vector3(0, horizonY + 2, horizonZ), group, "text-yellow-400");
+
+            // Khối nhà trung tâm
+            const b = createArchitecturalBox(6, 8, 4);
+            b.group.position.set(0, 4, 0); // Đáy ở Y=0, cao 8 -> Tâm ở 4
+            group.add(b.group);
+            state.st3.boxGroup = b.group;
+            
+            // Các đường dóng
+            state.st3.linesGroup = new THREE.Group();
+            group.add(state.st3.linesGroup);
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 8, 25)) };
+        }
+
+        // Logic Toán học của 2 điểm tụ khi khối xoay
+        function updateSt3Lines() {
+            const angleDeg = state.st3.angle;
+            const angleRad = THREE.MathUtils.degToRad(angleDeg);
+            
+            // Khối lập phương quay quanh trục Y
+            state.st3.boxGroup.rotation.y = angleRad;
+
+            // Toán học để tìm VPs trên mặt phẳng Z = -20
+            // Giả sử mắt người quan sát ở (0, horizonY, 20) (cách hình phẳng 40 đv)
+            const d = 40; // distance from eye to picture plane
+            
+            // Hướng 1 (Tương ứng trục X của khối bị xoay)
+            // Hướng vector X bị xoay: (cosA, 0, -sinA)
+            // Giao với Z=-20: X = -d * cosA / sinA = -d * cotA
+            let vp1X = -d / Math.tan(angleRad);
+            
+            // Hướng 2 (Tương ứng trục Z của khối bị xoay)
+            // Hướng vector Z bị xoay: (sinA, 0, cosA)
+            // Giao với Z=-20: X = d * sinA / cosA = d * tanA
+            let vp2X = d * Math.tan(angleRad);
+
+            // Cập nhật vị trí VP
+            state.st3.vp1.position.x = vp1X;
+            state.st3.vp2.position.x = vp2X;
+            
+            state.st3.vp1Label.pos.set(vp1X, 5 + 2, -20);
+            state.st3.vp2Label.pos.set(vp2X, 5 + 2, -20);
+
+            // Vẽ tia từ các đỉnh hướng về VP
+            while(state.st3.linesGroup.children.length > 0) {
+                state.st3.linesGroup.remove(state.st3.linesGroup.children[0]);
+            }
+            
+            const lineMat = new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.5, gapSize: 0.5 });
+            
+            // Cần tính tọa độ World của 4 đỉnh góc mặt bên để kẻ tia
+            const w = 6, h = 8, d_box = 4;
+            // 4 cạnh đứng
+            const corners = [
+                new THREE.Vector3(w/2, h/2, d_box/2), new THREE.Vector3(w/2, -h/2, d_box/2), // Front-Right edge
+                new THREE.Vector3(-w/2, h/2, d_box/2), new THREE.Vector3(-w/2, -h/2, d_box/2) // Front-Left edge
+            ];
+
+            corners.forEach(c => {
+                const vWorld = c.clone().applyMatrix4(state.st3.boxGroup.matrixWorld);
+                // Biến về tọa độ Local của trạm
+                vWorld.sub(stations[3].group.position);
+                
+                // Tia về F1 (Hướng Z local cũ, tức cạnh trái)
+                if(c.x < 0) {
+                    const l1 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([vWorld, state.st3.vp1.position]), lineMat);
+                    l1.computeLineDistances(); state.st3.linesGroup.add(l1);
+                }
+                
+                // Tia về F2 (Hướng X local cũ, tức cạnh phải)
+                if(c.x > 0) {
+                    const l2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([vWorld, state.st3.vp2.position]), lineMat);
+                    l2.computeLineDistances(); state.st3.linesGroup.add(l2);
+                }
+                
+                // Cạnh giữa nối về cả 2
+                if(c.x > 0 && c.z > 0) { // Sửa lại logic một chút để đúng các cạnh song song
+                    // Tính lại để vẽ chính xác cho tất cả 4 mặt:
+                    // Các cạnh song song với trục X_local -> tụ về VP2
+                    // Các cạnh song song với trục Z_local -> tụ về VP1
+                }
+            });
+
+            // Logic đơn giản hóa cho visual: Vẽ tia từ 3 cạnh đứng thấy được
+            const v1 = new THREE.Vector3(w/2, h/2, d_box/2).applyMatrix4(state.st3.boxGroup.matrix).sub(stations[3].group.position);
+            const v2 = new THREE.Vector3(w/2, -h/2, d_box/2).applyMatrix4(state.st3.boxGroup.matrix).sub(stations[3].group.position); // Đáy
+            
+            const v3 = new THREE.Vector3(-w/2, h/2, d_box/2).applyMatrix4(state.st3.boxGroup.matrix).sub(stations[3].group.position);
+            const v4 = new THREE.Vector3(-w/2, -h/2, d_box/2).applyMatrix4(state.st3.boxGroup.matrix).sub(stations[3].group.position);
+
+            const drawLine = (start, end) => {
+                const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([start, end]), lineMat);
+                l.computeLineDistances(); state.st3.linesGroup.add(l);
+            }
+
+            drawLine(v1, state.st3.vp2.position); drawLine(v2, state.st3.vp2.position); // Phải -> F2
+            drawLine(v3, state.st3.vp1.position); drawLine(v4, state.st3.vp1.position); // Trái -> F1
+            
+            // Góc nhô ra gần nhất (Front-Right hoặc Front-Left tùy góc) - vẽ về cả 2
+            drawLine(v1, state.st3.vp1.position); drawLine(v2, state.st3.vp1.position);
+            drawLine(v3, state.st3.vp2.position); drawLine(v4, state.st3.vp2.position);
+        }
+
+        const infoData = [
+            { 
+                title: "Toàn cảnh Hình Chiếu Phối Cảnh", 
+                desc: "Chào mừng bạn. Hình chiếu phối cảnh (HCPC) là phương pháp biểu diễn vật thể lên một mặt phẳng 2D dựa trên phép chiếu xuyên tâm. Đặc điểm nổi bật là tạo ra cảm giác về chiều sâu và khoảng cách giống như mắt người nhìn trong thực tế.<br><i>Hãy chọn các trạm bên dưới để khảo sát.</i>",
+                ctrlId: null
+            },
+            { 
+                title: "1. Hệ thống xây dựng", 
+                desc: "Các yếu tố chính:<br>- <b>Tâm chiếu:</b> Mắt người quan sát.<br>- <b>Mặt phẳng hình chiếu:</b> Mặt kính tưởng tượng (Mặt tranh).<br>- Hình ảnh nhận được là tập hợp giao điểm của các tia chiếu với mặt tranh.<br><i>Bấm nút để mô phỏng phép chiếu xuyên tâm.</i>",
+                ctrlId: "ctrl-st1"
+            },
+            { 
+                title: "2. Phối cảnh 1 Điểm tụ", 
+                desc: "Nhận được khi vật thể có <b>một mặt song song với mặt phẳng hình chiếu</b>.<br>Các đường thẳng vuông góc với mặt phẳng hình chiếu trong thực tế sẽ hội tụ về chung 1 điểm tụ trên đường chân trời.",
+                ctrlId: "ctrl-st2"
+            },
+            { 
+                title: "3. Phối cảnh 2 Điểm tụ", 
+                desc: "Nhận được khi mặt vật thể <b>không song song với mặt phẳng hình chiếu</b>.<br>Lúc này, hai hệ đường thẳng song song theo chiều dài và rộng của vật thể sẽ hội tụ về 2 điểm tụ khác nhau trên đường chân trời.",
+                ctrlId: "ctrl-st3"
+            }
+        ];
+
+        stations.push( { group: new THREE.Group(), camTarget: new THREE.Vector3(0, 30, 60) } ); // 0: Overview
+        stations.push( buildStation1(new THREE.Vector3(-50, 0, 0)) );
+        stations.push( buildStation2(new THREE.Vector3(0, 0, -50)) );
+        stations.push( buildStation3(new THREE.Vector3(50, 0, 0)) );
+
+        function changeStation(index) {
+            currentStation = index;
+            
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.nav-btn[data-target="${index}"]`).classList.add('active');
+            
+            document.getElementById('station-title').innerHTML = infoData[index].title;
+            document.getElementById('station-desc').innerHTML = infoData[index].desc;
+
+            // Hide controls
+            document.getElementById('controls-panel').classList.add('hidden');
+            ['ctrl-st1', 'ctrl-st2', 'ctrl-st3'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            
+            if(infoData[index].ctrlId) {
+                document.getElementById('controls-panel').classList.remove('hidden');
+                document.getElementById(infoData[index].ctrlId).classList.remove('hidden');
+            }
+
+            // Init state visually
+            if(index === 2) updateSt2VP();
+            if(index === 3) updateSt3Lines();
+
+            // Reset Trạm 1
+            if(index !== 1) {
+                state.st1.drawing = false;
+                state.st1.raysData.forEach(r => { r.line.material.opacity = 0; r.dot.material.opacity = 0; });
+                state.st1.projLines.forEach(l => l.material.opacity = 0);
+            }
+
+            // Tính toán độ lệch (Offset) để mô hình không bị che bởi bảng UI bên trái
+            const isDesktop = window.innerWidth > 768;
+            let offsetTargetX = isDesktop ? -6 : 0; // Tăng offset để đẩy mô hình sang phải nhiều hơn
+            let offsetCamX = isDesktop ? -4 : 0;
+
+            // Tinh chỉnh riêng góc cho Trạm 1 để nhìn toàn cảnh đẹp nhất
+            if(index === 1) {
+                offsetTargetX = isDesktop ? -10 : 0;
+            }
+
+            // Camera animation
+            const st = stations[index];
+            const baseTgtPos = st.pos ? st.pos.clone() : new THREE.Vector3(0,0,0); 
+            const tgtPos = baseTgtPos.add(new THREE.Vector3(offsetTargetX, 0, 0));
+            
+            const baseCamPos = st.camTarget ? st.camTarget.clone() : new THREE.Vector3(0, 30, 60);
+            const camPos = baseCamPos.add(new THREE.Vector3(offsetCamX, 0, 0));
+
+            new TWEEN.Tween(camera.position)
+                .to({ x: camPos.x, y: camPos.y, z: camPos.z }, 1500)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+                
+            new TWEEN.Tween(controls.target)
+                .to({ x: tgtPos.x, y: tgtPos.y, z: tgtPos.z }, 1500)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => changeStation(parseInt(e.target.dataset.target)));
+        });
+
+        
+        // Trạm 1: Chiếu tia
+        document.getElementById('btn-project').addEventListener('click', () => {
+            if(state.st1.drawing) return;
+            state.st1.drawing = true;
+            state.st1.t = 0;
+            
+            // Xóa cũ
+            state.st1.raysData.forEach(r => { r.line.material.opacity = 0; r.dot.material.opacity = 0; });
+            state.st1.projLines.forEach(l => l.material.opacity = 0);
+
+            // Animate
+            const anim = new TWEEN.Tween({val: 0})
+                .to({val: 1}, 2000)
+                .easing(TWEEN.Easing.Quadratic.InOut)
+                .onUpdate((obj) => {
+                    state.st1.raysData.forEach(r => {
+                        r.line.material.opacity = obj.val * 0.5;
+                        if(obj.val > 0.8) r.dot.material.opacity = (obj.val - 0.8) * 5; // Hiện dot ở cuối
+                    });
+                })
+                .onComplete(() => {
+                    // Vẽ các đường viền 2D trên kính
+                    new TWEEN.Tween({val: 0})
+                        .to({val: 1}, 1000)
+                        .onUpdate(obj => {
+                            state.st1.projLines.forEach(l => l.material.opacity = obj.val);
+                        })
+                        .onComplete(() => { state.st1.drawing = false; })
+                        .start();
+                })
+                .start();
+        });
+
+        // Trạm 2: 1 Điểm tụ Slider
+        function updateSt2VP() {
+            state.st2.vpX = parseFloat(document.getElementById('slider-vp1').value);
+            document.getElementById('val-vp1').innerText = state.st2.vpX;
+            
+            state.st2.vpMesh.position.x = state.st2.vpX;
+            state.st2.vpLabel.pos.x = state.st2.vpX;
+            updateSt2Lines();
+        }
+        document.getElementById('slider-vp1').addEventListener('input', updateSt2VP);
+
+        // Trạm 3: 2 Điểm tụ Slider
+        document.getElementById('slider-angle').addEventListener('input', (e) => {
+            state.st3.angle = parseFloat(e.target.value);
+            document.getElementById('val-angle').innerText = state.st3.angle;
+            updateSt3Lines();
+        });
+
+        const quizData = [
+            {
+                q: "Hình chiếu phối cảnh được xây dựng bằng phép chiếu nào?",
+                options: ["Phép chiếu vuông góc", "Phép chiếu song song", "Phép chiếu xuyên tâm", "Phép chiếu trục đo"],
+                ans: 2
+            },
+            {
+                q: "Mặt phẳng hình chiếu trong hình chiếu phối cảnh (mặt tranh) thường là:",
+                options: ["Mặt phẳng nằm ngang", "Mặt phẳng thẳng đứng tưởng tượng", "Mặt phẳng nghiêng", "Mặt đáy của vật thể"],
+                ans: 1
+            },
+            {
+                q: "Đường chân trời trong hình chiếu phối cảnh là gì?",
+                options: ["Giao tuyến của mặt phẳng tầm mắt với mặt phẳng hình chiếu", "Đường ranh giới của vật thể", "Đường thẳng nối hai điểm tụ", "Tia chiếu từ mắt đến vật"],
+                ans: 0
+            },
+            {
+                q: "Đặc điểm nhận biết HCPC 1 điểm tụ là gì?",
+                options: ["Vật thể hình cầu", "Mặt vật thể đặt không song song với mặt tranh", "Mặt vật thể đặt song song với mặt phẳng hình chiếu", "Vật thể có góc xoay 45 độ"],
+                ans: 2
+            },
+            {
+                q: "Trong HCPC, các đường thẳng song song với nhau và không song song với mặt phẳng hình chiếu sẽ biểu diễn như thế nào?",
+                options: ["Luôn song song với nhau", "Cắt nhau tại đường chân trời (điểm tụ)", "Vuông góc với nhau", "Trở thành các đường cong"],
+                ans: 1
+            }
+        ];
+
+        let userAnswers = new Array(quizData.length).fill(null);
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+            quizData.forEach((item, qIndex) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = "mb-6 bg-slate-900 bg-opacity-70 p-4 rounded-xl border border-slate-700";
+                
+                const qTitle = document.createElement('h3');
+                qTitle.className = "text-lg font-bold mb-3 text-sky-300";
+                qTitle.innerHTML = `Câu ${qIndex + 1}: ${item.q}`;
+                qDiv.appendChild(qTitle);
+
+                const optsGrid = document.createElement('div');
+                optsGrid.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
+                
+                item.options.forEach((optText, oIndex) => {
+                    const optBtn = document.createElement('div');
+                    optBtn.className = "quiz-option bg-slate-800 border border-slate-600 rounded-lg p-3 text-center";
+                    optBtn.innerHTML = optText;
+                    optBtn.onclick = () => selectOption(qIndex, oIndex, optsGrid);
+                    optsGrid.appendChild(optBtn);
+                });
+                
+                qDiv.appendChild(optsGrid);
+                container.appendChild(qDiv);
+            });
+        }
+
+        function selectOption(qIndex, oIndex, gridEl) {
+            userAnswers[qIndex] = oIndex;
+            Array.from(gridEl.children).forEach((child, idx) => {
+                child.classList.remove('selected');
+                if (idx === oIndex) child.classList.add('selected');
+            });
+        }
+
+        document.getElementById('btn-open-quiz').addEventListener('click', () => {
+            renderQuiz();
+            userAnswers.fill(null);
+            document.getElementById('quiz-score').innerText = "0";
+            document.getElementById('btn-submit-quiz').style.display = 'block';
+            document.getElementById('quiz-overlay').style.display = 'flex';
+        });
+
+        document.getElementById('btn-close-quiz').addEventListener('click', () => {
+            document.getElementById('quiz-overlay').style.display = 'none';
+        });
+
+        document.getElementById('btn-submit-quiz').addEventListener('click', () => {
+            let score = 0;
+            const qDivs = document.getElementById('quiz-container').children;
+            
+            quizData.forEach((item, qIndex) => {
+                const optsGrid = qDivs[qIndex].children[1];
+                const selectedIdx = userAnswers[qIndex];
+                
+                Array.from(optsGrid.children).forEach((child, idx) => {
+                    child.classList.remove('selected', 'correct', 'wrong');
+                    if (idx === item.ans) {
+                        child.classList.add('correct');
+                    } else if (idx === selectedIdx) {
+                        child.classList.add('wrong');
+                    }
+                });
+
+                if (selectedIdx === item.ans) score++;
+            });
+            
+            document.getElementById('quiz-score').innerText = score;
+            document.getElementById('btn-submit-quiz').style.display = 'none';
+        });
+
+        function updateLabels() {
+            const hw = window.innerWidth / 2;
+            const hh = window.innerHeight / 2;
+            
+            activeLabels.forEach(label => {
+                // Kiểm tra culling cho overview
+                if (currentStation === 0) {
+                    label.element.classList.remove('visible');
+                    return;
+                }
+                
+                // Chỉ hiện label của trạm hiện tại
+                const isSt1 = currentStation === 1 && label.element.innerHTML.includes("Tâm chiếu");
+                const isSt2 = currentStation === 2 && label.element.innerHTML.includes("F)");
+                const isSt3 = currentStation === 3 && label.element.innerHTML.includes("F1");
+                const isGeneral = label.parent === scene;
+
+                if (!isSt1 && !isSt2 && !isSt3 && !isGeneral) {
+                    label.element.classList.remove('visible');
+                    // Exception for st1 components
+                    if(currentStation === 1 && (label.element.innerHTML.includes("Mặt tranh") || label.element.innerHTML.includes("Vật thể thật"))) {} 
+                    else if(currentStation === 2 && label.element.innerHTML.includes("chân trời (tt')")) {}
+                    else if(currentStation === 3 && label.element.innerHTML.includes("chân trời")) {}
+                    else if(currentStation === 3 && label.element.innerHTML.includes("F2")) {}
+                    else return;
+                }
+
+                const pos = label.pos.clone();
+                if(label.parent && label.parent !== scene) {
+                    label.parent.localToWorld(pos);
+                }
+                pos.project(camera);
+                
+                if (pos.z > 1 || pos.x < -1.2 || pos.x > 1.2 || pos.y < -1.2 || pos.y > 1.2) {
+                    label.element.classList.remove('visible');
+                } else {
+                    label.element.classList.add('visible');
+                    label.element.style.left = (pos.x * hw + hw) + 'px';
+                    label.element.style.top = (-(pos.y * hh) + hh) + 'px';
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            controls.update();
+
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Khởi động
+        window.onload = () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 800);
+                
+                changeStation(0); 
+                animate();
+            }, 1000);
+        };
+    </script>
+</body>
+</html>

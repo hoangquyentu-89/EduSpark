@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vật Lí 12 - Bài 19: Điện Từ Trường & Mô Hình Sóng Điện Từ (3D Lab)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js 3D Engine & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- MathJax v3 Configuration & Script with Auto-Startup -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            svg: { fontCache: 'global' },
+            startup: {
+                ready: () => {
+                    MathJax.startup.defaultReady();
+                    if (window.renderAllMath) window.renderAllMath();
+                }
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+        
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at 50% 50%, #0d1b2a 0%, #020617 100%);
+            color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 0 12px rgba(255, 255, 255, 0.05);
+        }
+
+        .menu-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            transition: all 0.25s ease;
+        }
+        .menu-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateX(4px);
+        }
+        .menu-btn.active {
+            background: linear-gradient(135deg, #06b6d4, #8b5cf6);
+            color: white;
+            border-color: #67e8f9;
+            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.4);
+            font-weight: 800;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -7px;
+            border: 2px solid #fff;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 2px;
+        }
+
+        .quiz-opt {
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .quiz-opt:hover:not(.locked) {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: #38bdf8;
+        }
+        .quiz-opt.correct {
+            background: rgba(34, 197, 94, 0.25) !important;
+            border-color: #4ade80 !important;
+            color: #bbf7d0;
+        }
+        .quiz-opt.wrong {
+            background: rgba(239, 68, 68, 0.25) !important;
+            border-color: #f87171 !important;
+            color: #fecaca;
+        }
+        .locked { pointer-events: none; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+
+        .sidebar-transition {
+            transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .draggable-chip {
+            cursor: grab;
+            transition: all 0.2s;
+        }
+        .draggable-chip:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+        .drop-slot {
+            transition: all 0.25s;
+            min-height: 42px;
+        }
+        .drop-slot.drag-over {
+            background: rgba(6, 182, 212, 0.25);
+            border-color: #38bdf8;
+        }
+
+        /* Styling for math symbols to ensure crisp rendering on mobile */
+        .math-sym {
+            font-family: 'Cambria Math', 'Latin Modern Math', 'Times New Roman', serif;
+            font-style: italic;
+            font-weight: 600;
+        }
+        .math-vec {
+            position: relative;
+            display: inline-block;
+            font-family: 'Cambria Math', 'Latin Modern Math', 'Times New Roman', serif;
+            font-style: italic;
+            font-weight: 700;
+        }
+        .math-vec::after {
+            content: '→';
+            position: absolute;
+            top: -0.65em;
+            left: 50%;
+            transform: translateX(-50%) scale(0.85);
+            font-style: normal;
+            font-weight: 900;
+            line-height: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer" class="absolute top-0 left-0 w-full h-full pointer-events-none overflow-hidden z-10 flex flex-col">
+        
+        <!-- Header -->
+        <header class="w-full flex justify-center pt-3 shrink-0 relative z-20 px-4">
+            <div class="glass-panel px-6 py-2 flex items-center gap-3 rounded-full border-t-2 border-t-cyan-400 pointer-events-auto shadow-2xl">
+                <i class="fa-solid fa-tower-broadcast text-xl text-cyan-400 animate-pulse"></i>
+                <h1 class="text-xs sm:text-sm md:text-lg font-extrabold tracking-wider uppercase text-white drop-shadow-md">
+                    Vật Lí 12 • Bài 19: Điện Từ Trường – Mô Hình Sóng Điện Từ
+                </h1>
+            </div>
+        </header>
+
+        <!-- Left Sidebar: Stations & Interactive Controls -->
+        <aside id="left-sidebar" class="absolute top-16 left-4 bottom-4 w-[340px] max-w-[85vw] sidebar-transition pointer-events-auto flex z-30">
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl p-4 overflow-hidden shadow-2xl relative">
+                
+                <!-- Navigation -->
+                <nav class="flex flex-col gap-1.5 shrink-0 mb-3 border-b border-white/10 pb-3">
+                    <div class="text-[11px] text-cyan-300 mb-0.5 uppercase font-extrabold tracking-wider flex items-center justify-between">
+                        <span><i class="fa-solid fa-wave-square mr-1"></i> Trạm Khám Phá Điện Từ</span>
+                        <span class="text-[10px] text-slate-400">SGK Trang 81-85</span>
+                    </div>
+                    
+                    <button onclick="switchStation('field')" id="btn-field" class="menu-btn rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-circle-nodes text-cyan-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">1. Thuyết Điện Từ Maxwell</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Điện trường xoáy & Từ trường xoáy</div>
+                        </div>
+                    </button>
+
+                    <button onclick="switchStation('wave3d')" id="btn-wave3d" class="menu-btn active rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-arrows-split-up-and-left text-amber-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">2. Mô Hình Sóng Điện Từ 3D</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Hình 19.6: $\vec{E} \perp \vec{B} \perp \vec{v}$, cùng pha</div>
+                        </div>
+                    </button>
+
+                    <button onclick="switchStation('spectrum')" id="btn-spectrum" class="menu-btn rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-chart-simple text-purple-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">3. Thang Sóng & Tính Chất</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">$\lambda = c/f$, sóng ngang, truyền chân không</div>
+                        </div>
+                    </button>
+                </nav>
+
+                <!-- Dynamic Control Panel -->
+                <div class="flex-1 flex flex-col overflow-y-auto pr-1">
+                    <div class="border-b border-white/15 pb-1.5 mb-2.5 flex items-center justify-between text-cyan-300 font-bold text-xs uppercase tracking-wider">
+                        <span><i class="fa-solid fa-sliders mr-1"></i> Bảng Tham Số Điều Khiển</span>
+                        <button onclick="resetCurrentStation()" class="text-[11px] bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded text-slate-200 transition" title="Đặt lại thông số">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>Đặt lại
+                        </button>
+                    </div>
+                    
+                    <div id="controls-container" class="flex flex-col gap-3 text-xs md:text-sm">
+                        <!-- Injected by JS -->
+                    </div>
+
+                    <!-- 3D Legend -->
+                    <div class="mt-auto pt-3">
+                        <div class="text-[11px] text-slate-400 mb-1.5 uppercase font-bold tracking-wider">Bộ phận mô hình 3D</div>
+                        <div id="legend-container" class="bg-black/40 p-2.5 rounded-xl flex flex-col gap-1.5 text-xs border border-white/10">
+                            <!-- Injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Toggle Button Left -->
+            <button onclick="toggleLeft()" id="toggle-left-btn" title="Ẩn/Hiện bảng điều khiển" class="absolute top-1/2 -right-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-r-xl border-l-0 flex items-center justify-center text-white hover:text-cyan-300 transition-colors cursor-pointer shadow-[5px_0_15px_rgba(0,0,0,0.4)] hover:bg-white/10 z-0">
+                <i id="icon-left" class="fa-solid fa-chevron-left"></i>
+            </button>
+        </aside>
+
+        <!-- Right Sidebar: Theory, Quiz, Practice -->
+        <aside id="right-sidebar" class="absolute top-16 right-4 bottom-4 w-[385px] max-w-[90vw] sidebar-transition pointer-events-auto flex z-30">
+            
+            <!-- Toggle Button Right -->
+            <button onclick="toggleRight()" id="toggle-right-btn" title="Ẩn/Hiện lý thuyết & bài tập" class="absolute top-1/2 -left-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-l-xl border-r-0 flex items-center justify-center text-white hover:text-cyan-300 transition-colors cursor-pointer shadow-[-5px_0_15px_rgba(0,0,0,0.4)] hover:bg-white/10 z-0">
+                <i id="icon-right" class="fa-solid fa-chevron-right"></i>
+            </button>
+
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl overflow-hidden shadow-2xl relative z-10">
+                <!-- Sub-Tabs -->
+                <div class="flex border-b border-white/10 bg-black/40 shrink-0">
+                    <button onclick="switchSubTab('theory')" id="sub-theory" class="flex-1 py-2.5 text-xs font-bold text-cyan-400 border-b-2 border-cyan-400 flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-book-open"></i> Lý thuyết SGK
+                    </button>
+                    <button onclick="switchSubTab('quiz')" id="sub-quiz" class="flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-circle-check"></i> Trắc nghiệm
+                    </button>
+                    <button onclick="switchSubTab('practice')" id="sub-practice" class="flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-puzzle-piece"></i> Kéo thả & Điền
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 relative">
+                    <!-- Tab 1: Theory -->
+                    <div id="tab-theory" class="text-xs md:text-sm text-slate-200 leading-relaxed flex flex-col gap-3"></div>
+                    
+                    <!-- Tab 2: Multiple Choice Quiz -->
+                    <div id="tab-quiz" class="hidden flex-col gap-3">
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span id="quiz-progress" class="font-bold text-cyan-300">Câu hỏi 1/2</span>
+                            <button onclick="nextQuizQuestion()" class="px-2.5 py-1 bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-200 rounded-lg border border-cyan-400/30 transition">
+                                Câu kế tiếp <i class="fa-solid fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                        <div class="bg-indigo-950/60 border border-indigo-400/40 text-indigo-100 p-3.5 rounded-xl text-xs md:text-sm shadow-inner">
+                            <div class="flex items-start gap-2.5">
+                                <i class="fa-solid fa-circle-question mt-0.5 text-cyan-400 text-base"></i>
+                                <div id="quiz-question" class="font-semibold leading-relaxed"></div>
+                            </div>
+                        </div>
+                        <div id="quiz-options" class="flex flex-col gap-2"></div>
+                        <div id="quiz-feedback" class="mt-2 p-3.5 rounded-xl hidden flex-col gap-1.5 shadow-lg backdrop-blur-md border border-white/10">
+                            <div id="feedback-title" class="font-bold flex items-center gap-2 text-sm"></div>
+                            <div id="feedback-text" class="text-xs text-slate-200 leading-relaxed"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: Interactive Practice -->
+                    <div id="tab-practice" class="hidden flex-col gap-4 text-xs md:text-sm"></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Bottom Inspector & Navigation Hint -->
+        <div class="mt-auto mb-3 flex flex-col items-center gap-2 pointer-events-none z-20 px-4">
+            <div id="part-inspector" class="glass-panel px-4 py-1.5 rounded-full text-xs text-cyan-200 border border-cyan-400/40 hidden items-center gap-2 pointer-events-auto shadow-lg">
+                <i class="fa-solid fa-magnifying-glass-plus text-cyan-400"></i>
+                <span id="inspector-text">Đang xem: <b>Toàn cảnh sóng điện từ</b></span>
+                <button onclick="resetCameraView()" class="ml-2 text-slate-300 hover:text-white underline text-[11px]">Thu nhỏ lại</button>
+            </div>
+            <div class="glass-panel px-5 py-1.5 rounded-full flex items-center gap-3 bg-black/60 shadow-2xl pointer-events-auto border-white/10 text-xs">
+                <i class="fa-solid fa-hand-pointer text-cyan-400 animate-bounce"></i>
+                <span class="text-slate-300 font-medium">Nhấp vào chi tiết 3D để zoom cận cảnh • Kéo chuột để xoay 360° • Lăn chuột để thu phóng</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Sidebar Collapse/Expand Logic
+        let leftOpen = true;
+        let rightOpen = true;
+
+        function toggleLeft() {
+            leftOpen = !leftOpen;
+            const sidebar = document.getElementById('left-sidebar');
+            const icon = document.getElementById('icon-left');
+            if (leftOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-left';
+            } else {
+                sidebar.style.transform = 'translateX(calc(-100% - 1rem))';
+                icon.className = 'fa-solid fa-chevron-right';
+            }
+        }
+
+        function toggleRight() {
+            rightOpen = !rightOpen;
+            const sidebar = document.getElementById('right-sidebar');
+            const icon = document.getElementById('icon-right');
+            if (rightOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-right';
+            } else {
+                sidebar.style.transform = 'translateX(calc(100% + 1rem))';
+                icon.className = 'fa-solid fa-chevron-left';
+            }
+        }
+
+        function switchSubTab(tab) {
+            const tabs = ['theory', 'quiz', 'practice'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`sub-${t}`);
+                const content = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    btn.className = "flex-1 py-2.5 text-xs font-bold text-cyan-400 border-b-2 border-cyan-400 flex items-center justify-center gap-1.5 transition-colors";
+                    content.style.display = 'flex';
+                } else {
+                    btn.className = "flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors";
+                    content.style.display = 'none';
+                }
+            });
+            renderMath();
+        }
+
+        // Instant HTML Math parser to guarantee symbols display even if MathJax CDN is slow or blocked
+        function parseMathToHTML(str) {
+            if (!str) return '';
+            return str
+                // Display Math blocks
+                .replace(/\$\$\\lambda\s*=\s*c\s*\\cdot\s*T\s*=\s*\\frac\{c\}\{f\}\$\$/gi, `
+                    <div class="my-2 py-2 px-3 bg-black/40 rounded-xl border border-cyan-500/40 text-center font-bold text-white text-sm md:text-base tracking-wide shadow-inner">
+                        <span class="math-sym text-cyan-300">λ</span> = <span class="math-sym text-amber-300">c</span> · <span class="math-sym text-emerald-300">T</span> = <span class="inline-flex flex-col text-center align-middle mx-1 text-sm"><span class="border-b border-white/60 pb-0.5 leading-none">c</span><span class="pt-0.5 leading-none">f</span></span>
+                    </div>
+                `)
+                // Vectors with arrows
+                .replace(/\$\\vec\{E\}\$/gi, '<span class="math-vec text-rose-400">E</span>')
+                .replace(/\$\\vec\{B\}\$/gi, '<span class="math-vec text-cyan-300">B</span>')
+                .replace(/\$\\vec\{v\}\$/gi, '<span class="math-vec text-amber-300">v</span>')
+                .replace(/\\vec\{E\}/gi, '<span class="math-vec text-rose-400">E</span>')
+                .replace(/\\vec\{B\}/gi, '<span class="math-vec text-cyan-300">B</span>')
+                .replace(/\\vec\{v\}/gi, '<span class="math-vec text-amber-300">v</span>')
+                // Relations & greek symbols
+                .replace(/\\perp/gi, '<span class="text-white font-black mx-1">⊥</span>')
+                .replace(/\$\\lambda\$/gi, '<span class="math-sym text-amber-300 font-bold">λ</span>')
+                .replace(/\\lambda/gi, '<span class="math-sym text-amber-300 font-bold">λ</span>')
+                .replace(/\\approx/gi, '≈')
+                .replace(/\\cdot/gi, '·')
+                .replace(/\\times/gi, '×')
+                // Inline math tags cleanup
+                .replace(/\$c\s*\\approx\s*3\s*\\cdot\s*10\^8\\text\{\s*m\/s\}\$/gi, '<span class="font-bold text-amber-300"><i>c</i> ≈ 3·10<sup>8</sup> m/s</span>')
+                .replace(/\$c\s*=\s*3\s*\\cdot\s*10\^8\\text\{\s*m\/s\}\$/gi, '<span class="font-bold text-amber-300"><i>c</i> = 3·10<sup>8</sup> m/s</span>')
+                .replace(/\$f\s*=\s*100\\text\{\s*MHz\}\$/gi, '<span class="font-bold text-cyan-300"><i>f</i> = 100 MHz</span>')
+                .replace(/\(10\^8\\text\{\s*Hz\}\)/gi, '(10<sup>8</sup> Hz)')
+                .replace(/\$0,33\\text\{\s*m\}\$/gi, '0,33 m')
+                .replace(/\$3\\text\{\s*m\}\$/gi, '3 m')
+                .replace(/\$30\\text\{\s*m\}\$/gi, '30 m')
+                .replace(/\$300\\text\{\s*m\}\$/gi, '300 m')
+                .replace(/\$\\pi\/2\$/gi, 'π/2')
+                .replace(/\$\\pi\$/gi, 'π')
+                .replace(/\$\\vec\{E\}\s*=\s*0\$/gi, '<span class="math-vec text-rose-400">E</span> = 0')
+                .replace(/\$\\vec\{B\}\s*=\s*0\$/gi, '<span class="math-vec text-cyan-300">B</span> = 0')
+                .replace(/\$\\vec\{E\}\s*\\perp\s*\\vec\{B\}\s*\\perp\s*\\vec\{v\}\$/gi, '<span class="math-vec text-rose-400">E</span> ⊥ <span class="math-vec text-cyan-300">B</span> ⊥ <span class="math-vec text-amber-300">v</span>')
+                // Safe cleanup for general $x$
+                .replace(/\$([a-zA-Z0-9_,]+)\$/gi, '<i class="math-sym font-semibold">$1</i>');
+        }
+
+        // Safe MathJax rendering with instant fallback
+        function renderMath(targetElement = null) {
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                const targets = targetElement ? [targetElement] : [];
+                window.MathJax.typesetPromise(targets).catch(() => {});
+            }
+        }
+
+        window.renderAllMath = function() {
+            renderMath();
+        };
+
+        // Lab Simulation State
+        let currentStation = 'wave3d';
+        let currentQuizIdx = 0;
+
+        let simState = {
+            field: {
+                viewMode: 'chain',
+                magnetSpeed: 1.0,
+                isMagnetMoving: true
+            },
+            wave3d: {
+                isPlaying: true,
+                frequency: 1.0,
+                wavelength: 6.0,
+                amplitude: 2.2,
+                showE: true,
+                showB: true,
+                showPlanes: true,
+                showVectors: true
+            },
+            spectrum: {
+                selectedBand: 'radio',
+                freqValue: 1e8
+            }
+        };
+
+        const stationData = {
+            field: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Đường sức Điện trường xoáy $\\vec{E}$</span>
+                        <button onclick="focusPart('efield')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem $\\vec{E}$</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-cyan-400 inline-block"></span> Đường sức Từ trường xoáy $\\vec{B}$</span>
+                        <button onclick="focusPart('bfield')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem $\\vec{B}$</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Mắt xích liên kết Maxwell</span>
+                        <button onclick="focusPart('centerLink')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Tâm mắt xích</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-cyan-400 font-extrabold text-sm md:text-base uppercase border-b border-cyan-400/30 pb-1.5">I. Liên Hệ Giữa Điện Trường & Từ Trường Biến Thiên (Trang 81-83)</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-cyan-950/40 border-l-4 border-cyan-500 p-2.5 rounded-r-xl">
+                            <b class="text-cyan-200">1. Từ trường biến thiên và điện trường xoáy (Hình 19.1 & 19.4b):</b>
+                            <p class="mt-1">Khi từ thông qua một mạch kín biến thiên, xuất hiện dòng điện cảm ứng. Maxwell khẳng định: <b>Từ trường biến thiên theo thời gian sinh ra trong không gian xung quanh một điện trường biến thiên (gọi là điện trường xoáy)</b>. Đường sức của điện trường xoáy là những đường cong kín bao quanh các đường sức từ.</p>
+                        </div>
+                        <div class="bg-indigo-950/50 border-l-4 border-indigo-500 p-2.5 rounded-r-xl">
+                            <b class="text-indigo-200">2. Điện trường biến thiên và từ trường xoáy (Hình 19.3 & 19.4a):</b>
+                            <p class="mt-1">Ngược lại, khi điện trường giữa 2 bản tụ điện biến thiên (dòng điện dịch), nó sinh ra một <b>từ trường biến thiên có đường sức từ luôn khép kín</b> bao quanh các đường sức của điện trường.</p>
+                        </div>
+                        <div class="bg-purple-950/50 p-2.5 rounded-xl border border-purple-400/30 text-slate-200">
+                            <b class="text-purple-300"><i class="fa-solid fa-atom mr-1"></i>Định nghĩa Điện Từ Trường:</b><br>
+                            Hai trường biến thiên này không tồn tại tách rời mà chuyển hoá lẫn nhau trong một trường thống nhất gọi là <b>Điện từ trường</b>. Quá trình lan truyền của điện từ trường trong không gian tạo thành <b>Sóng điện từ</b> (Hình 19.5).
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Theo kết luận của Maxwell, điều gì sẽ xảy ra trong không gian khi tại một điểm có từ trường biến thiên theo thời gian?",
+                        opts: [
+                            "Không xuất hiện trường nào cả nếu không có dây dẫn kim loại.",
+                            "Xuất hiện một điện trường tĩnh có các đường sức hở.",
+                            "Xuất hiện một điện trường xoáy biến thiên có đường sức khép kín bao quanh các đường sức từ.",
+                            "Xuất hiện một lực hấp dẫn mạnh đẩy các hạt điện tích."
+                        ],
+                        ans: 2,
+                        exp: "SGK trang 81 mục 1: Trong vùng không gian có từ trường biến thiên theo thời gian thì trong vùng đó xuất hiện một <b>điện trường xoáy</b> (đường sức khép kín)."
+                    },
+                    {
+                        q: "Phát biểu nào sau đây thể hiện đúng bản chất của Điện từ trường theo Maxwell?",
+                        opts: [
+                            "Điện trường và từ trường là hai dạng vật chất hoàn toàn độc lập, không liên quan đến nhau.",
+                            "Điện trường biến thiên và từ trường biến thiên cùng tồn tại trong không gian, chuyển hoá lẫn nhau tạo thành điện từ trường thống nhất.",
+                            "Chỉ có nam châm vĩnh cửu mới tạo ra được từ trường xoáy khép kín.",
+                            "Điện từ trường chỉ truyền được khi có môi trường vật chất mang điện tích."
+                        ],
+                        ans: 1,
+                        exp: "SGK trang 82 mục 3: Điện trường biến thiên sinh ra từ trường, từ trường biến thiên sinh ra điện trường. Hai trường này cùng tồn tại trong một trường thống nhất gọi là <b>điện từ trường</b>."
+                    }
+                ]
+            },
+            wave3d: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Vectơ cường độ điện trường $\\vec{E}$ (Trục $Oy$)</span>
+                        <button onclick="focusPart('eAxis')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Trục $\\vec{E}$</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-cyan-400 inline-block"></span> Vectơ cảm ứng từ $\\vec{B}$ (Trục $Oz$)</span>
+                        <button onclick="focusPart('bAxis')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Trục $\\vec{B}$</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Phương truyền sóng $\\vec{v}$ (Trục $Ox$)</span>
+                        <button onclick="focusPart('vAxis')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Phương $\\vec{v}$</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-amber-400 font-extrabold text-sm md:text-base uppercase border-b border-amber-400/30 pb-1.5">II. Mô Hình Sóng Điện Từ 3D (Hình 19.6 SGK Trang 83-84)</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-amber-300">1. Đặc điểm cốt lõi của Sóng điện từ:</b>
+                            <ul class="list-disc pl-4 mt-1 space-y-1">
+                                <li><b>Sóng ngang:</b> Vectơ $\\vec{E}$ và $\\vec{B}$ luôn vuông góc với nhau và vuông góc với phương truyền sóng $\\vec{v}$ (Tạo thành tam diện thuận: $\\vec{E} \\perp \\vec{B} \\perp \\vec{v}$).</li>
+                                <li><b>Đồng pha:</b> Tại mỗi điểm trong không gian, $\\vec{E}$ và $\\vec{B}$ luôn biến thiên điều hoà <b>cùng pha</b> (khi $\\vec{E}$ đạt giá trị cực đại thì $\\vec{B}$ cũng đạt cực đại, khi $\\vec{E} = 0$ thì $\\vec{B} = 0$).</li>
+                                <li><b>Truyền trong chân không:</b> Không cần môi trường đàn hồi, lan truyền trong chân không với tốc độ lớn nhất trong vũ trụ: $c \\approx 3 \\cdot 10^8\\text{ m/s}$.</li>
+                            </ul>
+                        </div>
+                        <div class="bg-cyan-950/40 p-2.5 rounded-xl border border-cyan-500/40 text-center font-bold text-white text-sm">
+                            <div class="text-cyan-300 text-xs uppercase mb-1">Công thức Bước sóng (Trang 84):</div>
+                            $$\\lambda = c \\cdot T = \\frac{c}{f}$$
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Tại một điểm trên phương truyền sóng điện từ, vectơ cường độ điện trường $\\vec{E}$ và vectơ cảm ứng từ $\\vec{B}$ có mối quan hệ pha dao động như thế nào?",
+                        opts: [
+                            "Vuông pha với nhau (lệch pha $\\pi/2$).",
+                            "Ngược pha với nhau (lệch pha $\\pi$).",
+                            "Luôn đồng pha với nhau (cùng đạt cực đại và cùng bằng 0).",
+                            "Lệch pha bất kì tuỳ thuộc vào tần số sóng."
+                        ],
+                        ans: 2,
+                        exp: "SGK trang 83 mục 2: Cả $\\vec{E}$ và $\\vec{B}$ đều biến thiên điều hoà theo không gian và thời gian và <b>luôn đồng pha</b>."
+                    },
+                    {
+                        q: "Sóng điện từ được khẳng định là sóng ngang vì lý do nào sau đây?",
+                        opts: [
+                            "Vì nó truyền được theo phương nằm ngang trên mặt đất.",
+                            "Vì vectơ $\\vec{E}$ và vectơ $\\vec{B}$ dao động theo phương vuông góc với phương truyền sóng.",
+                            "Vì nó có thể phản xạ và khúc xạ tại mặt phân cách.",
+                            "Vì bước sóng của nó có kích thước cỡ nanomet."
+                        ],
+                        ans: 1,
+                        exp: "Sóng ngang là sóng có phương dao động vuông góc với phương truyền sóng. Ở sóng điện từ, cả $\\vec{E}$ và $\\vec{B}$ đều vuông góc với phương truyền sóng $\\vec{v}$ $\\to$ <b>Sóng ngang</b>."
+                    }
+                ]
+            },
+            spectrum: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span> Sóng vô tuyến / Radio & Vi sóng</span>
+                        <button onclick="selectSpectrumBand('radio')" class="text-[11px] text-cyan-300 hover:underline">Chọn</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Hồng ngoại & Ánh sáng nhìn thấy</span>
+                        <button onclick="selectSpectrumBand('visible')" class="text-[11px] text-cyan-300 hover:underline">Chọn</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-purple-500 inline-block"></span> Tử ngoại, Tia X & Tia Gamma</span>
+                        <button onclick="selectSpectrumBand('xray')" class="text-[11px] text-cyan-300 hover:underline">Chọn</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-purple-400 font-extrabold text-sm md:text-base uppercase border-b border-purple-400/30 pb-1.5">III. Thang Sóng Điện Từ & So Sánh (Trang 84-85)</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-sky-300">1. So sánh Sóng Điện Từ và Sóng Cơ:</b>
+                            <div class="grid grid-cols-2 gap-2 mt-1.5 text-[11px]">
+                                <div class="bg-black/40 p-2 rounded border border-cyan-400/30">
+                                    <b class="text-cyan-300">Sóng Điện Từ:</b>
+                                    <ul class="list-disc pl-3 mt-1 space-y-0.5">
+                                        <li>Truyền được trong chân không ($c = 3 \\cdot 10^8\\text{ m/s}$).</li>
+                                        <li>Luôn là sóng ngang.</li>
+                                        <li>Bản chất là điện từ trường lan truyền.</li>
+                                    </ul>
+                                </div>
+                                <div class="bg-black/40 p-2 rounded border border-rose-400/30">
+                                    <b class="text-rose-300">Sóng Cơ (Âm, nước):</b>
+                                    <ul class="list-disc pl-3 mt-1 space-y-0.5">
+                                        <li><b>Không</b> truyền được trong chân không.</li>
+                                        <li>Có thể là sóng ngang hoặc sóng dọc.</li>
+                                        <li>Bản chất là dao động của các phần tử vật chất.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-indigo-950/50 p-2.5 rounded-xl border border-indigo-400/30 text-slate-200">
+                            <b class="text-indigo-300">2. Năng lượng sóng điện từ:</b><br>
+                            Trong quá trình lan truyền, sóng điện từ mang theo năng lượng. Sóng có <b>tần số càng cao ($f$ lớn $\\to$ $\\lambda$ ngắn) thì năng lượng photon càng lớn và khả năng đâm xuyên càng mạnh</b> (như tia X, tia gamma).
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Một điểm khác biệt cơ bản nhất giữa Sóng điện từ và Sóng cơ học là gì?",
+                        opts: [
+                            "Sóng điện từ không mang theo năng lượng khi truyền đi.",
+                            "Sóng điện từ lan truyền được trong môi trường chân không, còn sóng cơ thì không.",
+                            "Sóng điện từ không tuân theo định luật phản xạ và khúc xạ.",
+                            "Sóng điện từ chỉ truyền được trong các chất dẫn điện."
+                        ],
+                        ans: 1,
+                        exp: "SGK trang 84 câu hỏi 1 & Em đã học: Sóng điện từ truyền được trong mọi môi trường, <b>kể cả trong chân không</b>. Đây chính là sự khác biệt cơ bản giữa sóng điện từ và sóng cơ."
+                    },
+                    {
+                        q: "Một đài phát thanh FM phát sóng điện từ có tần số $f = 100\\text{ MHz}$ ($10^8\\text{ Hz}$). Biết tốc độ ánh sáng trong chân không là $c = 3 \\cdot 10^8\\text{ m/s}$. Bước sóng của sóng này là:",
+                        opts: [
+                            "$0,33\\text{ m}$",
+                            "$3\\text{ m}$",
+                            "$30\\text{ m}$",
+                            "$300\\text{ m}$"
+                        ],
+                        ans: 1,
+                        exp: "Áp dụng công thức SGK trang 84: $\\lambda = \\frac{c}{f} = \\frac{3 \\cdot 10^8}{100 \\cdot 10^6} = 3\\text{ m}$."
+                    }
+                ]
+            }
+        };
+
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(10, 8, 16);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 4;
+        controls.maxDistance = 45;
+        controls.target.set(0, 0, 0);
+
+        // Lighting System
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+        dirLight.position.set(12, 18, 15);
+        scene.add(dirLight);
+
+        const pointLight1 = new THREE.PointLight(0x06b6d4, 1.2, 40);
+        pointLight1.position.set(-8, 6, 8);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0xf43f5e, 1.0, 40);
+        pointLight2.position.set(8, -6, -8);
+        scene.add(pointLight2);
+
+        // Platform Grid
+        const gridHelper = new THREE.GridHelper(30, 30, 0x06b6d4, 0x1e293b);
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.25;
+        gridHelper.position.y = -3.8;
+        scene.add(gridHelper);
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let clickableMeshes = [];
+        let activeObjects = [];
+
+        let camTargetPos = null;
+        let ctrlTargetPos = null;
+
+        function createLabelSprite(text, bgColor = 'rgba(15, 23, 42, 0.85)', textColor = '#ffffff', borderColor = '#06b6d4') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 6;
+            const r = 24;
+            ctx.beginPath();
+            ctx.moveTo(10 + r, 10);
+            ctx.lineTo(502 - r, 10);
+            ctx.quadraticCurveTo(502, 10, 502, 10 + r);
+            ctx.lineTo(502, 118 - r);
+            ctx.quadraticCurveTo(502, 118, 502 - r, 118);
+            ctx.lineTo(10 + r, 118);
+            ctx.quadraticCurveTo(10, 118, 10, 118 - r);
+            ctx.lineTo(10, 10 + r);
+            ctx.quadraticCurveTo(10, 10, 10 + r, 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 34px Nunito, sans-serif';
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 256, 64);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(3.8, 0.95, 1);
+            return { sprite, canvas, ctx, texture, borderColor, bgColor, textColor };
+        }
+
+        function clearSceneObjects() {
+            activeObjects.forEach(obj => scene.remove(obj));
+            activeObjects = [];
+            clickableMeshes = [];
+        }
+
+        let st1Refs = {};
+
+        function buildStation1Field() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+            const mode = simState.field.viewMode;
+
+            if (mode === 'chain') {
+                const chainGroup = new THREE.Group();
+                const linkCount = 4;
+                const linkSpacing = 3.6;
+
+                for (let i = 0; i < linkCount; i++) {
+                    const posX = (i - (linkCount - 1) / 2) * linkSpacing;
+
+                    // Vòng E (Điện trường xoáy - Mặt phẳng đứng XY - Màu đỏ)
+                    const torusE = new THREE.Mesh(
+                        new THREE.TorusGeometry(1.5, 0.08, 16, 48),
+                        new THREE.MeshStandardMaterial({ color: 0xf43f5e, metalness: 0.6, roughness: 0.2, emissive: 0xe11d48, emissiveIntensity: 0.3 })
+                    );
+                    torusE.position.set(posX, 0, 0);
+                    torusE.userData = { partId: 'efield', partName: `Vòng điện trường xoáy E${i+1} (Hình 19.5)` };
+                    chainGroup.add(torusE);
+                    clickableMeshes.push(torusE);
+
+                    // Vòng B (Từ trường xoáy - Mặt phẳng ngang XZ - Màu xanh cyan)
+                    if (i < linkCount - 1) {
+                        const midX = posX + linkSpacing / 2;
+                        const torusB = new THREE.Mesh(
+                            new THREE.TorusGeometry(1.5, 0.08, 16, 48),
+                            new THREE.MeshStandardMaterial({ color: 0x06b6d4, metalness: 0.6, roughness: 0.2, emissive: 0x0891b2, emissiveIntensity: 0.3 })
+                        );
+                        torusB.rotation.x = Math.PI / 2;
+                        torusB.position.set(midX, 0, 0);
+                        torusB.userData = { partId: 'bfield', partName: `Vòng từ trường xoáy B${i+1} lồng vào vòng E` };
+                        chainGroup.add(torusB);
+                        clickableMeshes.push(torusB);
+                    }
+                }
+
+                const chainLabel = createLabelSprite('Hình 19.5: Sự tạo thành sóng điện từ', 'rgba(15,23,42,0.9)', '#38bdf8', '#0284c7');
+                chainLabel.sprite.position.set(0, 3.2, 0);
+                chainGroup.add(chainLabel.sprite);
+
+                const vArr = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(5.5, 0, 0), 2.5, 0xfbbf24, 0.7, 0.4);
+                chainGroup.add(vArr);
+                const vLbl = createLabelSprite('v (300.000 km/s)', 'rgba(15,23,42,0.9)', '#fbbf24', '#f59e0b');
+                vLbl.sprite.position.set(7.2, 0.8, 0);
+                vLbl.sprite.scale.set(2.4, 0.6, 1);
+                chainGroup.add(vLbl.sprite);
+
+                group.add(chainGroup);
+                st1Refs = { chainGroup, chainLabel };
+
+            } else if (mode === 'coil') {
+                const coilGroup = new THREE.Group();
+
+                const coilCasing = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.4, 1.4, 4.0, 32, 1, true),
+                    new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+                );
+                coilGroup.add(coilCasing);
+
+                for (let i = 0; i < 10; i++) {
+                    const ring = new THREE.Mesh(
+                        new THREE.TorusGeometry(1.42, 0.07, 12, 32),
+                        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.2 })
+                    );
+                    ring.rotation.x = Math.PI / 2;
+                    ring.position.y = -1.8 + i * 0.4;
+                    coilGroup.add(ring);
+                }
+
+                const magnetGroup = new THREE.Group();
+                const nMesh = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.8), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+                nMesh.position.y = 0.6;
+                magnetGroup.add(nMesh);
+                const sMesh = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.8), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+                sMesh.position.y = -0.6;
+                magnetGroup.add(sMesh);
+
+                magnetGroup.position.set(0, 3.5, 0);
+                magnetGroup.userData = { partId: 'magnet', partName: 'Thanh nam châm rơi qua ống dây (Hình 19.1)' };
+                coilGroup.add(magnetGroup);
+                clickableMeshes.push(nMesh, sMesh);
+
+                const meterBox = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.6, 1.2), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                meterBox.position.set(3.8, -1.2, 0);
+                meterBox.userData = { partId: 'galvano', partName: 'Điện kế nhạy đo dòng điện cảm ứng' };
+                coilGroup.add(meterBox);
+                clickableMeshes.push(meterBox);
+
+                const meterNeedle = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.8, 12), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+                meterNeedle.position.set(3.8, -1.1, 0.65);
+                coilGroup.add(meterNeedle);
+
+                const eddyRings = [];
+                for (let r = 1.8; r <= 2.6; r += 0.4) {
+                    const eRing = new THREE.Mesh(
+                        new THREE.TorusGeometry(r, 0.04, 12, 32),
+                        new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.75 })
+                    );
+                    eRing.rotation.x = Math.PI / 2;
+                    coilGroup.add(eRing);
+                    eddyRings.push(eRing);
+                }
+
+                const cLabel = createLabelSprite('Từ trường biến thiên sinh Điện trường xoáy', 'rgba(15,23,42,0.9)', '#f43f5e', '#ef4444');
+                cLabel.sprite.position.set(0, 5.5, 0);
+                coilGroup.add(cLabel.sprite);
+
+                group.add(coilGroup);
+                st1Refs = { coilGroup, magnetGroup, meterNeedle, eddyRings, cLabel };
+
+            } else {
+                const capGroup = new THREE.Group();
+
+                const plateTop = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.15, 3.5), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8, roughness: 0.2 }));
+                plateTop.position.y = 1.8;
+                capGroup.add(plateTop);
+
+                const plateBottom = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.15, 3.5), new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.8, roughness: 0.2 }));
+                plateBottom.position.y = -1.8;
+                capGroup.add(plateBottom);
+
+                for (let x = -1.5; x <= 1.5; x += 1.0) {
+                    for (let z = -1.0; z <= 1.0; z += 1.0) {
+                        const arrowE = new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), new THREE.Vector3(x, 1.7, z), 3.3, 0xf43f5e, 0.35, 0.2);
+                        capGroup.add(arrowE);
+                    }
+                }
+
+                for (let r = 2.4; r <= 3.2; r += 0.8) {
+                    const bLoop = new THREE.Mesh(
+                        new THREE.TorusGeometry(r, 0.06, 16, 48),
+                        new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.4 })
+                    );
+                    bLoop.rotation.x = Math.PI / 2;
+                    capGroup.add(bLoop);
+                }
+
+                const capLabel = createLabelSprite('Điện trường biến thiên sinh Từ trường xoáy', 'rgba(15,23,42,0.9)', '#06b6d4', '#0891b2');
+                capLabel.sprite.position.set(0, 4.2, 0);
+                capGroup.add(capLabel.sprite);
+
+                group.add(capGroup);
+                st1Refs = { capGroup, capLabel };
+            }
+
+            scene.add(group);
+            activeObjects.push(group);
+        }
+
+        let st2Refs = {};
+
+        function buildStation2Wave3D() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+
+            const axisLength = 16.0;
+
+            // Trục Ox (Phương truyền sóng v)
+            const xArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-8.0, 0, 0), axisLength + 1.2, 0xfbbf24, 0.8, 0.4);
+            group.add(xArrow);
+            const xTag = createLabelSprite('x (Phương truyền sóng v)', 'rgba(15,23,42,0.9)', '#fbbf24', '#f59e0b');
+            xTag.sprite.position.set(9.6, 0.4, 0);
+            xTag.sprite.scale.set(3.4, 0.85, 1);
+            group.add(xTag.sprite);
+
+            // Trục Oy (Cường độ điện trường E)
+            const yArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-7.5, -3.2, 0), 6.6, 0xf43f5e, 0.7, 0.35);
+            group.add(yArrow);
+            const yTag = createLabelSprite('y (Vectơ E)', 'rgba(15,23,42,0.9)', '#f43f5e', '#ef4444');
+            yTag.sprite.position.set(-7.5, 3.8, 0);
+            yTag.sprite.scale.set(2.2, 0.65, 1);
+            group.add(yTag.sprite);
+
+            // Trục Oz (Cảm ứng từ B)
+            const zArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-7.5, 0, -3.2), 6.6, 0x06b6d4, 0.7, 0.35);
+            group.add(zArrow);
+            const zTag = createLabelSprite('z (Vectơ B)', 'rgba(15,23,42,0.9)', '#06b6d4', '#0891b2');
+            zTag.sprite.position.set(-7.5, 0.4, 3.8);
+            zTag.sprite.scale.set(2.2, 0.65, 1);
+            group.add(zTag.sprite);
+
+            // Hai mặt phẳng toạ độ trong suốt
+            const planeMatXY = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.08, side: THREE.DoubleSide });
+            const planeXY = new THREE.Mesh(new THREE.PlaneGeometry(16, 5.5), planeMatXY);
+            planeXY.position.set(0, 0, 0);
+            group.add(planeXY);
+
+            const planeMatXZ = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.08, side: THREE.DoubleSide });
+            const planeXZ = new THREE.Mesh(new THREE.PlaneGeometry(16, 5.5), planeMatXZ);
+            planeXZ.rotation.x = Math.PI / 2;
+            planeXZ.position.set(0, 0, 0);
+            group.add(planeXZ);
+
+            // Đường cong Sin 3D của E và B
+            const sampleCount = 240;
+            const ePoints = [];
+            const bPoints = [];
+            for (let i = 0; i <= sampleCount; i++) {
+                ePoints.push(new THREE.Vector3(0, 0, 0));
+                bPoints.push(new THREE.Vector3(0, 0, 0));
+            }
+
+            const eCurveGeo = new THREE.BufferGeometry().setFromPoints(ePoints);
+            const eCurveMat = new THREE.LineBasicMaterial({ color: 0xf43f5e, linewidth: 3 });
+            const eCurve = new THREE.Line(eCurveGeo, eCurveMat);
+            group.add(eCurve);
+
+            const bCurveGeo = new THREE.BufferGeometry().setFromPoints(bPoints);
+            const bCurveMat = new THREE.LineBasicMaterial({ color: 0x06b6d4, linewidth: 3 });
+            const bCurve = new THREE.Line(bCurveGeo, bCurveMat);
+            group.add(bCurve);
+
+            // Mảng mũi tên vectơ dao động tức thời dọc theo trục Ox (Hình 19.6 SGK)
+            const vectorSamples = 32;
+            const eArrows = [];
+            const bArrows = [];
+            const eFillLines = [];
+            const bFillLines = [];
+
+            for (let i = 0; i < vectorSamples; i++) {
+                const arrowE = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 0), 1, 0xf43f5e, 0.25, 0.15);
+                group.add(arrowE);
+                eArrows.push(arrowE);
+
+                const eLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,1,0)]);
+                const eLineMat = new THREE.LineBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.45 });
+                const eLine = new THREE.Line(eLineGeo, eLineMat);
+                group.add(eLine);
+                eFillLines.push(eLine);
+
+                const arrowB = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 0), 1, 0x06b6d4, 0.25, 0.15);
+                group.add(arrowB);
+                bArrows.push(arrowB);
+
+                const bLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,1)]);
+                const bLineMat = new THREE.LineBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.45 });
+                const bLine = new THREE.Line(bLineGeo, bLineMat);
+                group.add(bLine);
+                bFillLines.push(bLine);
+            }
+
+            // Thước đo bước sóng lambda
+            const waveLengthMarker = new THREE.Group();
+            const wLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -3.2, 0), new THREE.Vector3(simState.wave3d.wavelength, -3.2, 0)]);
+            const wLine = new THREE.Line(wLineGeo, new THREE.LineDashedMaterial({ color: 0xfbbf24, dashSize: 0.3, gapSize: 0.15 }));
+            wLine.computeLineDistances();
+            waveLengthMarker.add(wLine);
+
+            const wLabel = createLabelSprite('Bước sóng λ', 'rgba(15,23,42,0.9)', '#fbbf24', '#f59e0b');
+            wLabel.sprite.position.set(simState.wave3d.wavelength / 2, -3.8, 0);
+            wLabel.sprite.scale.set(2.4, 0.65, 1);
+            waveLengthMarker.add(wLabel.sprite);
+            group.add(waveLengthMarker);
+
+            const mainLabel = createLabelSprite('Hình 19.6: Mô hình sự lan truyền sóng điện từ (E ⊥ B ⊥ v, cùng pha)', 'rgba(15,23,42,0.9)', '#38bdf8', '#0284c7');
+            mainLabel.sprite.position.set(0, 5.0, 0);
+            mainLabel.sprite.scale.set(5.2, 1.0, 1);
+            group.add(mainLabel.sprite);
+
+            scene.add(group);
+            activeObjects.push(group);
+
+            st2Refs = {
+                group,
+                eCurve,
+                bCurve,
+                eArrows,
+                bArrows,
+                eFillLines,
+                bFillLines,
+                planeXY,
+                planeXZ,
+                waveLengthMarker,
+                wLine,
+                wLabel,
+                sampleCount,
+                vectorSamples
+            };
+            updateWave3DControls();
+        }
+
+        let wavePhase = 0;
+
+        function updateWave3DAnimation() {
+            if (currentStation !== 'wave3d' || !st2Refs.eCurve) return;
+            const s = simState.wave3d;
+
+            if (s.isPlaying) {
+                wavePhase += 0.05 * s.frequency;
+            }
+
+            const k = (2 * Math.PI) / s.wavelength;
+            const xMin = -7.5;
+            const xMax = 7.5;
+            const span = xMax - xMin;
+
+            const ePos = st2Refs.eCurve.geometry.attributes.position.array;
+            const bPos = st2Refs.bCurve.geometry.attributes.position.array;
+            const N = st2Refs.sampleCount;
+
+            for (let i = 0; i <= N; i++) {
+                const x = xMin + (i / N) * span;
+                const val = s.amplitude * Math.cos(k * (x - xMin) - wavePhase);
+
+                ePos[i * 3 + 0] = x;
+                ePos[i * 3 + 1] = s.showE ? val : 0;
+                ePos[i * 3 + 2] = 0;
+
+                bPos[i * 3 + 0] = x;
+                bPos[i * 3 + 1] = 0;
+                bPos[i * 3 + 2] = s.showB ? val : 0;
+            }
+            st2Refs.eCurve.geometry.attributes.position.needsUpdate = true;
+            st2Refs.bCurve.geometry.attributes.position.needsUpdate = true;
+
+            const M = st2Refs.vectorSamples;
+            for (let j = 0; j < M; j++) {
+                const x = xMin + (j / (M - 1)) * span;
+                const val = s.amplitude * Math.cos(k * (x - xMin) - wavePhase);
+                const posRoot = new THREE.Vector3(x, 0, 0);
+
+                const arrE = st2Refs.eArrows[j];
+                const fLineE = st2Refs.eFillLines[j];
+                if (s.showE && s.showVectors && Math.abs(val) > 0.08) {
+                    arrE.visible = true;
+                    fLineE.visible = true;
+                    arrE.position.copy(posRoot);
+                    const dirY = val >= 0 ? 1 : -1;
+                    arrE.setDirection(new THREE.Vector3(0, dirY, 0));
+                    arrE.setLength(Math.abs(val), Math.min(0.3, Math.abs(val)*0.4), Math.min(0.18, Math.abs(val)*0.25));
+
+                    const lPos = fLineE.geometry.attributes.position.array;
+                    lPos[0] = x; lPos[1] = 0; lPos[2] = 0;
+                    lPos[3] = x; lPos[4] = val; lPos[5] = 0;
+                    fLineE.geometry.attributes.position.needsUpdate = true;
+                } else {
+                    arrE.visible = false;
+                    fLineE.visible = false;
+                }
+
+                const arrB = st2Refs.bArrows[j];
+                const fLineB = st2Refs.bFillLines[j];
+                if (s.showB && s.showVectors && Math.abs(val) > 0.08) {
+                    arrB.visible = true;
+                    fLineB.visible = true;
+                    arrB.position.copy(posRoot);
+                    const dirZ = val >= 0 ? 1 : -1;
+                    arrB.setDirection(new THREE.Vector3(0, 0, dirZ));
+                    arrB.setLength(Math.abs(val), Math.min(0.3, Math.abs(val)*0.4), Math.min(0.18, Math.abs(val)*0.25));
+
+                    const lbPos = fLineB.geometry.attributes.position.array;
+                    lbPos[0] = x; lbPos[1] = 0; lbPos[2] = 0;
+                    lbPos[3] = x; lbPos[4] = 0; lbPos[5] = val;
+                    fLineB.geometry.attributes.position.needsUpdate = true;
+                } else {
+                    arrB.visible = false;
+                    fLineB.visible = false;
+                }
+            }
+
+            st2Refs.planeXY.visible = s.showPlanes && s.showE;
+            st2Refs.planeXZ.visible = s.showPlanes && s.showB;
+            st2Refs.eCurve.visible = s.showE;
+            st2Refs.bCurve.visible = s.showB;
+        }
+
+        let st3Refs = {};
+
+        function buildStation3Spectrum() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+
+            const spectrumBands = [
+                { id: 'radio', name: 'Sóng Vô Tuyến', color: 0xef4444, x: -6.0 },
+                { id: 'micro', name: 'Vi sóng (Micro)', color: 0xf97316, x: -4.0 },
+                { id: 'ir', name: 'Hồng ngoại (IR)', color: 0xf59e0b, x: -2.0 },
+                { id: 'visible', name: 'Ánh sáng nhìn thấy', color: 0x22c55e, x: 0 },
+                { id: 'uv', name: 'Tử ngoại (UV)', color: 0x06b6d4, x: 2.0 },
+                { id: 'xray', name: 'Tia X (Rơnghen)', color: 0x6366f1, x: 4.0 },
+                { id: 'gamma', name: 'Tia Gamma (γ)', color: 0xa855f7, x: 6.0 }
+            ];
+
+            const barGeo = new THREE.BoxGeometry(1.8, 3.2, 0.4);
+            spectrumBands.forEach(band => {
+                const isSelected = simState.spectrum.selectedBand === band.id;
+                const mat = new THREE.MeshStandardMaterial({
+                    color: band.color,
+                    metalness: 0.5,
+                    roughness: 0.2,
+                    emissive: band.color,
+                    emissiveIntensity: isSelected ? 0.65 : 0.15
+                });
+                const mesh = new THREE.Mesh(barGeo, mat);
+                mesh.position.set(band.x, 1.2, 0);
+                mesh.userData = { partId: band.id, partName: band.name };
+                group.add(mesh);
+                clickableMeshes.push(mesh);
+
+                const tag = createLabelSprite(band.name.split(' ')[0], 'rgba(15,23,42,0.9)', '#ffffff', '#' + band.color.toString(16).padStart(6, '0'));
+                tag.sprite.position.set(band.x, 3.6, 0);
+                tag.sprite.scale.set(1.9, 0.5, 1);
+                group.add(tag.sprite);
+            });
+
+            const energyArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-7.2, -1.0, 0), 14.4, 0xa855f7, 0.7, 0.35);
+            group.add(energyArrow);
+            const eLabel = createLabelSprite('Tần số f tăng dần → Năng lượng tăng → Bước sóng λ giảm', 'rgba(15,23,42,0.9)', '#c084fc', '#a855f7');
+            eLabel.sprite.position.set(0, -1.8, 0);
+            eLabel.sprite.scale.set(5.2, 0.8, 1);
+            group.add(eLabel.sprite);
+
+            scene.add(group);
+            activeObjects.push(group);
+            st3Refs = { group };
+        }
+
+        function getControlsHTML(station) {
+            if (station === 'field') {
+                const s = simState.field;
+                return `
+                    <div class="text-[11px] text-cyan-300 font-bold mb-1 uppercase tracking-wider">Chọn Thí Nghiệm Minh Hoạ:</div>
+                    <div class="grid grid-cols-1 gap-1.5 text-xs font-bold mb-2">
+                        <button onclick="setFieldViewMode('chain')" class="py-2 px-3 rounded-lg text-left transition flex items-center justify-between ${s.viewMode === 'chain' ? 'bg-cyan-500 text-slate-950 shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">
+                            <span>1. Mắt xích Sóng điện từ (Hình 19.5)</span>
+                            <i class="fa-solid fa-link"></i>
+                        </button>
+                        <button onclick="setFieldViewMode('coil')" class="py-2 px-3 rounded-lg text-left transition flex items-center justify-between ${s.viewMode === 'coil' ? 'bg-cyan-500 text-slate-950 shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">
+                            <span>2. Nam châm qua ống dây (Hình 19.1)</span>
+                            <i class="fa-solid fa-magnet"></i>
+                        </button>
+                        <button onclick="setFieldViewMode('capacitor')" class="py-2 px-3 rounded-lg text-left transition flex items-center justify-between ${s.viewMode === 'capacitor' ? 'bg-cyan-500 text-slate-950 shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">
+                            <span>3. Dòng điện dịch tụ điện (Hình 19.3)</span>
+                            <i class="fa-solid fa-bolt"></i>
+                        </button>
+                    </div>
+
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-white/10 text-xs text-slate-200 leading-relaxed">
+                        ${s.viewMode === 'chain' ? 
+                            '<b class="text-cyan-300">Luận điểm Maxwell:</b> Từ trường biến thiên sinh ra điện trường xoáy. Điện trường biến thiên lại sinh ra từ trường xoáy. Hai trường này móc xích vào nhau lan truyền vô tận trong không gian.' : 
+                            (s.viewMode === 'coil' ? 
+                                '<b class="text-rose-300">Điện trường xoáy:</b> Khi thanh nam châm dịch chuyển làm từ thông biến thiên, xung quanh cuộn dây xuất hiện các đường sức điện trường xoáy khép kín đẩy dòng điện chạy trong mạch.' : 
+                                '<b class="text-amber-300">Từ trường xoáy:</b> Khi điện trường giữa 2 bản tụ biến thiên theo thời gian, xung quanh nó lập tức xuất hiện các đường sức từ trường xoáy khép kín.')}
+                    </div>
+                `;
+            } else if (station === 'wave3d') {
+                const s = simState.wave3d;
+                return `
+                    <div class="bg-black/35 p-3 rounded-xl border border-white/10 flex flex-col gap-2.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-cyan-300 font-bold">Trạng thái lan truyền:</span>
+                            <button onclick="toggleWavePlay()" class="px-3 py-1 rounded-lg font-bold text-xs ${s.isPlaying ? 'bg-emerald-500 text-slate-950 shadow' : 'bg-amber-500 text-slate-950'}">
+                                <i class="fa-solid ${s.isPlaying ? 'fa-pause' : 'fa-play'} mr-1"></i>${s.isPlaying ? 'ĐANG CHẠY SÓNG' : 'TẠM DỪNG'}
+                            </button>
+                        </div>
+
+                        <div class="flex justify-between items-center mt-1">
+                            <span class="text-rose-300 font-bold">Bước sóng $\\lambda$:</span>
+                            <span id="ui-wave-len" class="font-extrabold text-white bg-rose-500/20 px-2 py-0.5 rounded">${s.wavelength.toFixed(1)} m</span>
+                        </div>
+                        <input type="range" min="3.0" max="10.0" step="0.5" value="${s.wavelength}" oninput="changeWavelength(this.value)">
+
+                        <div class="flex justify-between items-center mt-1">
+                            <span class="text-amber-300 font-bold">Tốc độ lan truyền ($f$):</span>
+                            <span id="ui-wave-freq" class="font-extrabold text-white bg-amber-500/20 px-2 py-0.5 rounded">${s.frequency.toFixed(1)} Hz</span>
+                        </div>
+                        <input type="range" min="0.2" max="2.5" step="0.1" value="${s.frequency}" oninput="changeWaveFrequency(this.value)">
+                    </div>
+
+                    <div class="bg-black/35 p-2.5 rounded-xl border border-white/10 flex flex-col gap-2 text-xs">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" ${s.showE ? 'checked' : ''} onchange="toggleWaveE()" class="w-4 h-4 accent-rose-500 rounded">
+                            <span class="text-rose-300 font-bold">Hiển thị Vectơ Điện trường $\\vec{E}$ (Trục $Oy$)</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" ${s.showB ? 'checked' : ''} onchange="toggleWaveB()" class="w-4 h-4 accent-cyan-400 rounded">
+                            <span class="text-cyan-300 font-bold">Hiển thị Vectơ Cảm ứng từ $\\vec{B}$ (Trục $Oz$)</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" ${s.showPlanes ? 'checked' : ''} onchange="toggleWavePlanes()" class="w-4 h-4 accent-amber-400 rounded">
+                            <span class="text-slate-200">Hiển thị Mặt phẳng dao động ($Oxy$ & $Oxz$)</span>
+                        </label>
+                    </div>
+
+                    <div class="bg-slate-900/80 p-2.5 rounded-xl border border-white/10 text-[11px] text-slate-300 italic">
+                        *Quy tắc bàn tay phải cho sóng điện từ: Ngón cái theo $\\vec{v}$, ngón trỏ theo $\\vec{E}$, ngón giữa theo $\\vec{B}$ tạo thành tam diện thuận!
+                    </div>
+                `;
+            } else {
+                const s = simState.spectrum;
+                return `
+                    <div class="text-[11px] text-purple-300 font-bold mb-1 uppercase tracking-wider">Chọn Vùng Sóng Khảo Sát:</div>
+                    <div class="grid grid-cols-2 gap-1.5 text-xs font-bold mb-2">
+                        <button onclick="selectSpectrumBand('radio')" class="py-1.5 px-2 rounded-lg transition ${s.selectedBand === 'radio' ? 'bg-purple-600 text-white shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">Sóng vô tuyến</button>
+                        <button onclick="selectSpectrumBand('micro')" class="py-1.5 px-2 rounded-lg transition ${s.selectedBand === 'micro' ? 'bg-purple-600 text-white shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">Vi sóng</button>
+                        <button onclick="selectSpectrumBand('ir')" class="py-1.5 px-2 rounded-lg transition ${s.selectedBand === 'ir' ? 'bg-purple-600 text-white shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">Hồng ngoại</button>
+                        <button onclick="selectSpectrumBand('visible')" class="py-1.5 px-2 rounded-lg transition ${s.selectedBand === 'visible' ? 'bg-purple-600 text-white shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">Ánh sáng nhìn thấy</button>
+                        <button onclick="selectSpectrumBand('uv')" class="py-1.5 px-2 rounded-lg transition ${s.selectedBand === 'uv' ? 'bg-purple-600 text-white shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">Tử ngoại</button>
+                        <button onclick="selectSpectrumBand('xray')" class="py-1.5 px-2 rounded-lg transition ${s.selectedBand === 'xray' ? 'bg-purple-600 text-white shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">Tia X / Rơnghen</button>
+                    </div>
+
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-white/10 text-xs space-y-1.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-400">Tốc độ trong chân không:</span>
+                            <b class="text-amber-300 text-sm">$c = 3 \\cdot 10^8\\text{ m/s}$</b>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-400">Công thức tính bước sóng:</span>
+                            <b class="text-cyan-300 text-sm">$\\lambda = c / f$</b>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderPracticeTab() {
+            const cont = document.getElementById('tab-practice');
+            cont.innerHTML = `
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-white/10">
+                    <div class="font-extrabold text-cyan-300 text-xs uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-hand-back-fist mr-1"></i> Thử thách 1: Ghép nối Bản chất Sóng Điện Từ (Hình 19.6)
+                    </div>
+                    <p class="text-[11px] text-slate-300 mb-2.5">Kéo thẻ khái niệm màu xanh thả vào đúng đặc tính tương ứng:</p>
+                    
+                    <div id="drag-source" class="flex flex-wrap gap-1.5 mb-3 min-h-[36px] p-2 bg-black/40 rounded-lg border border-white/10">
+                        <div draggable="true" ondragstart="onDragChip(event)" id="chip-phase" data-target="slot-phase" class="draggable-chip bg-cyan-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-md text-xs shadow">Luôn dao động CÙNG PHA với nhau</div>
+                        <div draggable="true" ondragstart="onDragChip(event)" id="chip-transverse" data-target="slot-transverse" class="draggable-chip bg-cyan-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-md text-xs shadow">Là SÓNG NGANG (E ⊥ B ⊥ v)</div>
+                    </div>
+
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">1. Mối quan hệ về phương dao động của $\\vec{E}$ và $\\vec{B}$ đối với phương truyền sóng:</div>
+                            <div id="slot-transverse" ondragover="onAllowDrop(event)" ondragleave="onLeaveDrop(event)" ondrop="onDropChip(event)" class="drop-slot border-2 border-dashed border-slate-500 rounded-lg flex items-center justify-center text-slate-400 text-[11px]">Thả thẻ vào đây</div>
+                        </div>
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">2. Mối quan hệ về pha dao động giữa $\\vec{E}$ và $\\vec{B}$ tại cùng một điểm:</div>
+                            <div id="slot-phase" ondragover="onAllowDrop(event)" ondragleave="onLeaveDrop(event)" ondrop="onDropChip(event)" class="drop-slot border-2 border-dashed border-slate-500 rounded-lg flex items-center justify-center text-slate-400 text-[11px]">Thả thẻ vào đây</div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 mt-3">
+                        <button onclick="checkDragPractice()" class="flex-1 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold py-1.5 rounded-lg text-xs transition">Kiểm tra Kéo thả</button>
+                        <button onclick="renderPracticeTab()" class="px-3 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs transition">Làm lại</button>
+                    </div>
+                    <div id="drag-result" class="mt-2 text-xs font-bold hidden"></div>
+                </div>
+
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-white/10">
+                    <div class="font-extrabold text-emerald-300 text-xs uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-pen-to-square mr-1"></i> Thử thách 2: Điền khuyết Định luật Sóng Điện Từ (Trang 84-85 SGK)
+                    </div>
+                    <div class="text-xs leading-7 text-slate-200 bg-black/40 p-3 rounded-lg border border-white/10">
+                        • Sóng điện từ truyền được trong mọi môi trường, kể cả trong 
+                        <input id="fill-1" type="text" placeholder="(1)..." class="w-24 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none">.<br>
+                        • Tốc độ lan truyền của sóng điện từ trong chân không bằng đúng tốc độ 
+                        <input id="fill-2" type="text" placeholder="(2)..." class="w-24 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none"> ($c \\approx 3 \\cdot 10^8\\text{ m/s}$).<br>
+                        • Đường sức của điện trường xoáy và từ trường xoáy luôn là những đường cong 
+                        <input id="fill-3" type="text" placeholder="(3)..." class="w-24 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none">.
+                    </div>
+                    <div class="text-[11px] text-slate-400 italic mt-1.5">*Gợi ý: (1) chân không, (2) ánh sáng, (3) khép kín (hoặc kín)</div>
+                    <button onclick="checkFillPractice()" class="w-full mt-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-1.5 rounded-lg text-xs transition">Chấm điểm Điền từ</button>
+                    <div id="fill-result" class="mt-2 text-xs font-bold hidden"></div>
+                </div>
+            `;
+            renderMath(cont);
+        }
+
+        function onDragChip(ev) {
+            ev.dataTransfer.setData('text/plain', ev.target.id);
+        }
+        function onAllowDrop(ev) {
+            ev.preventDefault();
+            ev.currentTarget.classList.add('drag-over');
+        }
+        function onLeaveDrop(ev) {
+            ev.currentTarget.classList.remove('drag-over');
+        }
+        function onDropChip(ev) {
+            ev.preventDefault();
+            const slot = ev.currentTarget;
+            slot.classList.remove('drag-over');
+            const chipId = ev.dataTransfer.getData('text/plain');
+            const chip = document.getElementById(chipId);
+            if (chip && slot.children.length === 0) {
+                slot.innerHTML = '';
+                slot.appendChild(chip);
+                slot.classList.remove('border-dashed');
+                slot.classList.add('border-solid', 'border-cyan-400/60');
+            }
+        }
+        function checkDragPractice() {
+            const chips = ['chip-phase', 'chip-transverse'];
+            let rightCount = 0;
+            chips.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.parentElement && el.parentElement.id === el.getAttribute('data-target')) {
+                    rightCount++;
+                }
+            });
+            const res = document.getElementById('drag-result');
+            res.classList.remove('hidden');
+            if (rightCount === 2) {
+                res.className = 'mt-2 text-xs font-bold text-emerald-400';
+                res.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> Xuất sắc! Bạn đã xác định chính xác các tính chất không gian của Sóng điện từ!';
+            } else {
+                res.className = 'mt-2 text-xs font-bold text-rose-400';
+                res.innerHTML = `<i class="fa-solid fa-circle-xmark mr-1"></i> Đúng ${rightCount}/2 ô. Hãy nhấn "Làm lại" để sắp xếp lại nhé!`;
+            }
+        }
+        function checkFillPractice() {
+            const v1 = document.getElementById('fill-1').value.trim().toLowerCase();
+            const v2 = document.getElementById('fill-2').value.trim().toLowerCase();
+            const v3 = document.getElementById('fill-3').value.trim().toLowerCase();
+
+            let score = 0;
+            if (v1 === 'chân không' || v1 === 'chan khong') score++;
+            if (v2 === 'ánh sáng' || v2 === 'anh sang') score++;
+            if (v3 === 'khép kín' || v3 === 'khep kin' || v3 === 'kín' || v3 === 'kin') score++;
+
+            const res = document.getElementById('fill-result');
+            res.classList.remove('hidden');
+            if (score === 3) {
+                res.className = 'mt-2 text-xs font-bold text-emerald-400';
+                res.innerHTML = '<i class="fa-solid fa-trophy mr-1"></i> Tuyệt vời! Bạn đã ghi nhớ trọn vẹn các kết luận cốt lõi của Bài 19.';
+            } else {
+                res.className = 'mt-2 text-xs font-bold text-amber-300';
+                res.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> Điền đúng ${score}/3 chỗ. Xem gợi ý phía trên để chỉnh lại nhé!`;
+            }
+        }
+
+        function switchStation(station) {
+            currentStation = station;
+            currentQuizIdx = 0;
+
+            document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+            const activeBtn = document.getElementById(`btn-${station}`);
+            if (activeBtn) activeBtn.classList.add('active');
+
+            const data = stationData[station];
+            document.getElementById('controls-container').innerHTML = parseMathToHTML(getControlsHTML(station));
+            document.getElementById('legend-container').innerHTML = parseMathToHTML(data.legend);
+            document.getElementById('tab-theory').innerHTML = parseMathToHTML(data.theory);
+
+            renderQuizQuestion();
+            renderPracticeTab();
+            resetCameraView();
+
+            if (station === 'field') buildStation1Field();
+            else if (station === 'wave3d') buildStation2Wave3D();
+            else if (station === 'spectrum') buildStation3Spectrum();
+
+            renderMath();
+        }
+
+        function resetCurrentStation() {
+            if (currentStation === 'field') {
+                simState.field = { viewMode: 'chain', magnetSpeed: 1.0, isMagnetMoving: true };
+            } else if (currentStation === 'wave3d') {
+                simState.wave3d = { isPlaying: true, frequency: 1.0, wavelength: 6.0, amplitude: 2.2, showE: true, showB: true, showPlanes: true, showVectors: true };
+            } else {
+                simState.spectrum = { selectedBand: 'radio', freqValue: 1e8 };
+            }
+            switchStation(currentStation);
+        }
+
+        function setFieldViewMode(mode) {
+            simState.field.viewMode = mode;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('field');
+            buildStation1Field();
+            renderMath();
+        }
+
+        function toggleWavePlay() {
+            simState.wave3d.isPlaying = !simState.wave3d.isPlaying;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('wave3d');
+            renderMath();
+        }
+        function changeWavelength(val) {
+            simState.wave3d.wavelength = parseFloat(val);
+            const el = document.getElementById('ui-wave-len');
+            if (el) el.innerText = parseFloat(val).toFixed(1) + ' m';
+            if (st2Refs.wLine && st2Refs.wLabel) {
+                const pts = [new THREE.Vector3(0, -3.2, 0), new THREE.Vector3(parseFloat(val), -3.2, 0)];
+                st2Refs.wLine.geometry.setFromPoints(pts);
+                st2Refs.wLine.computeLineDistances();
+                st2Refs.wLabel.sprite.position.x = parseFloat(val) / 2;
+            }
+        }
+        function changeWaveFrequency(val) {
+            simState.wave3d.frequency = parseFloat(val);
+            const el = document.getElementById('ui-wave-freq');
+            if (el) el.innerText = parseFloat(val).toFixed(1) + ' Hz';
+        }
+        function toggleWaveE() {
+            simState.wave3d.showE = !simState.wave3d.showE;
+            updateWave3DControls();
+        }
+        function toggleWaveB() {
+            simState.wave3d.showB = !simState.wave3d.showB;
+            updateWave3DControls();
+        }
+        function toggleWavePlanes() {
+            simState.wave3d.showPlanes = !simState.wave3d.showPlanes;
+            updateWave3DControls();
+        }
+        function updateWave3DControls() {
+            if (currentStation === 'wave3d' && st2Refs.planeXY) {
+                st2Refs.planeXY.visible = simState.wave3d.showPlanes && simState.wave3d.showE;
+                st2Refs.planeXZ.visible = simState.wave3d.showPlanes && simState.wave3d.showB;
+                st2Refs.eCurve.visible = simState.wave3d.showE;
+                st2Refs.bCurve.visible = simState.wave3d.showB;
+            }
+        }
+
+        function selectSpectrumBand(bandId) {
+            simState.spectrum.selectedBand = bandId;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('spectrum');
+            buildStation3Spectrum();
+            renderMath();
+        }
+
+        function renderQuizQuestion() {
+            const qList = stationData[currentStation].quizzes;
+            const qData = qList[currentQuizIdx];
+
+            document.getElementById('quiz-progress').innerText = `Câu hỏi ${currentQuizIdx + 1}/${qList.length}`;
+            document.getElementById('quiz-question').innerHTML = parseMathToHTML(qData.q);
+
+            let optsHtml = '';
+            qData.opts.forEach((opt, idx) => {
+                const letter = String.fromCharCode(65 + idx);
+                optsHtml += `
+                    <div class="quiz-opt rounded-xl p-2.5 flex items-center gap-2.5 bg-white/5" onclick="checkQuizAnswer(${idx})">
+                        <div class="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center font-bold text-slate-200 shrink-0 text-xs">${letter}</div>
+                        <div class="text-xs leading-snug">${parseMathToHTML(opt)}</div>
+                    </div>
+                `;
+            });
+            document.getElementById('quiz-options').innerHTML = optsHtml;
+            document.getElementById('quiz-feedback').classList.add('hidden');
+            renderMath(document.getElementById('tab-quiz'));
+        }
+
+        function nextQuizQuestion() {
+            const qList = stationData[currentStation].quizzes;
+            currentQuizIdx = (currentQuizIdx + 1) % qList.length;
+            renderQuizQuestion();
+        }
+
+        function checkQuizAnswer(selectedIdx) {
+            const qData = stationData[currentStation].quizzes[currentQuizIdx];
+            const options = document.querySelectorAll('.quiz-opt');
+            const feedback = document.getElementById('quiz-feedback');
+
+            options.forEach(opt => opt.classList.add('locked'));
+            feedback.classList.remove('hidden');
+            feedback.classList.add('flex');
+
+            if (selectedIdx === qData.ans) {
+                options[selectedIdx].classList.add('correct');
+                feedback.className = 'mt-2 p-3.5 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-emerald-950/70 border-emerald-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i> <span class="text-emerald-300">Chính xác!</span>';
+            } else {
+                options[selectedIdx].classList.add('wrong');
+                options[qData.ans].classList.add('correct');
+                feedback.className = 'mt-2 p-3.5 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-rose-950/70 border-rose-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-400"></i> <span class="text-rose-300">Chưa chính xác!</span>';
+            }
+            document.getElementById('feedback-text').innerHTML = parseMathToHTML(qData.exp);
+            renderMath(feedback);
+        }
+
+        function focusPart(partId, customName = null) {
+            const inspector = document.getElementById('part-inspector');
+            const textEl = document.getElementById('inspector-text');
+            inspector.classList.remove('hidden');
+            inspector.classList.add('flex');
+
+            if (partId === 'efield') {
+                camTargetPos = new THREE.Vector3(0, 3.2, 5.5);
+                ctrlTargetPos = new THREE.Vector3(0, 0, 0);
+                textEl.innerHTML = `Đang soi: <b>Vòng điện trường xoáy E</b>`;
+            } else if (partId === 'bfield') {
+                camTargetPos = new THREE.Vector3(0, 5.5, 3.2);
+                ctrlTargetPos = new THREE.Vector3(0, 0, 0);
+                textEl.innerHTML = `Đang soi: <b>Vòng từ trường xoáy B</b>`;
+            } else if (partId === 'centerLink') {
+                camTargetPos = new THREE.Vector3(0, 2.5, 4.5);
+                ctrlTargetPos = new THREE.Vector3(0, 0, 0);
+                textEl.innerHTML = `Đang soi: <b>Mắt xích liên kết Maxwell (Hình 19.5)</b>`;
+            } else if (partId === 'eAxis') {
+                camTargetPos = new THREE.Vector3(-4.5, 3.8, 6.0);
+                ctrlTargetPos = new THREE.Vector3(-4.5, 1.5, 0);
+                textEl.innerHTML = `Đang soi: <b>Dao động điện trường <span class="math-vec text-rose-400">E</span></b>`;
+            } else if (partId === 'bAxis') {
+                camTargetPos = new THREE.Vector3(-4.5, 5.0, 4.5);
+                ctrlTargetPos = new THREE.Vector3(-4.5, 0, 1.5);
+                textEl.innerHTML = `Đang soi: <b>Dao động cảm ứng từ <span class="math-vec text-cyan-300">B</span></b>`;
+            } else if (partId === 'vAxis') {
+                camTargetPos = new THREE.Vector3(4.5, 3.5, 6.0);
+                ctrlTargetPos = new THREE.Vector3(4.5, 0, 0);
+                textEl.innerHTML = `Đang soi: <b>Phương truyền sóng <span class="math-vec text-amber-300">v</span></b>`;
+            } else {
+                camTargetPos = new THREE.Vector3(0, 4.5, 8.5);
+                ctrlTargetPos = new THREE.Vector3(0, 0, 0);
+                textEl.innerHTML = `Đang soi: <b>${customName || 'Mô hình sóng điện từ'}</b>`;
+            }
+        }
+
+        function resetCameraView() {
+            camTargetPos = new THREE.Vector3(10, 8, 16);
+            ctrlTargetPos = new THREE.Vector3(0, 0, 0);
+            const inspector = document.getElementById('part-inspector');
+            inspector.classList.add('hidden');
+            inspector.classList.remove('flex');
+        }
+
+        let pointerDownPos = { x: 0, y: 0 };
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist > 6) return;
+
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(clickableMeshes, true);
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                if (hit.userData && hit.userData.partId) {
+                    focusPart(hit.userData.partId, hit.userData.partName);
+                }
+            }
+        });
+
+        let magnetTimer = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (camTargetPos && ctrlTargetPos) {
+                camera.position.lerp(camTargetPos, 0.08);
+                controls.target.lerp(ctrlTargetPos, 0.08);
+                if (camera.position.distanceTo(camTargetPos) < 0.08) {
+                    camTargetPos = null;
+                    ctrlTargetPos = null;
+                }
+            }
+
+            if (currentStation === 'field' && simState.field.viewMode === 'coil' && st1Refs.magnetGroup) {
+                magnetTimer += 0.04;
+                const posY = Math.sin(magnetTimer) * 2.8;
+                st1Refs.magnetGroup.position.y = posY;
+                const vel = Math.cos(magnetTimer);
+                if (st1Refs.meterNeedle) {
+                    st1Refs.meterNeedle.rotation.z = -vel * 0.7;
+                }
+                if (st1Refs.eddyRings) {
+                    st1Refs.eddyRings.forEach(r => {
+                        r.material.opacity = 0.2 + Math.abs(vel) * 0.7;
+                    });
+                }
+            }
+
+            if (currentStation === 'wave3d') {
+                updateWave3DAnimation();
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function initApp() {
+            switchStation('wave3d');
+            animate();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

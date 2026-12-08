@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8" data-x="1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phòng Lab 3D: Mạng máy tính trong cuộc sống hiện đại</title>
+<style>
+:root{--bg:#f4f1ea;--fg:#1c1b1a;--card:#fff;--ac:#b7791f;--ok:#2f855a;--no:#c53030;--bd:#d9d3c5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161d;--fg:#ece8df;--card:#1f2330;--ac:#e8b04a;--ok:#48bb78;--no:#fc8181;--bd:#363b4d}}
+:root[data-theme="dark"]{--bg:#14161d;--fg:#ece8df;--card:#1f2330;--ac:#e8b04a;--ok:#48bb78;--no:#fc8181;--bd:#363b4d}
+html,body{height:100%;margin:0;background:#0b1020;color:var(--fg);font:15px/1.5 system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;padding:8px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#hud>*{pointer-events:auto}
+#sc{align-self:flex-start;background:#000a;color:#fff;border-radius:99px;padding:4px 12px;font-weight:600}
+#nav{display:flex;gap:6px;overflow-x:auto}
+#nav button{flex:none;border:1px solid #fff4;background:#000a;color:#fff;border-radius:99px;padding:6px 12px;font-size:13px}
+#nav button.d{border-color:#f6c85f;color:#f6c85f}
+#hint{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;color:#fffb;font-size:13px;pointer-events:none}
+#p{position:fixed;left:0;right:0;bottom:0;max-height:78%;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 30px #0008;display:none}
+#p h2{margin:0 28px 8px 0;font-size:19px}
+#x{position:absolute;top:10px;right:12px;border:0;background:none;color:var(--fg);font-size:26px}
+.k{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:10px 12px;margin:8px 0}
+.k li{margin:3px 0}
+.b{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:12px 0}
+.b h3{margin:0 0 8px;font-size:15px}
+.o{display:block;width:100%;text-align:left;margin:5px 0;padding:9px 11px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.o.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 22%,var(--bg))}
+.o.no{border-color:var(--no);background:color-mix(in srgb,var(--no) 22%,var(--bg))}
+.btn{background:var(--ac);color:#111;border:0;border-radius:8px;padding:8px 16px;font-weight:700;margin-top:6px}
+.sl{min-height:38px;border:2px dashed var(--bd);border-radius:8px;padding:4px;margin:3px 0 8px}
+.sl.ok{border-color:var(--ok)}.sl.no{border-color:var(--no)}
+.ch{display:inline-block;margin:3px;padding:7px 10px;border-radius:8px;background:var(--ac);color:#111;font-size:14px}
+.ch.sel{outline:3px solid var(--fg)}
+#pool{padding:6px;border-radius:8px;background:var(--bg);min-height:34px}
+input.f{width:110px;padding:5px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+textarea{width:100%;box-sizing:border-box;min-height:90px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.fb{margin-top:6px;font-weight:600}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="sc"></div><div id="nav"></div></div>
+<div id="hint">Kéo để nhìn quanh · chạm vào mô hình 3D để vào trạm</div>
+<div id="p"><button id="x" aria-label="Đóng">×</button><div id="pc"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const nz=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase().replace(/[^a-z0-9]/g,'');
+const S=[
+{n:"Mạng LAN",c:0x22d3ee,lec:["Theo phạm vi địa lí, mạng máy tính chia thành <b>LAN</b> (mạng cục bộ) và <b>WAN</b> (mạng diện rộng).","LAN có phạm vi nhỏ: gia đình, trường học, công ty; thuộc sở hữu của một cá nhân hay tổ chức xác định.","<b>Hub / Switch</b> chỉ chuyển tiếp dữ liệu trong nội bộ LAN.","<b>Router</b> (bộ định tuyến) kết nối các LAN: nếu địa chỉ nơi nhận không có trong LAN thì gửi theo cổng Internet."],
+ ex:[{t:"match",q:"Ghép khái niệm với mô tả:",p:[["LAN","Phạm vi địa lí nhỏ, của một tổ chức xác định"],["WAN","Mạng diện rộng"],["Hub / Switch","Chỉ chuyển tiếp dữ liệu trong nội bộ LAN"],["Router","Kết nối các LAN, gửi dữ liệu ra cổng Internet"]]},
+ {t:"mcq",q:"Thiết bị nào sau đây KHÔNG phải là thiết bị mạng?",o:["Vỉ mạng","Hub","Môđem","Webcam"],a:3},
+ {t:"mcq",q:"LAN là viết tắt của:",o:["Local Area Network","Large Area Network","Long Access Network","Link Area Node"],a:0}]},
+{n:"Internet",c:0x3b82f6,lec:["Internet là mạng diện rộng có quy mô <b>toàn cầu</b>.","Cơ quan, trường học, gia đình lắp mạng LAN rồi đăng kí với <b>nhà cung cấp dịch vụ Internet</b> để truy cập.","Internet gồm: các máy tính, thiết bị mạng đảm bảo kết nối và phần mềm hỗ trợ kết nối.","Internet <b>không của riêng ai</b>: không có cơ quan quản lí tập trung, chỉ có một số tổ chức phi lợi nhuận quốc tế điều phối địa chỉ, tên miền và chuẩn hóa kĩ thuật."],
+ ex:[{t:"mcq",q:"Mạng Internet gồm có những thành phần nào?",o:["Các máy tính","Các thiết bị mạng kết nối máy tính","Phần mềm hỗ trợ kết nối","Cả A, B, C"],a:3},
+ {t:"fill",s:["Internet là mạng ___ rộng có quy mô toàn cầu.","Router có cổng LAN và cổng ___.","Internet hoạt động ___ có cơ quan quản lí tập trung nào."],a:[["dien"],["internet"],["khong"]]}]},
+{n:"Vai trò của Internet",c:0xf59e0b,lec:["<b>Giao tiếp cộng đồng:</b> liên lạc, chia sẻ kiến thức, kinh nghiệm, nhận phản hồi ngay lập tức, mọi lúc mọi nơi.","<b>Giáo dục:</b> kho tri thức khổng lồ, thư viện bài giảng, bách khoa toàn thư.","Các nền tảng học trực tuyến giúp học từ xa, học tập suốt đời.","Internet ảnh hưởng sâu sắc tới mọi lĩnh vực: làm việc, học tập, giao tiếp."],
+ ex:[{t:"essay",th:3,q:"Nêu vai trò của Internet đối với giao tiếp và giáo dục.",k:[["giaotiep","lienlac"],["trithuc","thongtin","khotri"],["hoctructuyen","tructuyen"],["moinoi","moilucmoinoi"],["chiase"],["thuvien","baigiang","bachkhoa"]],m:"Internet giúp liên lạc, chia sẻ ngay lập tức mọi lúc mọi nơi; là kho tri thức khổng lồ, có thư viện bài giảng, bách khoa toàn thư; học trực tuyến từ xa, học tập suốt đời."},
+ {t:"mcq",q:"Nền tảng học trực tuyến giúp người học:",o:["Chỉ học tại lớp","Học từ xa mọi lúc, mọi nơi","Không cần Internet","Không cần thiết bị"],a:1}]},
+{n:"Điện toán đám mây",c:0xa78bfa,lec:["<b>Điện toán đám mây</b>: phân phối tài nguyên CNTT theo nhu cầu qua Internet, trả phí theo mức sử dụng (hoặc miễn phí).","<b>SaaS</b>: phần mềm như là dịch vụ (Google Docs, Zoom).","<b>PaaS</b>: nền tảng như là dịch vụ (thuê nền tảng bản đồ số).","<b>IaaS</b>: hạ tầng như là dịch vụ (lưu trữ Dropbox, Google Drive).","Lợi ích: mềm dẻo – sẵn sàng cao, chất lượng cao, kinh tế hơn."],
+ ex:[{t:"match",q:"Ghép loại dịch vụ đám mây với ý nghĩa:",p:[["SaaS","Phần mềm như là dịch vụ"],["PaaS","Nền tảng như là dịch vụ"],["IaaS","Hạ tầng như là dịch vụ"]]},
+ {t:"fill",s:["Người dùng dịch vụ đám mây chỉ trả tiền theo mức ___.","Điện toán đám mây phân phối tài nguyên CNTT theo ___ qua Internet."],a:[["sudung"],["nhucau"]]}]},
+{n:"Kết nối vạn vật (IoT)",c:0x4ade80,lec:["<b>IoT</b> (Internet of Things): liên kết các thiết bị thông minh để tự động thu thập, trao đổi và xử lí dữ liệu.","Lợi ích: thu thập dữ liệu diện rộng, làm việc nơi con người khó làm, hoạt động liên tục theo thời gian thực, tiết kiệm chi phí.","Ví dụ 1: <b>thu phí không dừng</b> bằng thẻ RFID dán kính lái.","Ví dụ 2: <b>nhà thông minh</b> – cảm biến bật/tắt điều hòa, khóa nhận diện khuôn mặt, báo động chống đột nhập.","IoT là nội dung chủ chốt của cách mạng công nghiệp lần thứ tư."],
+ ex:[{t:"mcq",q:"IoT là viết tắt của:",o:["Internet of Things","Internet of Tools","Input of Things","Intranet of Things"],a:0},
+ {t:"match",q:"Ghép ví dụ IoT với đặc điểm:",p:[["Thu phí không dừng","Thẻ RFID dán kính lái, đọc bằng sóng radio"],["Nhà thông minh","Cảm biến tự bật/tắt điều hòa, khóa nhận diện khuôn mặt"],["Hệ thống thời gian thực","Quyết định chậm trễ có thể gây thảm họa"]]}]}];
+let pts=0,done=new Set(),blocks={};
+const $=id=>document.getElementById(id),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+function hud(){$('sc').textContent=`⭐ ${pts} điểm · Trạm ${done.size}/${S.length}`;[...$('nav').children].forEach((b,i)=>b.className=done.has(i)?'d':'')}
+S.forEach((s,i)=>{const b=el('button','',`${done.has(i)?'✓ ':''}${i+1}. ${s.n}`);b.onclick=()=>{flyTo(i);openSt(i)};$('nav').append(b)});
+function award(si,k){if(blocks[si+k])return;blocks[si+k]=1;pts+=10;const s=S[si];if(s.ex.every((_,j)=>blocks[si+j])){done.add(si);paint(si);if(done.size==S.length)setTimeout(()=>alert('🏆 Chúc mừng! Bạn đã hoàn thành cả 5 trạm với '+pts+' điểm!'),400)}hud()}
+function openSt(i){const s=S[i],pc=$('pc');pc.innerHTML='';pc.append(el('h2','',`Trạm ${i+1}: ${s.n}`),el('div','',`<small>🏛️ Mô hình 3D: <b>${SUB[i]}</b></small>`));
+const k=el('div','k','<b>📚 Kiến thức</b><ul style="margin:6px 0 0;padding-left:18px">'+s.lec.map(x=>`<li>${x}</li>`).join('')+'</ul>');pc.append(k);
+s.ex.forEach((e,j)=>{const b=el('div','b');pc.append(b);R[e.t](b,e,i,j)});$('p').style.display='block';$('p').scrollTop=0}
+const R={
+mcq(b,e,si,j){b.append(el('h3','','📝 '+e.q));let d=0;e.o.forEach((o,n)=>{const x=el('button','o','ABCD'[n]+'. '+o);x.onclick=()=>{if(d)return;if(n==e.a){d=1;x.classList.add('ok');award(si,j)}else x.classList.add('no')};b.append(x)})},
+fill(b,e,si,j){b.append(el('h3','','✍️ Điền vào chỗ trống'));const ins=[];e.s.forEach(t=>{const p=el('p'),[a,c]=t.split('___');p.append(a);const i=el('input','f');ins.push(i);p.append(i,c);b.append(p)});const f=el('div','fb'),g=el('button','btn','Kiểm tra');g.onclick=()=>{let n=0;ins.forEach((i,x)=>{const ok=e.a[x].includes(nz(i.value));i.style.borderColor=ok?'var(--ok)':'var(--no)';n+=ok});f.textContent=`Đúng ${n}/${ins.length}`;if(n==ins.length)award(si,j)};b.append(g,f)},
+essay(b,e,si,j){b.append(el('h3','','🖋️ Tự luận: '+e.q));const t=el('textarea');t.placeholder='Viết câu trả lời của em…';const f=el('div','fb'),g=el('button','btn','Chấm bài');g.onclick=()=>{const v=nz(t.value);const n=e.k.filter(g=>g.some(w=>v.includes(w))).length;f.innerHTML=`Em nêu được ${n}/${e.k.length} ý chính. `+(n>=(e.th||4)?'✅ Tốt!':'Hãy bổ sung thêm.')+`<br><small>Gợi ý đáp án: ${e.m}</small>`;if(n>=(e.th||4))award(si,j)};b.append(t,g,f)},
+match(b,e,si,j){b.append(el('h3','','🧩 '+e.q));let sel=null;const pool=el('div');pool.id='pool';const sls=[];
+const put=(sl,c)=>{const o=sl.firstChild;if(o)pool.append(o);if(c)sl.append(c);sl.className='sl'};
+e.p.forEach(([l,r])=>{const w=el('div','',`<b>${l}</b>`);const sl=el('div','sl');sl.dataset.k=r;sls.push(sl);
+sl.ondragover=ev=>ev.preventDefault();sl.ondrop=ev=>{ev.preventDefault();put(sl,sel);sel=null};
+sl.onclick=()=>{if(sel){put(sl,sel);sel.classList.remove('sel');sel=null}else if(sl.firstChild)pool.append(sl.firstChild)};w.append(sl);b.append(w)});
+[...e.p].map(p=>p[1]).sort(()=>Math.random()-.5).forEach(r=>{const c=el('span','ch',r);c.draggable=true;c.dataset.k=r;c.ondragstart=()=>{sel=c};c.onclick=ev=>{ev.stopPropagation();if(sel)sel.classList.remove('sel');sel=c;c.classList.add('sel')};pool.append(c)});
+const f=el('div','fb'),g=el('button','btn','Kiểm tra');g.onclick=()=>{let n=0;sls.forEach(s=>{const ok=s.firstChild&&s.firstChild.dataset.k==s.dataset.k;s.className='sl '+(ok?'ok':'no');n+=!!ok});f.textContent=`Đúng ${n}/${sls.length}`;if(n==sls.length)award(si,j)};b.append(pool,g,f)}};
+$('x').onclick=()=>$('p').style.display='none';
+// ---- 3D ----
+const cv=$('c'),rd=new THREE.WebGLRenderer({canvas:cv,antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x050b18);sc.fog=new THREE.Fog(0x050b18,9,28);
+const cam=new THREE.PerspectiveCamera(70,1,.1,60);cam.position.set(0,1.6,0);cam.rotation.order='YXZ';
+sc.add(new THREE.AmbientLight(0x8890b0,.9));const pl=new THREE.PointLight(0xffffff,1.2,30);pl.position.set(0,5,0);sc.add(pl);
+const fl=new THREE.Mesh(new THREE.CircleGeometry(14,48),new THREE.MeshStandardMaterial({color:0x0a1a2a,roughness:.8}));fl.rotation.x=-Math.PI/2;sc.add(fl);
+sc.add(new THREE.GridHelper(28,28,0x1c6f7a,0x123040));const pa=new Float32Array(900);for(let k=0;k<900;k++)pa[k]=(Math.random()-.5)*(k%3==1?10:24);const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pa,3));const pts3=new THREE.Points(pg,new THREE.PointsMaterial({color:0x5eead4,size:.07}));pts3.position.y=3;sc.add(pts3);
+const M=(c,e=.5)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:e,roughness:.4});
+const objs=[],SUB=["Máy tính – Switch – Router","Mạng toàn cầu kết nối các LAN","Lớp học trực tuyến & tri thức","SaaS – PaaS – IaaS","Nhà thông minh & thu phí không dừng"];
+const ST=(c=0xe6d9bd)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.3,roughness:.6,side:THREE.DoubleSide});
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const bx=(g,w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o);return o};
+const cy=(g,r1,r2,h,x,y,z,m,n=14)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,n),m);o.position.set(x,y,z);g.add(o);return o};
+function tri(g,w,h,dp,x,y,z,m){const sh=new THREE.Shape();sh.moveTo(-w/2,0);sh.lineTo(w/2,0);sh.lineTo(0,h);sh.closePath();const o=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:dp,bevelEnabled:false}),m);o.position.set(x,y,z-dp/2);g.add(o)}
+const CT=(w,h,f)=>{const k=document.createElement('canvas');k.width=w;k.height=h;f(k.getContext('2d'),w,h);return new THREE.CanvasTexture(k)};
+const pln=(g,w,h,t,x,y,z)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t}));o.position.set(x,y,z);g.add(o);return o};
+const emo=ch=>{const t=CT(128,128,(c)=>{c.font='96px serif';c.textAlign='center';c.fillText(ch,64,98)});const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true}));s.scale.set(.4,.4,1);return s};
+const PK=(g,cu,col,n=2)=>{for(let k=0;k<n;k++){const m=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),M(col,1));g.add(m);(g.userData.pk=g.userData.pk||[]).push({m,c:cu,o:k/n,sp:.0004+Math.random()*.0003})}};
+const SEG=(g,a,b,col,n)=>{g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:col})));PK(g,new THREE.LineCurve3(a,b),col,n)};
+function shape(i){const g=new THREE.Group(),u=g.userData;u.i=i;
+if(i==0){cy(g,1.45,1.5,.06,0,-.58,0,ST(0x123a5a),40);
+ bx(g,.64,.14,.34,0,-.48,0,ST(0x2b3a55));for(let k=0;k<6;k++)bx(g,.05,.03,.02,-.22+k*.09,-.48,.18,M(0x4ade80,1));
+ [[-.95,-.55],[.95,-.55],[-.95,.6],[.95,.6]].forEach(([x,z])=>{const p=new THREE.Group();p.position.set(x,-.55,z);p.rotation.y=Math.atan2(-x,-z);bx(p,.1,.2,.08,0,.1,0,ST(0x9aa7b8));bx(p,.52,.34,.05,0,.32,0,ST(0x222a3a));bx(p,.46,.28,.01,0,.32,.03,M(0x22d3ee,.9));bx(p,.42,.02,.16,0,.02,.2,ST(0x9aa7b8));g.add(p);SEG(g,V(0,-.48,0),V(x*.78,-.5,z*.78),0x22d3ee,2)});
+ bx(g,.56,.1,.3,0,-.5,-1.15,ST(0xe11d48));cy(g,.015,.015,.3,-.2,-.3,-1.15,ST(0xe11d48),6);cy(g,.015,.015,.3,.2,-.3,-1.15,ST(0xe11d48),6);
+ SEG(g,V(0,-.48,-.17),V(0,-.5,-1.1),0xfbbf24,2);SEG(g,V(0,-.4,-1.15),V(0,.5,-1.15),0xfbbf24,3);const cn=new THREE.Mesh(new THREE.ConeGeometry(.1,.2,10),M(0xfbbf24,1));cn.position.set(0,.6,-1.15);g.add(cn);const s=emo('🌐');s.position.set(0,.95,-1.15);g.add(s)}
+if(i==1){const tx=CT(512,256,(c,w,h)=>{c.fillStyle='#0b4f8a';c.fillRect(0,0,w,h);c.fillStyle='#34a56f';[[90,90,55,32],[150,60,32,20],[250,120,42,55],[340,70,64,32],[420,150,46,26],[130,180,32,30],[300,200,40,18]].forEach(([x,y,a,b])=>{c.beginPath();c.ellipse(x,y,a,b,0,0,6.3);c.fill()})});
+ g.add(new THREE.Mesh(new THREE.SphereGeometry(.75,32,20),new THREE.MeshStandardMaterial({map:tx,emissive:0x0a3a6a,emissiveIntensity:.6})));
+ g.add(new THREE.Mesh(new THREE.SphereGeometry(.8,16,12),new THREE.MeshBasicMaterial({color:0x22d3ee,wireframe:true,transparent:true,opacity:.25})));
+ const N=[[40,10],[20,80],[-10,150],[50,200],[-30,250],[10,300],[60,120],[-45,40]].map(([la,lo])=>new THREE.Vector3().setFromSphericalCoords(.78,(90-la)*Math.PI/180,lo*Math.PI/180));
+ N.forEach(p=>{const n=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),M(0xfbbf24,1));n.position.copy(p);g.add(n)});
+ [[0,3],[1,4],[2,5],[0,5],[3,6],[1,7],[2,6],[4,7]].forEach(([a,b])=>{const A=N[a],B=N[b],mid=A.clone().add(B).multiplyScalar(.5).normalize().multiplyScalar(.78+A.distanceTo(B)*.45),cu=new THREE.QuadraticBezierCurve3(A,mid,B);g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(cu.getPoints(24)),new THREE.LineBasicMaterial({color:0x5eead4})));PK(g,cu,0xfbbf24,1)})}
+if(i==2){u.sway=1;const tx=CT(512,320,(c,w,h)=>{c.fillStyle='#0f172a';c.fillRect(0,0,w,h);c.fillStyle='#22d3ee';c.font='bold 26px system-ui';c.textAlign='left';c.fillText('Lớp học trực tuyến',16,34);[[16,50],[264,50],[16,175],[264,175]].forEach(([x,y],k)=>{c.fillStyle='#1e293b';c.fillRect(x,y,232,115);c.fillStyle=['#f59e0b','#ec4899','#10b981','#8b5cf6'][k];c.beginPath();c.arc(x+116,y+45,24,0,6.3);c.fill();c.fillRect(x+76,y+78,80,37)});c.fillStyle='#ef4444';c.fillRect(220,298,72,16)});
+ bx(g,1.8,1.2,.08,0,.2,0,ST(0x1e293b));pln(g,1.7,1.07,tx,0,.2,.05);cy(g,.07,.1,.35,0,-.55,0,ST(0x475569),10);cy(g,.4,.4,.04,0,-.74,0,ST(0x475569),20);
+ const em=['💬','📚','🎓','🌐','💡'].map(e=>{const s=emo(e);g.add(s);return s});u.an=t=>em.forEach((s,k)=>{const a=t*.001+k*1.2566;s.position.set(Math.cos(a)*1.4,.2+Math.sin(t*.002+k)*.2,Math.sin(a)*.6+.5)})}
+if(i==3){[[0,0,0,.42],[.42,-.06,0,.32],[-.42,-.06,0,.32],[.2,.22,.05,.3],[-.2,.2,-.05,.3],[0,-.1,.26,.3]].forEach(([x,y,z,r])=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),ST(0xffffff));m.position.set(x,.9+y,z);g.add(m)});
+ [['IaaS','#2563eb',-.55],['PaaS','#7c3aed',-.27],['SaaS','#059669',.01]].forEach(([n,col,y])=>{bx(g,1.3,.22,.7,0,y,0,ST(new THREE.Color(col).getHex()));pln(g,1.1,.2,CT(220,40,(c,w,h)=>{c.fillStyle=col;c.fillRect(0,0,w,h);c.fillStyle='#fff';c.font='bold 30px system-ui';c.textAlign='center';c.fillText(n,110,31)}),0,y,.36)});
+ [[-1.3,-.35,.3],[1.3,-.35,.3],[0,-.6,1.1]].forEach(([x,y,z],k)=>{bx(g,.4,.04,.28,x,y,z,ST(0x94a3b8));bx(g,.4,.26,.03,x,y+.15,z-.1,ST(0x1e293b));bx(g,.34,.2,.01,x,y+.15,z-.08,M(0x22d3ee,.9));SEG(g,V(x,y+.3,z),V(0,.8,0),k%2?0xfbbf24:0x5eead4,2)})}
+if(i==4){cy(g,1.75,1.8,.06,0,-.58,0,ST(0x0f3d3a),40);
+ bx(g,1.3,.65,.9,-.7,-.22,0,ST(0xf1e4cf));tri(g,1.5,.5,1.0,-.7,.1,0,ST(0xc2410c));bx(g,.2,.34,.02,-.7,-.4,.46,ST(0x4a2f1b));bx(g,.22,.2,.02,-1.1,-.15,.46,M(0xfde047,.9));bx(g,.22,.2,.02,-.3,-.15,.46,M(0xfde047,.9));
+ [[-1.3,.05,.4],[-.1,.05,.4],[-.7,.65,0]].forEach(([x,y,z])=>{const s=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),M(0x4ade80,1));s.position.set(x,y,z);g.add(s)});
+ const wf=[.16,.3,.44].map(r=>{const m=new THREE.MeshBasicMaterial({color:0x22d3ee,transparent:true});const t=new THREE.Mesh(new THREE.TorusGeometry(r,.015,6,20,Math.PI*.6),m);t.position.set(-.7,.8,0);t.rotation.z=Math.PI/2-Math.PI*.3;g.add(t);return m});
+ bx(g,.46,.02,3.4,1.15,-.54,0,ST(0x334155));bx(g,.1,.5,.1,.75,-.3,.3,ST(0x94a3b8));bx(g,.12,.08,.04,.75,-.1,.36,M(0x22d3ee,1));
+ const bar=new THREE.Group();bar.position.set(.75,-.3,.3);bx(bar,.8,.05,.05,.4,0,0,M(0xf43f5e,.8));g.add(bar);
+ const car=new THREE.Group();bx(car,.24,.12,.5,0,0,0,ST(0xf59e0b));bx(car,.2,.1,.24,0,.1,-.02,ST(0xfef3c7));bx(car,.08,.04,.01,0,.12,.1,M(0x22d3ee,1));[[-.13,.2],[.13,.2],[-.13,-.2],[.13,-.2]].forEach(([x,z])=>{const w=cy(car,.06,.06,.04,x,-.06,z,ST(0x111827),10);w.rotation.z=Math.PI/2});car.position.set(1.15,-.45,0);g.add(car);
+ u.an=t=>{wf.forEach((m,k)=>m.opacity=.2+.8*Math.max(0,Math.sin(t*.004-k*.9)));const z=((t*.0004)%1)*3.4-1.7;car.position.z=z;bar.rotation.z=Math.abs(z-.3)<.8?1.1:0}}
+g.scale.setScalar([1.1,1.3,1.1,1.1,.95][i]);return g}
+function label(t,u){const k=document.createElement('canvas');k.width=512;k.height=128;const x=k.getContext('2d');x.fillStyle='#000b';x.fillRect(0,0,512,128);x.textAlign='center';x.fillStyle='#fff';x.font='bold 38px system-ui';x.fillText(t,256,52);x.fillStyle='#5eead4';x.font='26px system-ui';x.fillText(u,256,98,490);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(k)}));s.scale.set(3.2,.8,1);return s}
+S.forEach((s,i)=>{const a=i*Math.PI*2/5,r=6,x=Math.sin(a)*r,z=-Math.cos(a)*r;
+const p=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.05,.8,24),new THREE.MeshStandardMaterial({color:0x2a3050}));p.position.set(x,.4,z);sc.add(p);
+const sh=shape(i);sh.position.set(x,1.9,z);sc.add(sh);s.o=sh;s.p=p;s.a=a;objs.push(sh);
+const l=label(`${i+1}. ${s.n}`,SUB[i]);l.position.set(x,3.7,z);sc.add(l);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.1,.03,8,40),M(s.c,1));ring.rotation.x=Math.PI/2;ring.position.set(x,.82,z);sc.add(ring)});
+function paint(i){S[i].o.traverse(m=>{if(m.material&&m.material.emissive){m.material.color.set(0xffd34d);m.material.emissive.set(0xffd34d)}})}
+let yaw=0,pit=0,ty=null;
+function flyTo(i){ty=-S[i].a}
+function size(){rd.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+let dn=null,mv=0;
+cv.onpointerdown=e=>{dn=[e.clientX,e.clientY];mv=0;ty=null;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!dn)return;const dx=e.clientX-dn[0],dy=e.clientY-dn[1];mv+=Math.abs(dx)+Math.abs(dy);yaw+=dx*.005;pit=Math.max(-.8,Math.min(.8,pit+dy*.005));dn=[e.clientX,e.clientY]};
+cv.onpointerup=e=>{dn=null;if(mv<8){const rc=new THREE.Raycaster(),v=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);rc.setFromCamera(v,cam);const h=rc.intersectObjects(objs,true)[0];if(h){let o=h.object;while(o.parent&&o.userData.i==null)o=o.parent;flyTo(o.userData.i);openSt(o.userData.i)}}};
+(function loop(t){requestAnimationFrame(loop);if(ty!=null){let d=ty-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*.08;if(Math.abs(d)<.01)ty=null}
+cam.rotation.set(pit,yaw,0);S.forEach((s,i)=>{const o=s.o,u=o.userData;o.rotation.y=u.sway?Math.sin(t*.0008)*.8:t*.0007+i;o.position.y=1.9+Math.sin(t*.002+i)*.06;u.pk&&u.pk.forEach(p=>p.m.position.copy(p.c.getPoint((t*p.sp+p.o)%1)));u.an&&u.an(t)});pts3.rotation.y=t*.00005;rd.render(sc,cam)})(0);
+hud();
+</script></body></html>

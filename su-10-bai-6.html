@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8" data-x="1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phòng Lab 3D: Văn minh phương Tây cổ - trung đại</title>
+<style>
+:root{--bg:#f4f1ea;--fg:#1c1b1a;--card:#fff;--ac:#b7791f;--ok:#2f855a;--no:#c53030;--bd:#d9d3c5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161d;--fg:#ece8df;--card:#1f2330;--ac:#e8b04a;--ok:#48bb78;--no:#fc8181;--bd:#363b4d}}
+:root[data-theme="dark"]{--bg:#14161d;--fg:#ece8df;--card:#1f2330;--ac:#e8b04a;--ok:#48bb78;--no:#fc8181;--bd:#363b4d}
+html,body{height:100%;margin:0;background:#0b1020;color:var(--fg);font:15px/1.5 system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;padding:8px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#hud>*{pointer-events:auto}
+#sc{align-self:flex-start;background:#000a;color:#fff;border-radius:99px;padding:4px 12px;font-weight:600}
+#nav{display:flex;gap:6px;overflow-x:auto}
+#nav button{flex:none;border:1px solid #fff4;background:#000a;color:#fff;border-radius:99px;padding:6px 12px;font-size:13px}
+#nav button.d{border-color:#f6c85f;color:#f6c85f}
+#hint{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;color:#fffb;font-size:13px;pointer-events:none}
+#p{position:fixed;left:0;right:0;bottom:0;max-height:78%;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 30px #0008;display:none}
+#p h2{margin:0 28px 8px 0;font-size:19px}
+#x{position:absolute;top:10px;right:12px;border:0;background:none;color:var(--fg);font-size:26px}
+.k{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:10px 12px;margin:8px 0}
+.k li{margin:3px 0}
+.b{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:12px 0}
+.b h3{margin:0 0 8px;font-size:15px}
+.o{display:block;width:100%;text-align:left;margin:5px 0;padding:9px 11px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.o.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 22%,var(--bg))}
+.o.no{border-color:var(--no);background:color-mix(in srgb,var(--no) 22%,var(--bg))}
+.btn{background:var(--ac);color:#111;border:0;border-radius:8px;padding:8px 16px;font-weight:700;margin-top:6px}
+.sl{min-height:38px;border:2px dashed var(--bd);border-radius:8px;padding:4px;margin:3px 0 8px}
+.sl.ok{border-color:var(--ok)}.sl.no{border-color:var(--no)}
+.ch{display:inline-block;margin:3px;padding:7px 10px;border-radius:8px;background:var(--ac);color:#111;font-size:14px}
+.ch.sel{outline:3px solid var(--fg)}
+#pool{padding:6px;border-radius:8px;background:var(--bg);min-height:34px}
+input.f{width:110px;padding:5px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+textarea{width:100%;box-sizing:border-box;min-height:90px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.fb{margin-top:6px;font-weight:600}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="sc"></div><div id="nav"></div></div>
+<div id="hint">Kéo để nhìn quanh · chạm vào mô hình 3D để vào trạm</div>
+<div id="p"><button id="x" aria-label="Đóng">×</button><div id="pc"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const nz=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase().replace(/[^a-z0-9]/g,'');
+const S=[
+{n:"Cơ sở hình thành",c:0x4aa3ff,sh:0,lec:["Hình thành trên các <b>bán đảo Nam Âu</b>: thuận lợi và khó khăn đan xen.","Cư dân: Mi-nô-an (đảo Crét), A-kê-an, Đô-ri-an; ở I-ta-li-a có người La-tinh, Ê-tơ-ru-xcơ.","Xã hội: hai giai cấp cơ bản là <b>chủ nô và nô lệ</b>.","Kinh tế chủ đạo: <b>thủ công nghiệp và thương nghiệp</b>.","Chính trị: thành bang Hy Lạp (TK VIII–IV TCN); La Mã: vương chính → cộng hòa → đế chế (từ 27 TCN)."],
+ ex:[{t:"mcq",q:"Văn minh Hy Lạp - La Mã cổ đại hình thành ở đâu?",o:["Bán đảo Tây Âu","Bán đảo Bắc Âu","Bán đảo Nam Âu","Bán đảo Đông Âu"],a:2},
+ {t:"mcq",q:"Ngành kinh tế chủ đạo của người Hy Lạp - La Mã cổ đại là:",o:["Nông nghiệp","Nông nghiệp và thủ công nghiệp","Nông nghiệp và thương nghiệp","Thủ công nghiệp và thương nghiệp"],a:3},
+ {t:"mcq",q:"Hai giai cấp cơ bản trong xã hội Hy Lạp - La Mã cổ đại là:",o:["Địa chủ - nông dân","Chủ nô - nô lệ","Quý tộc - nông nô","Tư sản - vô sản"],a:1}]},
+{n:"Chữ viết & Thành tựu",c:0xe8b04a,sh:1,lec:["Bảng chữ cái Hy Lạp hoàn thiện cuối TK IV TCN với <b>24 chữ cái</b>.","Người La Mã xây dựng <b>chữ La-tinh</b> – ngày nay là loại chữ cái phổ biến nhất thế giới; <b>chữ số La Mã</b> vẫn được dùng.","Sử thi <b>I-li-át và Ô-đi-xê</b> của Hô-me đặt nền móng văn học.","Cơ Đốc giáo hình thành thế kỉ I ở phía Đông đế quốc La Mã."],
+ ex:[{t:"match",q:"Kéo (hoặc chạm) mô tả vào đúng ô:",p:[["Người Hy Lạp","Bảng chữ cái 24 chữ cái"],["Người La Mã","Chữ La-tinh và chữ số La Mã"],["Hô-me","Hai bộ sử thi I-li-át, Ô-đi-xê"],["Cơ Đốc giáo","Ra đời thế kỉ I ở phía Đông đế quốc La Mã"]]},
+ {t:"mcq",q:"Người La Mã xây dựng loại chữ viết riêng cho dân tộc mình là:",o:["Chữ hình nêm","Chữ tượng hình","Chữ La-tinh","Chữ Hin-đi"],a:2}]},
+{n:"Tư tưởng & Tôn giáo",c:0x9f7aea,sh:2,lec:["Hy Lạp - La Mã là quê hương của <b>triết học phương Tây</b>, gắn với cuộc đấu tranh giữa duy vật và duy tâm.","Thờ <b>đa thần</b>; các vị thần có hình dáng, tính cách giống con người.","Khoa học – kĩ thuật: bê tông, đòn bẩy, máy bắn đá, máy bơm nước…","Thể thao (Ô-lim-píc cổ đại) là nền tảng thể thao nhân loại.","Kiến trúc La Mã dùng <b>bê tông</b> và vòm cuốn – tiêu biểu là đấu trường Cô-li-xê."],
+ ex:[{t:"fill",s:["Người Hy Lạp - La Mã cổ đại thờ ___ thần.","Hy Lạp và La Mã là quê hương của ___ phương Tây.","Sử thi I-li-át và ___ là của Hô-me.","Chữ số ___ Mã vẫn được sử dụng đến ngày nay."],a:[["da"],["triethoc"],["odixe","odyssey"],["la"]]}]},
+{n:"Bối cảnh Phục hưng",c:0xf56565,sh:3,lec:["Phục hưng (TK XV–XVII): phục hưng giá trị văn minh <b>Hy Lạp - La Mã cổ đại</b>.","Quan hệ sản xuất <b>tư bản chủ nghĩa</b> hình thành; tư sản cần nền văn hóa mới.","Ý thức hệ phong kiến và <b>Giáo hội Cơ Đốc</b> lũng đoạn tư tưởng là trở ngại.","Mâu thuẫn xã hội sâu sắc; bắt đầu ở <b>I-ta-li-a</b> rồi lan sang Anh, Pháp, Tây Ban Nha, Đức."],
+ ex:[{t:"essay",q:"Phân tích bối cảnh lịch sử dẫn đến phong trào Văn hóa Phục hưng.",k:[["tuban","tusan"],["giaohoi","codoc"],["phongkien"],["italia"],["hylap","lama","codai"],["mauthuan"]],m:"Quan hệ sản xuất TBCN hình thành ở Tây Âu; tư sản cần văn hóa mới; ý thức hệ phong kiến và Giáo hội Cơ Đốc cản trở; mâu thuẫn xã hội sâu sắc; I-ta-li-a có nhiều di sản Hy Lạp - La Mã nên là nơi khởi đầu."}]},
+{n:"Thành tựu Phục hưng",c:0x48bb78,sh:4,lec:["Hội họa – điêu khắc: <b>Lê-ô-na đờ Vanh-xi</b> (Bữa tiệc cuối cùng, Mô-na Li-sa), <b>Mi-ken-lăng-giơ</b> (tượng Đa-vít), <b>Ra-pha-en</b> (Trường học A-ten).","Kiến trúc: chú trọng hình học, đối xứng, tỉ lệ (Nhà thờ Thánh Pi-tơ).","Tư tưởng: triết học duy vật với <b>Phran-xít Bê-cơn, Đê-các-tơ</b>.","Đề cao con người, quyền tự do cá nhân; là cuộc đấu tranh công khai đầu tiên của tư sản chống phong kiến."],
+ ex:[{t:"match",q:"Ghép nhân vật với thành tựu:",p:[["Lê-ô-na đờ Vanh-xi","Nàng Mô-na Li-sa"],["Mi-ken-lăng-giơ","Tượng Đa-vít"],["Ra-pha-en","Trường học A-ten"],["Bê-cơn, Đê-các-tơ","Triết học duy vật"]]},
+ {t:"mcq",q:"Phong trào Văn hóa Phục hưng diễn ra đầu tiên ở:",o:["Anh","Pháp","Đức","I-ta-li-a"],a:3}]}];
+let pts=0,done=new Set(),blocks={};
+const $=id=>document.getElementById(id),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+function hud(){$('sc').textContent=`⭐ ${pts} điểm · Trạm ${done.size}/${S.length}`;[...$('nav').children].forEach((b,i)=>b.className=done.has(i)?'d':'')}
+S.forEach((s,i)=>{const b=el('button','',`${done.has(i)?'✓ ':''}${i+1}. ${s.n}`);b.onclick=()=>{flyTo(i);openSt(i)};$('nav').append(b)});
+function award(si,k){if(blocks[si+k])return;blocks[si+k]=1;pts+=10;const s=S[si];if(s.ex.every((_,j)=>blocks[si+j])){done.add(si);paint(si);if(done.size==S.length)setTimeout(()=>alert('🏆 Chúc mừng! Bạn đã hoàn thành cả 5 trạm với '+pts+' điểm!'),400)}hud()}
+function openSt(i){const s=S[i],pc=$('pc');pc.innerHTML='';pc.append(el('h2','',`Trạm ${i+1}: ${s.n}`),el('div','',`<small>🏛️ Mô hình 3D: <b>${SUB[i]}</b></small>`));
+const k=el('div','k','<b>📚 Kiến thức</b><ul style="margin:6px 0 0;padding-left:18px">'+s.lec.map(x=>`<li>${x}</li>`).join('')+'</ul>');pc.append(k);
+s.ex.forEach((e,j)=>{const b=el('div','b');pc.append(b);R[e.t](b,e,i,j)});$('p').style.display='block';$('p').scrollTop=0}
+const R={
+mcq(b,e,si,j){b.append(el('h3','','📝 '+e.q));let d=0;e.o.forEach((o,n)=>{const x=el('button','o','ABCD'[n]+'. '+o);x.onclick=()=>{if(d)return;if(n==e.a){d=1;x.classList.add('ok');award(si,j)}else x.classList.add('no')};b.append(x)})},
+fill(b,e,si,j){b.append(el('h3','','✍️ Điền vào chỗ trống'));const ins=[];e.s.forEach(t=>{const p=el('p'),[a,c]=t.split('___');p.append(a);const i=el('input','f');ins.push(i);p.append(i,c);b.append(p)});const f=el('div','fb'),g=el('button','btn','Kiểm tra');g.onclick=()=>{let n=0;ins.forEach((i,x)=>{const ok=e.a[x].includes(nz(i.value));i.style.borderColor=ok?'var(--ok)':'var(--no)';n+=ok});f.textContent=`Đúng ${n}/${ins.length}`;if(n==ins.length)award(si,j)};b.append(g,f)},
+essay(b,e,si,j){b.append(el('h3','','🖋️ Tự luận: '+e.q));const t=el('textarea');t.placeholder='Viết câu trả lời của em…';const f=el('div','fb'),g=el('button','btn','Chấm bài');g.onclick=()=>{const v=nz(t.value);const n=e.k.filter(g=>g.some(w=>v.includes(w))).length;f.innerHTML=`Em nêu được ${n}/${e.k.length} ý chính. `+(n>=4?'✅ Tốt!':'Hãy bổ sung thêm.')+`<br><small>Gợi ý đáp án: ${e.m}</small>`;if(n>=4)award(si,j)};b.append(t,g,f)},
+match(b,e,si,j){b.append(el('h3','','🧩 '+e.q));let sel=null;const pool=el('div');pool.id='pool';const sls=[];
+const put=(sl,c)=>{const o=sl.firstChild;if(o)pool.append(o);if(c)sl.append(c);sl.className='sl'};
+e.p.forEach(([l,r])=>{const w=el('div','',`<b>${l}</b>`);const sl=el('div','sl');sl.dataset.k=r;sls.push(sl);
+sl.ondragover=ev=>ev.preventDefault();sl.ondrop=ev=>{ev.preventDefault();put(sl,sel);sel=null};
+sl.onclick=()=>{if(sel){put(sl,sel);sel.classList.remove('sel');sel=null}else if(sl.firstChild)pool.append(sl.firstChild)};w.append(sl);b.append(w)});
+[...e.p].map(p=>p[1]).sort(()=>Math.random()-.5).forEach(r=>{const c=el('span','ch',r);c.draggable=true;c.dataset.k=r;c.ondragstart=()=>{sel=c};c.onclick=ev=>{ev.stopPropagation();if(sel)sel.classList.remove('sel');sel=c;c.classList.add('sel')};pool.append(c)});
+const f=el('div','fb'),g=el('button','btn','Kiểm tra');g.onclick=()=>{let n=0;sls.forEach(s=>{const ok=s.firstChild&&s.firstChild.dataset.k==s.dataset.k;s.className='sl '+(ok?'ok':'no');n+=!!ok});f.textContent=`Đúng ${n}/${sls.length}`;if(n==sls.length)award(si,j)};b.append(pool,g,f)}};
+$('x').onclick=()=>$('p').style.display='none';
+// ---- 3D ----
+const cv=$('c'),rd=new THREE.WebGLRenderer({canvas:cv,antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x0b1020);sc.fog=new THREE.Fog(0x0b1020,8,26);
+const cam=new THREE.PerspectiveCamera(70,1,.1,60);cam.position.set(0,1.6,0);cam.rotation.order='YXZ';
+sc.add(new THREE.AmbientLight(0x8890b0,.9));const pl=new THREE.PointLight(0xffffff,1.2,30);pl.position.set(0,5,0);sc.add(pl);
+const fl=new THREE.Mesh(new THREE.CircleGeometry(14,48),new THREE.MeshStandardMaterial({color:0x1b2036,roughness:.8}));fl.rotation.x=-Math.PI/2;sc.add(fl);
+sc.add(new THREE.GridHelper(28,28,0x3b4570,0x242a45));
+const M=(c,e=.5)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:e,roughness:.4});
+const objs=[],SUB=["Đền Parthenon (Hy Lạp)","Bia chữ cái Hy Lạp & chữ số La Mã","Đấu trường Cô-li-xê (La Mã)","Nhà thờ Santa Maria del Fiore (Phlo-ren-xơ)","Thánh đường Thánh Phê-rô (Va-ti-căng)"];
+const ST=(c=0xe6d9bd)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.3,roughness:.7,side:THREE.DoubleSide});
+const bx=(g,w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o);return o};
+const cy=(g,r1,r2,h,x,y,z,m,n=14,op=false)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,n,1,op),m);o.position.set(x,y,z);g.add(o);return o};
+function tri(g,w,h,dp,x,y,z,m){const sh=new THREE.Shape();sh.moveTo(-w/2,0);sh.lineTo(w/2,0);sh.lineTo(0,h);sh.closePath();const o=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:dp,bevelEnabled:false}),m);o.position.set(x,y,z-dp/2);g.add(o)}
+function dome(g,r,y,sy,m,rib){const o=new THREE.Mesh(new THREE.SphereGeometry(r,20,12,0,6.283,0,1.571),m);o.position.y=y;o.scale.y=sy;g.add(o);if(rib)for(let k=0;k<4;k++){const t=new THREE.Mesh(new THREE.TorusGeometry(r*1.01,.02,6,18,Math.PI),rib);t.position.y=y;t.scale.y=sy;t.rotation.y=k*Math.PI/4;g.add(t)}}
+function shape(i,c){const g=new THREE.Group(),m=ST(),d=ST(0x6b5a44),red=ST(0xc0502d),w=ST(0xfff3dc);
+if(i==0){bx(g,2.5,.1,1.2,0,-.5,0,m);bx(g,2.3,.1,1.05,0,-.4,0,m);bx(g,1.9,.6,.5,0,-.05,0,d);
+ for(let k=0;k<8;k++)for(const z of[-.42,.42])cy(g,.06,.07,.7,-.95+k*.27,-.05,z,m,10);
+ bx(g,2.2,.12,1.0,0,.36,0,m);tri(g,2.2,.4,.95,0,.42,0,m)}
+if(i==1){const k=document.createElement('canvas');k.width=256;k.height=320;const x=k.getContext('2d');x.fillStyle='#e6d9bd';x.fillRect(0,0,256,320);x.fillStyle='#4a3b28';x.font='bold 34px serif';x.textAlign='center';x.fillText('Α Β Γ Δ Ε',128,50);x.fillText('Ζ Η Θ Ι Κ',128,95);x.fillText('Λ Μ Ν Ξ Ο',128,140);x.fillText('Π Ρ Σ Τ Ω',128,185);x.font='bold 40px serif';x.fillText('I  II  III',128,245);x.fillText('IV  V  X',128,295);
+ const o=bx(g,1.2,1.5,.2,0,.1,0,new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(k),emissive:0xe6d9bd,emissiveMap:null,emissiveIntensity:.15}));bx(g,1.4,.1,.4,0,-.7,0,m);tri(g,1.2,.25,.2,0,.85,0,m)}
+if(i==2){cy(g,1.2,1.25,.15,0,-.5,0,m,40);for(let t=0;t<3;t++){const r=1.1-.03*t,y=-.3+t*.4;cy(g,r,r,.38,0,y,0,m,40,true);for(let k=0;k<28;k++){const a=k/28*6.283;const o=bx(g,.1,.2,.04,Math.sin(a)*r,y,Math.cos(a)*r,d);o.rotation.y=a}}cy(g,1.0,1.04,.3,0,.9,0,m,40,true);for(let k=0;k<28;k++){const a=k/28*6.283;const o=bx(g,.06,.12,.04,Math.sin(a)*1.0,.9,Math.cos(a)*1.0,d);o.rotation.y=a}}
+if(i==3){bx(g,1.9,.45,.8,0,-.28,.65,m);tri(g,1.9,.3,.8,0,-.05,.65,m);cy(g,.75,.8,.55,0,-.22,0,m,8);dome(g,.75,.05,1.15,red,w);cy(g,.1,.12,.35,0,.95,0,m,8);const l=new THREE.Mesh(new THREE.ConeGeometry(.12,.3,8),m);l.position.y=1.28;g.add(l)}
+if(i==4){bx(g,2.0,.1,1.2,0,-.5,.2,m);bx(g,1.9,.55,.6,0,-.2,.6,m);for(let k=0;k<6;k++)cy(g,.05,.06,.5,-.8+k*.32,-.2,.93,w,10);tri(g,1.95,.3,.6,0,.08,.6,m);cy(g,.6,.65,.5,0,.15,0,m,16);for(let k=0;k<12;k++){const a=k/12*6.283;cy(g,.035,.035,.45,Math.sin(a)*.62,.15,Math.cos(a)*.62,w,6)}dome(g,.62,.4,1.1,m,w);cy(g,.08,.1,.3,0,1.1,0,m,8);const l=new THREE.Mesh(new THREE.ConeGeometry(.1,.25,8),m);l.position.y=1.38;g.add(l)}
+g.userData.i=i;g.scale.setScalar(1.25);return g}
+function label(t,u){const k=document.createElement('canvas');k.width=512;k.height=128;const x=k.getContext('2d');x.fillStyle='#000b';x.fillRect(0,0,512,128);x.textAlign='center';x.fillStyle='#fff';x.font='bold 38px system-ui';x.fillText(t,256,52);x.fillStyle='#f6c85f';x.font='26px system-ui';x.fillText(u,256,98,490);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(k)}));s.scale.set(3.2,.8,1);return s}
+S.forEach((s,i)=>{const a=i*Math.PI*2/5,r=6,x=Math.sin(a)*r,z=-Math.cos(a)*r;
+const p=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.05,.8,24),new THREE.MeshStandardMaterial({color:0x2a3050}));p.position.set(x,.4,z);sc.add(p);
+const sh=shape(i,s.c);sh.position.set(x,1.9,z);sc.add(sh);s.o=sh;s.p=p;s.a=a;objs.push(sh);
+const l=label(`${i+1}. ${s.n}`,SUB[i]);l.position.set(x,3.7,z);sc.add(l);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.1,.03,8,40),M(s.c,1));ring.rotation.x=Math.PI/2;ring.position.set(x,.82,z);sc.add(ring)});
+function paint(i){S[i].o.traverse(m=>{if(m.material){m.material.color.set(0xffd34d);m.material.emissive.set(0xffd34d)}})}
+let yaw=0,pit=0,ty=null;
+function flyTo(i){ty=-S[i].a}
+function size(){rd.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+let dn=null,mv=0;
+cv.onpointerdown=e=>{dn=[e.clientX,e.clientY];mv=0;ty=null;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!dn)return;const dx=e.clientX-dn[0],dy=e.clientY-dn[1];mv+=Math.abs(dx)+Math.abs(dy);yaw+=dx*.005;pit=Math.max(-.8,Math.min(.8,pit+dy*.005));dn=[e.clientX,e.clientY]};
+cv.onpointerup=e=>{dn=null;if(mv<8){const rc=new THREE.Raycaster(),v=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);rc.setFromCamera(v,cam);const h=rc.intersectObjects(objs,true)[0];if(h){let o=h.object;while(o.parent&&o.userData.i==null)o=o.parent;flyTo(o.userData.i);openSt(o.userData.i)}}};
+(function loop(t){requestAnimationFrame(loop);if(ty!=null){let d=ty-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*.08;if(Math.abs(d)<.01)ty=null}
+cam.rotation.set(pit,yaw,0);S.forEach((s,i)=>{s.o.rotation.y=t*.001+i;s.o.position.y=1.9+Math.sin(t*.002+i)*.06});rd.render(sc,cam)})(0);
+hud();
+</script></body></html>

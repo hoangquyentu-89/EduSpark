@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8" data-x="1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phòng Lab 3D: Mô tả dao động điều hòa</title>
+<style>
+:root{--bg:#f4f1ea;--fg:#1c1b1a;--card:#fff;--ac:#b7791f;--ok:#2f855a;--no:#c53030;--bd:#d9d3c5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161d;--fg:#ece8df;--card:#1f2330;--ac:#e8b04a;--ok:#48bb78;--no:#fc8181;--bd:#363b4d}}
+:root[data-theme="dark"]{--bg:#14161d;--fg:#ece8df;--card:#1f2330;--ac:#e8b04a;--ok:#48bb78;--no:#fc8181;--bd:#363b4d}
+html,body{height:100%;margin:0;background:#0b1020;color:var(--fg);font:15px/1.5 system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;padding:8px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#hud>*{pointer-events:auto}
+#sc{align-self:flex-start;background:#000a;color:#fff;border-radius:99px;padding:4px 12px;font-weight:600}
+#nav{display:flex;gap:6px;overflow-x:auto}
+#nav button{flex:none;border:1px solid #fff4;background:#000a;color:#fff;border-radius:99px;padding:6px 12px;font-size:13px}
+#nav button.d{border-color:#f6c85f;color:#f6c85f}
+#hint{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;color:#fffb;font-size:13px;pointer-events:none}
+#p{position:fixed;left:0;right:0;bottom:0;max-height:56%;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 30px #0008;display:none}
+#p h2{margin:0 28px 8px 0;font-size:19px}
+#x{position:absolute;top:10px;right:12px;border:0;background:none;color:var(--fg);font-size:26px}
+.k{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:10px 12px;margin:8px 0}
+.k li{margin:3px 0}
+.b{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:12px 0}
+.b h3{margin:0 0 8px;font-size:15px}
+.o{display:block;width:100%;text-align:left;margin:5px 0;padding:9px 11px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.o.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 22%,var(--bg))}
+.o.no{border-color:var(--no);background:color-mix(in srgb,var(--no) 22%,var(--bg))}
+.btn{background:var(--ac);color:#111;border:0;border-radius:8px;padding:8px 16px;font-weight:700;margin-top:6px}
+.sl{min-height:38px;border:2px dashed var(--bd);border-radius:8px;padding:4px;margin:3px 0 8px}
+.sl.ok{border-color:var(--ok)}.sl.no{border-color:var(--no)}
+.ch{display:inline-block;margin:3px;padding:7px 10px;border-radius:8px;background:var(--ac);color:#111;font-size:14px}
+.ch.sel{outline:3px solid var(--fg)}
+#pool{padding:6px;border-radius:8px;background:var(--bg);min-height:34px}
+input.f{width:110px;padding:5px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+textarea{width:100%;box-sizing:border-box;min-height:90px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.fb{margin-top:6px;font-weight:600}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="sc"></div><div id="nav"></div></div>
+<div id="hint">Kéo để nhìn quanh · chạm vào mô hình để vào trạm, rồi thay số và xem hình 3D đổi theo</div>
+<div id="p"><button id="x" aria-label="Đóng">×</button><div id="pc"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const nz=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase().replace(/[^a-z0-9]/g,'');
+/*GEN*/
+const D=Math.PI/180,PI=Math.PI;
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[ri(0,a.length-1)],gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const near=(v,a,t=.01)=>Number.isFinite(v)&&Math.abs(v-a)<=t;
+const rel=(v,a,p=.012)=>Number.isFinite(v)&&Math.abs(v-a)<=Math.max(.02,Math.abs(a)*p);
+const pfa=(n,d)=>(n==1?'':n)+'π'+(d==1?'':'/'+d);
+const fm=(n,d)=>n==0?'0':(n<0?'−':'')+pfa(Math.abs(n),d);
+const pfd=d=>{if(!Number.isInteger(d))return(d*D).toFixed(3);if(d==0)return'0';const g=gcd(Math.abs(d),180),n=d/g,m=180/g;return(n<0?'−':'')+pfa(Math.abs(n),m)};
+function pn(s){s=String(s).trim().replace(/,/g,'.').replace(/\s+/g,'').replace(/pi/gi,'π').replace(/π/g,'(Math.PI)').replace(/√(\d+(\.\d+)?)/g,'Math.sqrt($1)').replace(/√\(/g,'Math.sqrt(').replace(/(\d|\))(?=\(|Math)/g,'$1*');if(!s||!/^[\d.+\-*/()]*$/.test(s.replace(/Math\.(PI|sqrt)/g,'')))return NaN;try{const v=Function('return '+s)();return typeof v=='number'?v:NaN}catch(e){return NaN}}
+const PH=[[0,1],[1,2],[-1,2],[1,3],[-1,3],[1,4],[-1,4]];
+const phs=(n,d)=>n==0?'':` ${n>0?'+':'−'} ${pfa(Math.abs(n),d)}`;
+const G={
+tf(){const k=pick([2,4,5,10,20]),A=ri(2,10),[n,d]=pick(PH),ask=pick(['T','f']),ans=ask=='T'?2/k:k/2;return{ans,q:`Vật dao động điều hòa theo phương trình <b>x = ${A}cos(${k}πt${phs(n,d)})</b> (cm, s). Tính ${ask=='T'?'chu kì T (s)':'tần số f (Hz)'}.`,h:'ω = 2π/T = 2πf',chk:v=>rel(v,ans,.01),ex:`ω = ${k}π ⇒ T = 2π/ω = ${(2/k).toFixed(3)} s ; f = 1/T = ${(k/2).toFixed(2)} Hz`}},
+x0(){const k=pick([2,4,5,10]),A=ri(2,10),[n,d]=pick([...PH,[1,1]]),ans=A*Math.cos(n*PI/d);return{ans,q:`Vật dao động điều hòa theo phương trình <b>x = ${A}cos(${k}πt${phs(n,d)})</b> (cm). Tính li độ ban đầu x(0) (cm).`,h:'t = 0 ⇒ x(0) = A cos φ',chk:v=>rel(v,ans,.015),ex:`x(0) = ${A}·cos(${fm(n,d)}) ≈ ${ans.toFixed(3)} cm`}},
+phase(){const k=pick([2,4,5,10]),c=pick([[1,4],[1,2],[3,4],[1,1]]),A=ri(2,10),[n,d]=pick(PH),t=+(c[0]/c[1]/k).toFixed(4),ans=k*PI*t+n*PI/d;return{ans,q:`Vật dao động điều hòa: <b>x = ${A}cos(${k}πt${phs(n,d)})</b> (cm). Tính pha dao động (rad) tại <b>t = ${t} s</b> (nhập số hoặc dạng 3π/4).`,h:'Pha dao động = ωt + φ',chk:v=>near(v,ans,.01),ex:`Pha = ${k}π·${t}${phs(n,d)} = ${(ans/PI).toFixed(3)}π ≈ ${ans.toFixed(3)} rad`}},
+dphi(){const L=[[0,1],[1,6],[1,4],[1,3],[1,2],[2,3],[3,4],[-1,6],[-1,4],[-1,3],[-1,2]],[a,b]=pick(L),[c,d]=pick(L),ans=(a/b-c/d)*PI;return{ans,q:`Hai dao động cùng chu kì: <b>x₁ = A cos(ωt + ${fm(a,b)})</b> và <b>x₂ = A cos(ωt + ${fm(c,d)})</b>. Tính độ lệch pha Δφ = φ₁ − φ₂ (rad, có dấu; nhập số hoặc dạng π/3).`,h:'Δφ = φ₁ − φ₂ (không đổi theo thời gian)',chk:v=>near(v,ans,.01),ex:`Δφ = ${fm(a,b)} − (${fm(c,d)}) = ${(ans/PI).toFixed(3)}π ≈ ${ans.toFixed(3)} rad ${Math.abs(ans)<1e-9?'(cùng pha)':ans>0?'(dao động 1 sớm pha hơn)':'(dao động 1 trễ pha hơn)'}`}},
+phaseT(){const n=pick([2,3,4,6]),[a,b]=pick([[1,3],[-1,3],[1,4],[-1,4],[-1,2],[1,6]]),ans=2*PI/n+a*PI/b;return{ans,q:`Vật dao động điều hòa: <b>x = 4cos(ωt${phs(a,b)})</b> (cm), chu kì T. Tính pha dao động (rad) tại <b>t = T/${n}</b> (nhập số hoặc dạng 5π/6).`,h:'ωt = (2π/T)·(T/n) = 2π/n',chk:v=>near(v,ans,.01),ex:`Pha = 2π/${n}${phs(a,b)} = ${(ans/PI).toFixed(3)}π ≈ ${ans.toFixed(3)} rad`}},
+graphw(){const T=pick([.5,.8,1,2,.4]),a=pick([.1,.25,.5]),b=+(a+T).toFixed(3),ans=2*PI/T;return{ans,q:`Đồ thị li độ–thời gian có li độ cực đại tại <b>t = ${a} s</b> và cực đại kế tiếp tại <b>t = ${b} s</b>. Tính tần số góc ω (rad/s).`,h:'T = hiệu hai thời điểm cực đại liên tiếp ; ω = 2π/T',chk:v=>rel(v,ans,.01),ex:`T = ${b} − ${a} = ${T} s ⇒ ω = 2π/${T} ≈ ${ans.toFixed(3)} rad/s`}}};
+/*ENDGEN*/
+const ST_=[{A:5,T:2,w:PI,ph:0,t:0},{A:5,w:10,ph:60,t:0},{A:5,p1:90,p2:0,w:6,t:0},{A:20,T:2,w:PI,ph:0,t:0},{A:4,w:2*PI,ph:90,t:0}].map(q=>Object.assign(q,{auto:1,xm:0,x:0,dir:1}));
+const kin=st=>{const p=st.w*st.t+st.ph*D;return{x:st.A*Math.cos(p),v:-st.w*st.A*Math.sin(p),a:-st.w*st.w*st.A*Math.cos(p),ph:p}};
+const f2=v=>(+v).toFixed(2),f1=v=>(+v).toFixed(1),f3=v=>(+v).toFixed(3);
+const OUT=[
+st=>{const T=2*PI/st.w;return `Chu kì <b>T = ${f3(T)} s</b> (thời gian một dao động)<br>Tần số <b>f = 1/T = ${f3(1/T)} Hz</b> (số dao động trong 1 s)<br>Tần số góc <b>ω = 2π/T = 2πf = ${f3(st.w)} rad/s</b> (${f3(st.w/PI)}π)<br>Sau t = ${f2(st.t)} s: số dao động n = t/T = ${f2(st.t/T)}<br>Li độ x = A cos(ωt) = ${f2(st.A*Math.cos(st.w*st.t))} cm · biên độ A = ${st.A} cm`},
+st=>{const p0=st.ph*D,x0=st.A*Math.cos(p0),v0=-st.w*st.A*Math.sin(p0);return `φ = ${st.ph}° = <b>${pfd(st.ph)} rad</b> (φ ∈ [−π; π])<br>x(0) = A cos φ = <b>${f2(x0)} cm</b> → ${Math.abs(Math.abs(x0)-st.A)<1e-6?'lúc đầu ở biên '+(x0>0?'dương':'âm'):Math.abs(x0)<1e-6?'lúc đầu ở VTCB':'lúc đầu ở li độ '+f2(x0)}<br>v(0) = −ωA sin φ = ${f2(v0)} cm/s → ${Math.abs(v0)<1e-6?'đứng yên (đang ở biên)':v0>0?'đi về phía x > 0':'đi về phía x < 0'}<br>Pha tại t = ${f2(st.t)} s: ωt + φ = ${f2(st.w*st.t+p0)} rad · x(t) = ${f2(kin(st).x)} cm`},
+st=>{const d=st.p1-st.p2,m=((d%360)+360)%360,c1=Math.cos(st.w*st.t+st.p1*D),c2=Math.cos(st.w*st.t+st.p2*D);return `Δφ = φ₁ − φ₂ = ${st.p1}° − (${st.p2}°) = <b>${d}°</b> (${pfd(d)} rad)<br>${m==0?'<b>Cùng pha</b>':m==180?'<b>Ngược pha</b>':m<180?`Dao động 1 <b>sớm pha</b> ${m}° so với dao động 2`:`Dao động 1 <b>trễ pha</b> ${360-m}° so với dao động 2`}<br>Δφ <b>không đổi</b> theo thời gian.<br>Tại t = ${f2(st.t)} s: x₁ = ${f2(c1)}A · x₂ = ${f2(c2)}A`},
+st=>{const T=2*PI/st.w,p0=st.ph*D,t1=((((-p0)/st.w)%T)+T)%T;return `A = ${st.A} cm · <b>T = ${f2(T)} s</b> · f = ${f3(1/T)} Hz<br>ω = 2π/T = <b>${f3(2/T)}π rad/s</b> · φ = ${st.ph}° (${pfd(st.ph)} rad)<br>Phương trình: <b>x = ${st.A}cos(${f3(2/T)}πt ${st.ph<0?'−':'+'} ${pfd(Math.abs(st.ph))}) cm</b><br>x(0) = ${f2(st.A*Math.cos(p0))} cm · cực đại đầu tiên tại t₁ = ${f3(t1)} s<br>Pha tại t = ${f2(st.t)} s: ${f2(st.w*st.t+p0)} rad`},
+st=>{const T=2*PI/st.w,p0=st.ph*D,k=kin(st);return `Phương trình: x = ${st.A}cos(${f3(st.w)}t ${st.ph<0?'−':'+'} ${pfd(Math.abs(st.ph))})<br>A = ${st.A} cm · ω = ${f3(st.w)} rad/s · <b>T = ${f3(T)} s</b> · f = ${f3(1/T)} Hz<br>x(0) = ${f2(st.A*Math.cos(p0))} cm (${Math.abs(st.A*Math.cos(p0))<1e-6?'VTCB':'không ở VTCB'})<br>Tại t = ${f3(st.t)} s: pha = ${f3(k.ph)} rad = ${f3(k.ph/PI)}π · <b>x = ${f2(k.x)} cm</b>`}];
+const S=[
+{n:"Đại lượng đặc trưng",c:0x60a5fa,lec:["<b>Li độ x</b>: độ dịch chuyển từ VTCB đến vị trí của vật tại thời điểm t. <b>Biên độ A</b>: độ dịch chuyển cực đại.","<b>Chu kì T</b>: thời gian thực hiện một dao động (đơn vị s). <b>Tần số f = 1/T</b>: số dao động trong 1 giây (đơn vị Hz).","<b>Tần số góc ω = 2π/T = 2πf</b> (rad/s).","A, T, f, ω không đổi theo thời điểm quan sát – là các đại lượng đặc trưng của dao động điều hòa."],
+ ex:[{t:'lab',in:[{k:'A',l:'Biên độ A (cm)',min:1,max:10,step:.5},{k:'T',l:'Chu kì T (s)',min:.2,max:4,step:.05,sync:s=>{s.w=2*PI/s.T}},{k:'t',l:'Thời gian t (s)',min:0,max:4,step:.01}],out:0},{t:'gen',g:'tf',title:'Chu kì, tần số từ phương trình'},{t:'mcq',q:"Vật dao động theo phương trình x = 8cos(20πt + π/2) cm (t tính bằng s). Chu kì và tần số là:",o:["T = 20 s; f = 10 Hz","T = 0,1 s; f = 10 Hz","T = 0,2 s; f = 20 Hz","T = 0,05 s; f = 20 Hz"],a:1},{t:'match',q:"Ghép đại lượng với ý nghĩa:",p:[["Biên độ A","Độ dịch chuyển cực đại từ VTCB"],["Chu kì T","Thời gian thực hiện một dao động"],["Tần số f","Số dao động thực hiện trong 1 giây"],["Tần số góc ω","ω = 2π/T = 2πf (rad/s)"]]}]},
+{n:"Pha ban đầu",c:0xfbbf24,lec:["Phương trình: <b>x = A cos(ωt + φ)</b>. (ωt + φ) là <b>pha dao động</b>; φ là <b>pha ban đầu</b>.","φ cho biết tại t = 0 vật ở đâu và sẽ đi về phía nào. φ nằm trong khoảng từ −π đến π.","Ví dụ: x₁ = A cos(ωt) (φ = 0: ở biên dương); x₂ = A cos(ωt − π/2) (φ = −π/2: ở VTCB, đi về phía x > 0)."],
+ ex:[{t:'lab',in:[{k:'A',l:'Biên độ A (cm)',min:1,max:10,step:.5},{k:'ph',l:'Pha ban đầu φ (độ)',min:-180,max:180,step:5},{k:'w',l:'Tần số góc ω (rad/s)',min:1,max:40},{k:'t',l:'Thời gian t (s)',min:0,max:3,step:.005}],out:1},{t:'gen',g:'x0',title:'Li độ ban đầu x(0)'},{t:'gen',g:'phase',title:'Pha dao động tại thời điểm t'},{t:'mcq',q:"Pha của dao động được dùng để xác định:",o:["Biên độ dao động","Trạng thái dao động","Tần số dao động","Chu kì dao động"],a:1},{t:'mcq',q:"Vật dao động x = 4cos(2πt + π/2) cm. Ở thời điểm ban đầu vật:",o:["Ở VTCB, đang đi về phía x > 0","Ở VTCB, đang đi về phía x < 0","Ở biên dương","Ở biên âm"],a:1}]},
+{n:"Độ lệch pha",c:0xfb923c,lec:["Độ lệch pha giữa hai dao động cùng chu kì: <b>Δφ = φ₁ − φ₂</b> – <b>không đổi</b>, không phụ thuộc thời điểm quan sát.","φ₁ > φ₂: dao động 1 <b>sớm pha</b> hơn; φ₁ < φ₂: <b>trễ pha</b>; φ₁ = φ₂: <b>cùng pha</b>; φ₁ = φ₂ + π: <b>ngược pha</b>.","Hình 2.1: hai dao động lệch nhau π/2 – khi vật 1 ở biên thì vật 2 ở VTCB."],
+ ex:[{t:'lab',in:[{k:'p1',l:'Pha ban đầu φ₁ (độ)',min:-180,max:180,step:15},{k:'p2',l:'Pha ban đầu φ₂ (độ)',min:-180,max:180,step:15},{k:'w',l:'Tần số góc ω (rad/s)',min:1,max:40},{k:'t',l:'Thời gian t (s)',min:0,max:3,step:.005}],out:2},{t:'gen',g:'dphi',title:'Tính độ lệch pha'},{t:'match',q:"Ghép quan hệ pha với kết luận:",p:[["φ₁ = φ₂","Cùng pha"],["φ₁ = φ₂ + π","Ngược pha"],["φ₁ > φ₂","Dao động 1 sớm pha hơn"],["φ₁ < φ₂","Dao động 1 trễ pha hơn"]]},{t:'mcq',q:"Độ lệch pha giữa hai dao động điều hòa cùng chu kì:",o:["Thay đổi theo thời gian","Luôn không đổi, không phụ thuộc thời điểm quan sát","Bằng 0 tại mọi thời điểm","Tăng dần theo thời gian"],a:1}]},
+{n:"Đọc đồ thị x–t",c:0x4ade80,lec:["Từ đồ thị x–t: <b>A</b> = li độ cực đại; <b>T</b> = khoảng thời gian giữa hai cực đại liên tiếp.","ω = 2π/T ; f = 1/T ; φ xác định từ x(0) = A cos φ và chiều chuyển động lúc đầu.","Ví dụ 1 (Hình 2.2): A = 20 cm, T = 2,0 s ⇒ ω = π rad/s, f = 0,5 Hz, φ = 0 ⇒ x = 20cos(πt) cm."],
+ ex:[{t:'lab',in:[{k:'A',l:'Biên độ A (cm)',min:5,max:30,step:1},{k:'T',l:'Chu kì T (s)',min:.5,max:4,step:.1,sync:s=>{s.w=2*PI/s.T}},{k:'ph',l:'Pha ban đầu φ (độ)',min:-180,max:180,step:15},{k:'t',l:'Thời gian t (s)',min:0,max:8,step:.01}],out:3},{t:'gen',g:'graphw',title:'Tìm ω từ đồ thị'},{t:'mcq',q:"Đồ thị có A = 20 cm, T = 2,0 s, tại t = 0 vật ở biên dương. Phương trình dao động là:",o:["x = 20cos(πt) cm","x = 20cos(2πt) cm","x = 20cos(πt + π/2) cm","x = 10cos(πt) cm"],a:0}]},
+{n:"Vòng tròn pha & tổng hợp",c:0xc084fc,lec:["Đồng nhất x = 4cos(2πt + π/2) với x = A cos(ωt + φ): A = 4 cm; ω = 2π rad/s ⇒ T = 1 s; x(0) = 4cos(π/2) = 0 (vật ở VTCB).","Pha tại t = T/3 của x = 4cos(ωt − π/3): ω·T/3 − π/3 = 2π/3 − π/3 = π/3 rad.","<b>Vòng tròn pha</b>: vectơ quay bán kính A, góc (ωt + φ); hình chiếu của đầu vectơ lên trục Ox chính là li độ x."],
+ ex:[{t:'lab',in:[{k:'A',l:'Biên độ A (cm)',min:1,max:10,step:.5},{k:'w',l:'Tần số góc ω (rad/s)',min:1,max:40,step:.1},{k:'ph',l:'Pha ban đầu φ (độ)',min:-180,max:180,step:5},{k:'t',l:'Thời gian t (s)',min:0,max:3,step:.005}],out:4,pre:[{l:'Nạp ví dụ SGK (x = 4cos(2πt + π/2))',v:{A:4,w:6.2832,ph:90,t:0}}]},{t:'gen',g:'phaseT',title:'Pha tại thời điểm t = T/n'},{t:'mcq',q:"Số lần dao động được lặp lại trong một đơn vị thời gian gọi là:",o:["Tần số dao động","Chu kì dao động","Pha ban đầu","Tần số góc"],a:0},{t:'mcq',q:"Hai dao động cùng biên độ, A sớm pha π/2 so với B. Khi A có li độ cực đại thì B có li độ:",o:["Cực đại","Cực tiểu (−A)","Bằng 0","Bằng A/2"],a:2}]}];
+let pts=0,done=new Set(),blocks={};
+const $=id=>document.getElementById(id),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+function hud(){$('sc').textContent=`⭐ ${pts} điểm · Trạm ${done.size}/${S.length}`;[...$('nav').children].forEach((b,i)=>b.className=done.has(i)?'d':'')}
+S.forEach((s,i)=>{const b=el('button','',`${done.has(i)?'✓ ':''}${i+1}. ${s.n}`);b.onclick=()=>{flyTo(i);openSt(i)};$('nav').append(b)});
+function award(si,k){if(blocks[si+'_'+k])return;blocks[si+'_'+k]=1;pts+=10;const s=S[si];if(s.ex.every((_,j)=>blocks[si+'_'+j])){done.add(si);paint(si);if(done.size==S.length)setTimeout(()=>alert('🏆 Chúc mừng! Bạn đã hoàn thành cả 5 trạm với '+pts+' điểm!'),400)}hud()}
+function openSt(i){const s=S[i],pc=$('pc');pc.innerHTML='';pc.append(el('h2','',`Trạm ${i+1}: ${s.n}`),el('div','',`<small>🏛️ Mô hình 3D: <b>${SUB[i]}</b></small>`));
+const k=el('details','k','<summary><b>📚 Kiến thức</b> (chạm để thu gọn)</summary><ul style="margin:6px 0 0;padding-left:18px">'+s.lec.map(x=>`<li>${x}</li>`).join('')+'</ul>');k.open=true;pc.append(k);
+s.ex.forEach((e,j)=>{const b=el('div','b');pc.append(b);R[e.t](b,e,i,j)});$('p').style.display='block';$('p').scrollTop=0}
+const R={
+mcq(b,e,si,j){b.append(el('h3','','📝 '+e.q));let d=0;e.o.forEach((o,n)=>{const x=el('button','o','ABCD'[n]+'. '+o);x.onclick=()=>{if(d)return;if(n==e.a){d=1;x.classList.add('ok');award(si,j)}else x.classList.add('no')};b.append(x)})},
+fill(b,e,si,j){b.append(el('h3','','✍️ Điền vào chỗ trống'));const ins=[];e.s.forEach(t=>{const p=el('p'),[a,c]=t.split('___');p.append(a);const i=el('input','f');ins.push(i);p.append(i,c);b.append(p)});const f=el('div','fb'),g=el('button','btn','Kiểm tra');g.onclick=()=>{let n=0;ins.forEach((i,x)=>{const ok=e.a[x].includes(nz(i.value));i.style.borderColor=ok?'var(--ok)':'var(--no)';n+=ok});f.textContent=`Đúng ${n}/${ins.length}`;if(n==ins.length)award(si,j)};b.append(g,f)},
+essay(b,e,si,j){b.append(el('h3','','🖋️ Tự luận: '+e.q));const t=el('textarea');t.placeholder='Viết câu trả lời của em…';const f=el('div','fb'),g=el('button','btn','Chấm bài');g.onclick=()=>{const v=nz(t.value);const n=e.k.filter(g=>g.some(w=>v.includes(w))).length;f.innerHTML=`Em nêu được ${n}/${e.k.length} ý chính. `+(n>=(e.th||4)?'✅ Tốt!':'Hãy bổ sung thêm.')+`<br><small>Gợi ý đáp án: ${e.m}</small>`;if(n>=(e.th||4))award(si,j)};b.append(t,g,f)},
+match(b,e,si,j){b.append(el('h3','','🧩 '+e.q));let sel=null;const pool=el('div');pool.id='pool';const sls=[];
+const put=(sl,c)=>{const o=sl.firstChild;if(o)pool.append(o);if(c)sl.append(c);sl.className='sl'};
+e.p.forEach(([l,r])=>{const w=el('div','',`<b>${l}</b>`);const sl=el('div','sl');sl.dataset.k=r;sls.push(sl);
+sl.ondragover=ev=>ev.preventDefault();sl.ondrop=ev=>{ev.preventDefault();put(sl,sel);sel=null};
+sl.onclick=()=>{if(sel){put(sl,sel);sel.classList.remove('sel');sel=null}else if(sl.firstChild)pool.append(sl.firstChild)};w.append(sl);b.append(w)});
+[...e.p].map(p=>p[1]).sort(()=>Math.random()-.5).forEach(r=>{const c=el('span','ch',r);c.draggable=true;c.dataset.k=r;c.ondragstart=()=>{sel=c};c.onclick=ev=>{ev.stopPropagation();if(sel)sel.classList.remove('sel');sel=c;c.classList.add('sel')};pool.append(c)});
+const f=el('div','fb'),g=el('button','btn','Kiểm tra');g.onclick=()=>{let n=0;sls.forEach(s=>{const ok=s.firstChild&&s.firstChild.dataset.k==s.dataset.k;s.className='sl '+(ok?'ok':'no');n+=!!ok});f.textContent=`Đúng ${n}/${sls.length}`;if(n==sls.length)award(si,j)};b.append(pool,g,f)}};
+R.lab=function(b,e,si,j){const st=ST_[si],key=si+'_'+j;b.append(el('h3','','🔬 Phòng thực hành: thay số, xem hình 3D đổi theo'));const box=el('div'),out=el('div','k'),f=el('div','fb'),seen=new Set(),ctr=[];
+const show=()=>{out.innerHTML=OUT[e.out](st)};
+e.in.forEach(d=>{const w=el('div','',`<label>${d.l}: </label>`),r=el('input'),n=el('input','f');r.type='range';r.min=d.min;r.max=d.max;r.step=d.step||1;r.value=st[d.k];n.type='number';n.step='any';n.value=+(+st[d.k]).toFixed(3);
+ const set=v=>{if(v===''||isNaN(+v))return;st[d.k]=+v;if(d.sync)d.sync(st);st.auto=0;if(st.xm)st.x=Math.max(-st.A,Math.min(st.A,st.x));r.value=st[d.k];n.value=+(+st[d.k]).toFixed(3);seen.add(e.in.map(q=>st[q.k]).join('|'));show();if(seen.size>=3&&!blocks[key]){f.textContent='✅ Tuyệt! Em đã thử nhiều giá trị.';award(si,j)}};
+ r.oninput=()=>set(r.value);n.oninput=()=>set(n.value);r.style.width='55%';ctr.push([d,r,n]);w.append(r,n);box.append(w)});
+st.refresh=()=>{ctr.forEach(([d,r,n])=>{if(document.activeElement!==n){const v=+(+st[d.k]).toFixed(3);r.value=v;n.value=v}});show()};
+const au=el('button','btn','▶ Cho dao động tự chạy');au.onclick=()=>{st.auto=1};box.append(au);
+if(st.xm){const dr=el('button','btn','↔ Đổi chiều chuyển động');dr.style.marginLeft='8px';dr.onclick=()=>{st.auto=0;st.dir=-st.dir;show()};box.append(dr)}
+(e.pre||[]).forEach(p=>{const bt=el('button','btn',p.l);bt.style.marginLeft='8px';bt.onclick=()=>{Object.assign(st,p.v,{auto:0});st.refresh();seen.add('pre')};box.append(bt)});
+show();b.append(box,out,f)};
+R.gen=function(b,e,si,j){const gn=G[e.g],key=si+'_'+j;let cur;b.append(el('h3','','🎲 Bài tập thay số: '+e.title));const q=el('div','k'),i=el('input','f'),f=el('div','fb'),ok=el('button','btn','Kiểm tra'),nw=el('button','btn','🎲 Đề mới');i.style.width='100%';i.style.boxSizing='border-box';i.placeholder='Nhập đáp án…';nw.style.marginLeft='8px';
+const mk=()=>{cur=gn();q.innerHTML=cur.q+'<br><small>💡 '+cur.h+'</small>';i.value='';f.textContent='';i.style.borderColor=''};
+ok.onclick=()=>{const v=pn(i.value);if(!Number.isFinite(v)){f.textContent='Hãy nhập một số (có thể dùng π, √, phân số).';return}if(cur.chk(v)){i.style.borderColor='var(--ok)';f.innerHTML='✅ Chính xác! '+cur.ex;if(!cur.done){cur.done=1;if(!blocks[key])award(si,j);else{pts+=2;hud()}}}else{i.style.borderColor='var(--no)';f.innerHTML='❌ Chưa đúng, thử lại nhé.'}};
+nw.onclick=mk;mk();b.append(q,i,ok,nw,f)};
+$('x').onclick=()=>{$('p').style.display='none';tp=0;ST_.forEach(q=>q.refresh=null)};
+// ---- 3D ----
+const cv=$('c'),rd=new THREE.WebGLRenderer({canvas:cv,antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x050b18);sc.fog=new THREE.Fog(0x050b18,9,28);
+const cam=new THREE.PerspectiveCamera(70,1,.1,60);cam.position.set(0,1.6,0);cam.rotation.order='YXZ';
+sc.add(new THREE.AmbientLight(0x8890b0,.9));const pl=new THREE.PointLight(0xffffff,1.2,30);pl.position.set(0,5,0);sc.add(pl);
+const fl=new THREE.Mesh(new THREE.CircleGeometry(14,48),new THREE.MeshStandardMaterial({color:0x0a1a2a,roughness:.8}));fl.rotation.x=-Math.PI/2;sc.add(fl);
+sc.add(new THREE.GridHelper(28,28,0x1c6f7a,0x123040));const pa=new Float32Array(900);for(let k=0;k<900;k++)pa[k]=(Math.random()-.5)*(k%3==1?10:24);const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pa,3));const pts3=new THREE.Points(pg,new THREE.PointsMaterial({color:0x5eead4,size:.07}));pts3.position.y=3;sc.add(pts3);
+const M=(c,e=.5)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:e,roughness:.4});
+const objs=[],SUB=["Con lắc lò xo & thanh đo một chu kì T","Vị trí ban đầu x(0) và chiều chuyển động","Hai dao động: đồ thị và hai vật","Đồ thị x–t: đọc A, T, φ","Vòng tròn pha chiếu lên trục Ox"];
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const bx=(g,w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o);return o};
+function TB(g,col,r=.02){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1,6),M(col,.9));m.frustumCulled=false;g.add(m);m.set=(a,b)=>{const d=V(b[0]-a[0],b[1]-a[1],0),L=d.length();m.visible=L>.001;if(!m.visible)return;m.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,0);m.scale.set(1,L,1);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize())};return m}
+function DL(g,col,n){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));const l=new THREE.Line(geo,new THREE.LineBasicMaterial({color:col}));l.frustumCulled=false;g.add(l);l.set=pts=>{const a=geo.attributes.position.array;pts.forEach((p,k)=>{a[k*3]=p[0];a[k*3+1]=p[1];a[k*3+2]=p[2]||0});geo.setDrawRange(0,pts.length);geo.attributes.position.needsUpdate=true};return l}
+function TX(g,w=.8,h=.2){const k=document.createElement('canvas');k.width=320;k.height=80;const x=k.getContext('2d'),t=new THREE.CanvasTexture(k),s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));s.scale.set(w,h,1);s.renderOrder=5;g.add(s);let last='';s.set=(str,col='#fff',bg=0)=>{if(str+col+bg===last)return;last=str+col+bg;x.clearRect(0,0,320,80);if(bg){x.fillStyle='#000b';x.fillRect(0,0,320,80)}x.fillStyle=col;x.font='bold 40px system-ui';x.textAlign='center';x.fillText(str,160,56,310);t.needsUpdate=true};return s}
+function AR(g,col){const t=TB(g,col,.03),c=new THREE.Mesh(new THREE.ConeGeometry(.08,.2,8),M(col,1));g.add(c);return{set(x0,y,dx){const L=Math.abs(dx),ok=L>.1;t.visible=c.visible=ok;if(!ok)return;t.set([x0,y],[x0+dx-Math.sign(dx)*.08,y]);c.position.set(x0+dx,y,0);c.rotation.z=dx>0?-PI/2:PI/2}}}
+const K=.11;
+function SM(g){bx(g,3.6,.1,.9,0,-.62,0,M(0x475569,.2));bx(g,.12,.9,.9,-1.75,-.2,0,M(0x64748b,.3));const blk=bx(g,.5,.5,.5,0,-.32,0,M(0xf59e0b,.7)),sp=DL(g,0xcbd5e1,160),tk=[-1,0,1].map(k=>{const t=TB(g,0x94a3b8,.012),l=TX(g,.6,.15);l.set(['−A','O','+A'][k+1],'#cbd5e1');return{t,l,k}});
+ return{blk,set(x,A){const xw=x*K;blk.position.x=xw;const x0=-1.69,x1=xw-.25,pts=[];for(let s=0;s<=1.0001;s+=1/150){const r=s<.05||s>.95?0:.15;pts.push([x0+(x1-x0)*s,-.32+r*Math.sin(s*PI*18),r*Math.cos(s*PI*18)])}sp.set(pts);tk.forEach(o=>{const px=o.k*A*K;o.t.set([px,-.57],[px,-.47]);o.l.position.set(px,-.8,0)})}}}
+function shape(i){const g=new THREE.Group(),u=g.userData;u.i=i;u.sway=1;const rd_=TX(g,3.2,.65);rd_.position.set(0,1.6,0);
+ if(i==0){const sm=SM(g),bar=bx(g,1,.12,.06,0,.55,0,M(0xfbbf24,.9)),cnt=TX(g,1.9,.475),tl=TX(g,.9,.225);bx(g,3,.02,.02,0,.55,0,M(0x475569,.5));tl.set('1 chu kì T','#fbbf24');tl.position.set(-1,.8,0);cnt.position.set(1,.85,0);
+  u.up=st=>{const k=kin(st),T=2*PI/st.w,fr=((st.w*st.t)%(2*PI))/(2*PI);sm.set(k.x,st.A);bar.scale.x=Math.max(.001,fr*3);bar.position.x=-1.5+bar.scale.x/2;cnt.set(`n = ${(st.t/T).toFixed(2)} dao động`,'#fbbf24');rd_.set(`T = ${T.toFixed(2)} s · f = ${(1/T).toFixed(2)} Hz`,'#fde047',1)}}
+ if(i==1){const sm=SM(g),gh=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.25})),ar=AR(g,0xfde047),l=TX(g,.9,.225);l.set('t = 0','#fff');gh.position.y=-.32;g.add(gh);
+  u.up=st=>{const p0=st.ph*D,x0=st.A*Math.cos(p0),v0=-st.w*st.A*Math.sin(p0),k=kin(st);sm.set(k.x,st.A);gh.position.x=x0*K;ar.set(x0*K,.35,Math.abs(v0)<1e-6?0:Math.sign(v0)*.7);l.position.set(x0*K,.7,0);rd_.set(`φ = ${st.ph}° → x(0) = ${f1(x0)} cm`,'#fde047',1)}}
+ if(i==2){const c1=DL(g,0x60a5fa,121),c2=DL(g,0xfb923c,121),sph=c=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),M(c,1));g.add(m);return m},d1=sph(0x60a5fa),d2=sph(0xfb923c),cur=TB(g,0xffffff,.01),b1=bx(g,.3,.2,.2,0,-.9,0,M(0x60a5fa,.8)),b2=bx(g,.3,.2,.2,0,-1.2,0,M(0xfb923c,.8)),l1=TX(g,.6,.15),l2=TX(g,.6,.15);TB(g,0x475569,.006).set([-1.5,.3],[1.5,.3]);TB(g,0x475569,.006).set([-1.2,-.9],[1.2,-.9]);TB(g,0x475569,.006).set([-1.2,-1.2],[1.2,-1.2]);l1.set('x₁','#60a5fa');l2.set('x₂','#fb923c');l1.position.set(-1.7,.75,0);l2.position.set(-1.7,-.15,0);let lp=null;
+  u.up=st=>{const key=st.p1+'|'+st.p2;if(lp!==key){lp=key;[[c1,st.p1],[c2,st.p2]].forEach(([c,p])=>{const pts=[];for(let n=0;n<=120;n++){const s=n/120*4*PI;pts.push([-1.5+3*n/120,.3+.5*Math.cos(s+p*D),0])}c.set(pts)})}
+   const s=(st.w*st.t)%(4*PI),X=-1.5+3*s/(4*PI),y1=Math.cos(s+st.p1*D),y2=Math.cos(s+st.p2*D);d1.position.set(X,.3+.5*y1,0);d2.position.set(X,.3+.5*y2,0);cur.set([X,-.4],[X,.9]);b1.position.x=y1*1.1;b2.position.x=y2*1.1;rd_.set(`Δφ = φ₁ − φ₂ = ${st.p1-st.p2}°`,'#fde047',1)}}
+ if(i==3){const cv=DL(g,0x4ade80,161),sph=c=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),M(c,1));g.add(m);return m},d0=sph(0xfde047),dc=sph(0xffffff),tA=TB(g,0xf87171,.016),tT=TB(g,0xfbbf24,.016),tp1=TB(g,0xfbbf24,.01),tp2=TB(g,0xfbbf24,.01),cur=TB(g,0xffffff,.01),lA=TX(g,.4,.1),lT=TX(g,.4,.1),lx=TX(g,.4,.1),lt=TX(g,.4,.1);
+  TB(g,0x475569,.006).set([-1.5,0],[1.5,0]);TB(g,0x475569,.006).set([-1.5,-.7],[-1.5,.9]);lA.set('A','#f87171');lT.set('T','#fbbf24');lx.set('x','#cbd5e1');lt.set('t','#cbd5e1');lx.position.set(-1.7,.85,0);lt.position.set(1.65,-.12,0);
+  u.up=st=>{const T=2*PI/st.w,p0=st.ph*D,X=t=>-1.5+3*t/(2*T),Y=t=>.5*Math.cos(st.w*t+p0),pts=[];for(let n=0;n<=160;n++){const t=2*T*n/160;pts.push([X(t),Y(t),0])}cv.set(pts);const t1=((((-p0)/st.w)%T)+T)%T,yy=.66;
+   tT.set([X(t1),yy],[X(t1+T),yy]);tp1.set([X(t1),.5],[X(t1),yy+.08]);tp2.set([X(t1+T),.5],[X(t1+T),yy+.08]);lT.position.set(X(t1+T/2),yy+.2,0);tA.set([-1.62,0],[-1.62,.5]);lA.position.set(-1.8,.25,0);
+   d0.position.set(X(0),Y(0),0);const tc=Math.min(st.t,2*T);dc.position.set(X(tc),Y(tc),0);cur.set([X(tc),-.6],[X(tc),.8]);rd_.set(`A = ${st.A} cm · T = ${T.toFixed(2)} s · φ = ${st.ph}°`,'#fde047',1)}}
+ if(i==4){const R=.8,cy0=.5,rg=new THREE.Mesh(new THREE.TorusGeometry(R,.012,6,64),M(0x93c5fd,.9));rg.position.y=cy0;g.add(rg);bx(g,2.4,.06,.5,0,-.62,0,M(0x475569,.2));
+  const blk=bx(g,.4,.4,.4,0,-.38,0,M(0xf59e0b,.7)),rad=TB(g,0xfde047,.02),pj=TB(g,0x94a3b8,.008),arc=DL(g,0x34d399,70),sph=(c,r)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),M(c,1));g.add(m);return m},P=sph(0xfde047,.08),P0=sph(0xffffff,.05),lp=TX(g,.5,.125);lp.set('φ','#ffffff');TB(g,0x475569,.008).set([-R-.3,cy0],[R+.3,cy0]);TB(g,0x475569,.008).set([0,cy0-R-.2],[0,cy0+R+.2]);
+  u.up=st=>{const p=st.w*st.t+st.ph*D,p0=st.ph*D,c=Math.cos(p),s=Math.sin(p);P.position.set(R*c,cy0+R*s,0);rad.set([0,cy0],[R*c,cy0+R*s]);pj.set([R*c,cy0+R*s],[R*c,-.2]);blk.position.x=R*c;P0.position.set(R*Math.cos(p0),cy0+R*Math.sin(p0),0);lp.position.set(1.25*R*Math.cos(p0),cy0+1.25*R*Math.sin(p0),0);const pts=[];for(let n=0;n<=60;n++){const a=p0+(p-p0)*n/60;pts.push([.3*Math.cos(a),cy0+.3*Math.sin(a),.02])}arc.set(pts);rd_.set(`pha = ${(p/PI).toFixed(2)}π rad · x = ${f1(st.A*c)} cm`,'#fde047',1)}}
+ g.scale.setScalar(i==0||i==1?1:1.15);return g}
+function label(t,u){const k=document.createElement('canvas');k.width=512;k.height=128;const x=k.getContext('2d');x.fillStyle='#000b';x.fillRect(0,0,512,128);x.textAlign='center';x.fillStyle='#fff';x.font='bold 38px system-ui';x.fillText(t,256,52);x.fillStyle='#5eead4';x.font='26px system-ui';x.fillText(u,256,98,490);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(k)}));s.scale.set(3.2,.8,1);return s}
+S.forEach((s,i)=>{const a=i*Math.PI*2/5,r=6,x=Math.sin(a)*r,z=-Math.cos(a)*r;
+const p=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.05,.8,24),new THREE.MeshStandardMaterial({color:0x2a3050}));p.position.set(x,.4,z);sc.add(p);
+const sh=shape(i);sh.position.set(x,1.9,z);sc.add(sh);s.o=sh;sh.userData.base=-a;s.p=p;s.a=a;objs.push(sh);
+const l=label(`${i+1}. ${s.n}`,SUB[i]);l.position.set(x,3.7,z);sc.add(l);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.1,.03,8,40),M(s.c,1));ring.rotation.x=Math.PI/2;ring.position.set(x,.82,z);sc.add(ring)});
+function paint(i){S[i].o.traverse(m=>{if(m.material&&m.material.emissive){m.material.color.set(0xffd34d);m.material.emissive.set(0xffd34d)}})}
+let yaw=0,pit=0,ty=null,tp=null;
+function flyTo(i){ty=-S[i].a;tp=-.28}
+function size(){rd.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+let dn=null,mv=0;
+cv.onpointerdown=e=>{dn=[e.clientX,e.clientY];mv=0;ty=null;tp=null;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!dn)return;const dx=e.clientX-dn[0],dy=e.clientY-dn[1];mv+=Math.abs(dx)+Math.abs(dy);yaw+=dx*.005;pit=Math.max(-.8,Math.min(.8,pit+dy*.005));dn=[e.clientX,e.clientY]};
+cv.onpointerup=e=>{dn=null;if(mv<8){const rc=new THREE.Raycaster(),v=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);rc.setFromCamera(v,cam);const h=rc.intersectObjects(objs,true)[0];if(h){let o=h.object;while(o.parent&&o.userData.i==null)o=o.parent;flyTo(o.userData.i);openSt(o.userData.i)}}};
+(function loop(t){requestAnimationFrame(loop);if(tp!=null){pit+=(tp-pit)*.08;if(Math.abs(tp-pit)<.005)tp=null}if(ty!=null){let d=ty-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*.08;if(Math.abs(d)<.01)ty=null}
+cam.rotation.set(pit,yaw,0);S.forEach((s,i)=>{const o=s.o,u=o.userData,q=ST_[i];if(q.auto){const ph=((t*.001)*(2*PI/3))%(4*PI);q.t=ph/q.w;if(q.xm){const p=ph+q.ph*D;q.x=+(q.A*Math.cos(p)).toFixed(1);q.dir=-Math.sin(p)<0?-1:1}if(q.refresh&&t-(q.lt||0)>150){q.lt=t;q.refresh()}}u.up(q);o.rotation.y=(u.base||0)+Math.sin(t*.0008)*.35;o.position.y=1.9+Math.sin(t*.002+i)*.06});pts3.rotation.y=t*.00005;rd.render(sc,cam)})(0);
+hud();
+</script></body></html>

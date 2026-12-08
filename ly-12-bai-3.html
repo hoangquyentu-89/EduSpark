@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vật Lí 12 - Bài 3: Nhiệt Độ, Thang Nhiệt Độ & Nhiệt Kế (3D Lab)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D Simulation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- MathJax for Physics Formulas -->
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at 50% 50%, #1e1b4b 0%, #090d16 100%);
+            color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 0 12px rgba(255, 255, 255, 0.05);
+        }
+
+        .menu-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            transition: all 0.25s ease;
+        }
+        .menu-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateX(4px);
+        }
+        .menu-btn.active {
+            background: linear-gradient(135deg, #f97316, #ef4444);
+            color: white;
+            border-color: #fdba74;
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
+            font-weight: 800;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #f97316;
+            cursor: pointer;
+            margin-top: -7px;
+            border: 2px solid #fff;
+            box-shadow: 0 0 10px rgba(249, 115, 22, 0.9);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 2px;
+        }
+
+        .quiz-opt {
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .quiz-opt:hover:not(.locked) {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: #fb923c;
+        }
+        .quiz-opt.correct {
+            background: rgba(34, 197, 94, 0.25) !important;
+            border-color: #4ade80 !important;
+            color: #bbf7d0;
+        }
+        .quiz-opt.wrong {
+            background: rgba(239, 68, 68, 0.25) !important;
+            border-color: #f87171 !important;
+            color: #fecaca;
+        }
+        .locked { pointer-events: none; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+
+        .sidebar-transition {
+            transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .draggable-chip {
+            cursor: grab;
+            transition: all 0.2s;
+        }
+        .draggable-chip:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+        .drop-slot {
+            transition: all 0.25s;
+            min-height: 42px;
+        }
+        .drop-slot.drag-over {
+            background: rgba(249, 115, 22, 0.25);
+            border-color: #fb923c;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer" class="absolute top-0 left-0 w-full h-full pointer-events-none overflow-hidden z-10 flex flex-col">
+        
+        <!-- Header -->
+        <header class="w-full flex justify-center pt-3 shrink-0 relative z-20 px-4">
+            <div class="glass-panel px-6 py-2.5 flex items-center gap-3 rounded-full border-t-2 border-t-orange-400 pointer-events-auto shadow-2xl">
+                <i class="fa-solid fa-temperature-high text-xl text-orange-400 animate-pulse"></i>
+                <h1 class="text-sm md:text-lg font-extrabold tracking-wider uppercase text-white drop-shadow-md">
+                    Vật Lí 12 • Bài 3: Nhiệt Độ - Thang Nhiệt Độ – Nhiệt Kế
+                </h1>
+            </div>
+        </header>
+
+        <aside id="left-sidebar" class="absolute top-16 left-4 bottom-4 w-[330px] max-w-[85vw] sidebar-transition pointer-events-auto flex z-30">
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl p-4 overflow-hidden shadow-2xl relative">
+                
+                <!-- Navigation -->
+                <nav class="flex flex-col gap-1.5 shrink-0 mb-3 border-b border-white/10 pb-3">
+                    <div class="text-[11px] text-orange-300/90 mb-0.5 uppercase font-extrabold tracking-wider flex items-center justify-between">
+                        <span><i class="fa-solid fa-flask mr-1"></i> Trạm Thí Nghiệm 3D</span>
+                        <span class="text-[10px] text-slate-400">SGK Trang 15-19</span>
+                    </div>
+                    
+                    <button onclick="switchStation('transfer')" id="btn-transfer" class="menu-btn active rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-fire-burner text-orange-400"></i></div>
+                        <div>
+                            <div class="leading-tight">1. Thí nghiệm Truyền nhiệt</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Hình 3.1 SGK & Cân bằng nhiệt</div>
+                        </div>
+                    </button>
+
+                    <button onclick="switchStation('scales')" id="btn-scales" class="menu-btn rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-scale-balanced text-cyan-400"></i></div>
+                        <div>
+                            <div class="leading-tight">2. Các Thang Nhiệt Độ</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Celsius (°C), Kelvin (K), °F & Phân tử</div>
+                        </div>
+                    </button>
+
+                    <button onclick="switchStation('thermometers')" id="btn-thermometers" class="menu-btn rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-temperature-half text-emerald-400"></i></div>
+                        <div>
+                            <div class="leading-tight">3. Cấu tạo Nhiệt Kế 3D</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Chất lỏng, Kim loại & Điện trở Platin</div>
+                        </div>
+                    </button>
+                </nav>
+
+                <!-- Dynamic Control Panel -->
+                <div class="flex-1 flex flex-col overflow-y-auto pr-1">
+                    <div class="border-b border-white/15 pb-1.5 mb-2.5 flex items-center justify-between text-orange-300 font-bold text-xs uppercase tracking-wider">
+                        <span><i class="fa-solid fa-sliders mr-1"></i> Bảng Điều Khiển Số Liệu</span>
+                        <button onclick="resetCurrentStation()" class="text-[11px] bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded text-slate-200 transition" title="Đặt lại thông số">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>Đặt lại
+                        </button>
+                    </div>
+                    
+                    <div id="controls-container" class="flex flex-col gap-3 text-xs md:text-sm">
+                        <!-- Injected by JS -->
+                    </div>
+
+                    <!-- 3D Legend -->
+                    <div class="mt-auto pt-3">
+                        <div class="text-[11px] text-slate-400 mb-1.5 uppercase font-bold tracking-wider">Chú giải mô hình 3D</div>
+                        <div id="legend-container" class="bg-black/40 p-2.5 rounded-xl flex flex-col gap-1.5 text-xs border border-white/10">
+                            <!-- Injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Toggle Button Left -->
+            <button onclick="toggleLeft()" id="toggle-left-btn" title="Ẩn/Hiện bảng điều khiển" class="absolute top-1/2 -right-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-r-xl border-l-0 flex items-center justify-center text-white hover:text-orange-300 transition-colors cursor-pointer shadow-[5px_0_15px_rgba(0,0,0,0.4)] hover:bg-white/10 z-0">
+                <i id="icon-left" class="fa-solid fa-chevron-left"></i>
+            </button>
+        </aside>
+
+        <aside id="right-sidebar" class="absolute top-16 right-4 bottom-4 w-[380px] max-w-[90vw] sidebar-transition pointer-events-auto flex z-30">
+            
+            <!-- Toggle Button Right -->
+            <button onclick="toggleRight()" id="toggle-right-btn" title="Ẩn/Hiện lý thuyết & bài tập" class="absolute top-1/2 -left-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-l-xl border-r-0 flex items-center justify-center text-white hover:text-orange-300 transition-colors cursor-pointer shadow-[-5px_0_15px_rgba(0,0,0,0.4)] hover:bg-white/10 z-0">
+                <i id="icon-right" class="fa-solid fa-chevron-right"></i>
+            </button>
+
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl overflow-hidden shadow-2xl relative z-10">
+                <!-- Sub-Tabs -->
+                <div class="flex border-b border-white/10 bg-black/40 shrink-0">
+                    <button onclick="switchSubTab('theory')" id="sub-theory" class="flex-1 py-2.5 text-xs font-bold text-orange-400 border-b-2 border-orange-400 flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-book-open"></i> Lý thuyết SGK
+                    </button>
+                    <button onclick="switchSubTab('quiz')" id="sub-quiz" class="flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-circle-check"></i> Trắc nghiệm
+                    </button>
+                    <button onclick="switchSubTab('practice')" id="sub-practice" class="flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-puzzle-piece"></i> Kéo thả & Điền
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 relative">
+                    <!-- Tab 1: Theory -->
+                    <div id="tab-theory" class="text-xs md:text-sm text-slate-200 leading-relaxed flex flex-col gap-3"></div>
+                    
+                    <!-- Tab 2: Multiple Choice Quiz -->
+                    <div id="tab-quiz" class="hidden flex-col gap-3">
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span id="quiz-progress" class="font-bold text-orange-300">Câu hỏi 1/2</span>
+                            <button onclick="nextQuizQuestion()" class="px-2.5 py-1 bg-orange-500/20 hover:bg-orange-500/40 text-orange-200 rounded-lg border border-orange-400/30 transition">
+                                Câu kế tiếp <i class="fa-solid fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                        <div class="bg-indigo-950/60 border border-indigo-400/40 text-indigo-100 p-3.5 rounded-xl text-xs md:text-sm shadow-inner">
+                            <div class="flex items-start gap-2.5">
+                                <i class="fa-solid fa-circle-question mt-0.5 text-orange-400 text-base"></i>
+                                <div id="quiz-question" class="font-semibold leading-relaxed"></div>
+                            </div>
+                        </div>
+                        <div id="quiz-options" class="flex flex-col gap-2"></div>
+                        <div id="quiz-feedback" class="mt-2 p-3.5 rounded-xl hidden flex-col gap-1.5 shadow-lg backdrop-blur-md border border-white/10">
+                            <div id="feedback-title" class="font-bold flex items-center gap-2 text-sm"></div>
+                            <div id="feedback-text" class="text-xs text-slate-200 leading-relaxed"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: Interactive Drag & Drop + Fill in the Blanks -->
+                    <div id="tab-practice" class="hidden flex-col gap-4 text-xs md:text-sm">
+                        <!-- Injected per station or global -->
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Bottom 3D Hint & Quick Part Inspector -->
+        <div class="mt-auto mb-3 flex flex-col items-center gap-2 pointer-events-none z-20 px-4">
+            <div id="part-inspector" class="glass-panel px-4 py-1.5 rounded-full text-xs text-amber-200 border border-amber-400/40 hidden items-center gap-2 pointer-events-auto shadow-lg">
+                <i class="fa-solid fa-magnifying-glass-plus text-amber-400"></i>
+                <span id="inspector-text">Đang xem: <b>Toàn cảnh</b></span>
+                <button onclick="resetCameraView()" class="ml-2 text-slate-300 hover:text-white underline text-[11px]">Thu nhỏ lại</button>
+            </div>
+            <div class="glass-panel px-5 py-1.5 rounded-full flex items-center gap-3 bg-black/60 shadow-2xl pointer-events-auto border-white/10 text-xs">
+                <i class="fa-solid fa-hand-pointer text-orange-400 animate-bounce"></i>
+                <span class="text-slate-300 font-medium">Nhấp vào bộ phận 3D để zoom cận cảnh • Kéo chuột để xoay 360° • Lăn chuột để thu phóng</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- SIDEBAR COLLAPSE/EXPAND ---
+        let leftOpen = true;
+        let rightOpen = true;
+
+        function toggleLeft() {
+            leftOpen = !leftOpen;
+            const sidebar = document.getElementById('left-sidebar');
+            const icon = document.getElementById('icon-left');
+            if (leftOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-left';
+            } else {
+                sidebar.style.transform = 'translateX(calc(-100% - 1rem))';
+                icon.className = 'fa-solid fa-chevron-right';
+            }
+        }
+
+        function toggleRight() {
+            rightOpen = !rightOpen;
+            const sidebar = document.getElementById('right-sidebar');
+            const icon = document.getElementById('icon-right');
+            if (rightOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-right';
+            } else {
+                sidebar.style.transform = 'translateX(calc(100% + 1rem))';
+                icon.className = 'fa-solid fa-chevron-left';
+            }
+        }
+
+        function switchSubTab(tab) {
+            const tabs = ['theory', 'quiz', 'practice'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`sub-${t}`);
+                const content = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    btn.className = "flex-1 py-2.5 text-xs font-bold text-orange-400 border-b-2 border-orange-400 flex items-center justify-center gap-1.5 transition-colors";
+                    content.style.display = 'flex';
+                } else {
+                    btn.className = "flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors";
+                    content.style.display = 'none';
+                }
+            });
+        }
+
+        // --- LAB STATE ---
+        let currentStation = 'transfer';
+        let currentQuizIdx = 0;
+
+        let simState = {
+            transfer: {
+                t1Init: 30,      // Nhiệt độ ban đầu cốc nhôm (1) - 200 mL
+                t2Init: 60,      // Nhiệt độ ban đầu bình cách nhiệt (2) - 500 mL
+                t1Curr: 30,
+                t2Curr: 60,
+                isSubmerged: false, // Đã đặt cốc (1) vào bình (2) chưa
+                cupHeight: 5.5   // Độ cao của cốc nhôm
+            },
+            scales: {
+                tempC: 25        // Nhiệt độ đang khảo sát (-273.15 đến 300 °C)
+            },
+            thermometers: {
+                type: 'liquid',  // 'liquid' (Thủy ngân/Rượu), 'bimetallic' (Kim loại lưỡng kim), 'platinum' (Điện trở Platin)
+                tempC: 37        // Nhiệt độ đo (0 đến 200 °C)
+            }
+        };
+
+        // --- TEXTBOOK DATA FOR 3 STATIONS ---
+        const stationData = {
+            transfer: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span> Cốc nhôm (1) 200mL</span>
+                        <button onclick="focusPart('cup1')" class="text-[11px] text-orange-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem kỹ</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-400 inline-block"></span> Bình cách nhiệt (2) 500mL</span>
+                        <button onclick="focusPart('beaker2')" class="text-[11px] text-orange-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem kỹ</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-300 inline-block"></span> Hạt truyền nhiệt năng</span>
+                        <button onclick="focusPart('thermometers')" class="text-[11px] text-orange-300 hover:underline"><i class="fa-solid fa-eye"></i> 2 Nhiệt kế (3)</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-orange-400 font-extrabold text-sm md:text-base uppercase border-b border-orange-400/30 pb-1.5">I. Khái niệm Nhiệt độ (Trang 15 SGK)</h3>
+                    <div class="bg-orange-950/40 border-l-4 border-orange-500 p-3 rounded-r-xl text-xs space-y-1.5">
+                        <div class="font-bold text-orange-200">Thí nghiệm Hình 3.1: Sự truyền nhiệt năng</div>
+                        <p>• <b>Dụng cụ:</b> Cốc nhôm (1) đựng 200 mL nước ở khoảng $30^\\circ\\text{C}$; Bình cách nhiệt (2) đựng 500 mL nước ở khoảng $60^\\circ\\text{C}$; Hai nhiệt kế (3).</p>
+                        <p>• <b>Tiến hành:</b> Đặt cốc nhôm vào lòng bình cách nhiệt sao cho nước trong bình ngập một phần cốc nhôm.</p>
+                    </div>
+                    <h4 class="font-bold text-sky-300 text-xs uppercase mt-1">Kết luận SGK:</h4>
+                    <ul class="list-disc pl-4 space-y-1.5 text-xs text-slate-200">
+                        <li>Nhiệt độ cho biết <b>trạng thái cân bằng nhiệt</b> của các vật tiếp xúc nhau và <b>chiều truyền nhiệt năng</b>.</li>
+                        <li>Khi hai vật có nhiệt độ chênh lệch tiếp xúc nhau thì <b>nhiệt năng truyền từ vật có nhiệt độ cao hơn sang vật có nhiệt độ thấp hơn</b>.</li>
+                        <li>Khi hai vật có <b>nhiệt độ bằng nhau</b> tiếp xúc nhau thì không có sự truyền nhiệt năng giữa chúng. Hai vật ở <b>trạng thái cân bằng nhiệt</b>.</li>
+                    </ul>
+                    <div class="bg-indigo-950/50 border border-indigo-400/30 p-2.5 rounded-xl text-xs mt-1">
+                        <b class="text-indigo-300"><i class="fa-solid fa-lightbulb mr-1"></i>Câu hỏi SGK Trang 16:</b> Có thể nói nhiệt năng luôn tự truyền từ vật có <i>nội năng lớn hơn</i> sang vật có <i>nội năng nhỏ hơn</i> không?<br>
+                        <span class="text-slate-300 italic">Trả lời: <b>Không!</b> Ví dụ một xô nước ấm ($40^\\circ\\text{C}$) có khối lượng rất lớn nên nội năng lớn hơn một chiếc đinh sắt nung đỏ ($500^\\circ\\text{C}$), nhưng khi thả đinh vào nước, nhiệt năng vẫn truyền từ đinh sắt ($500^\\circ\\text{C}$) sang xô nước ($40^\\circ\\text{C}$).</span>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Trong thí nghiệm Hình 3.1 SGK, ban đầu cốc nhôm (1) chứa nước ở $30^\\circ\\text{C}$ và bình cách nhiệt (2) chứa nước ở $60^\\circ\\text{C}$. Khi đặt cốc vào bình, dấu hiệu nào cho biết quá trình truyền nhiệt năng đã kết thúc?",
+                        opts: [
+                            "Số chỉ của nhiệt kế trong cốc tăng lên $60^\\circ\\text{C}$.",
+                            "Số chỉ của hai nhiệt kế bằng nhau và không thay đổi nữa.",
+                            "Số chỉ của nhiệt kế trong bình giảm xuống $30^\\circ\\text{C}$.",
+                            "Nước trong cốc bắt đầu sôi lên."
+                        ],
+                        ans: 1,
+                        exp: "Theo SGK trang 15: Quá trình truyền nhiệt năng dừng lại khi hai vật đạt trạng thái <b>cân bằng nhiệt</b>, lúc này số chỉ trên cả hai nhiệt kế bằng nhau (khoảng $51.4^\\circ\\text{C}$ nếu bỏ qua nhiệt dung của cốc)."
+                    },
+                    {
+                        q: "Cho hai vật A và B tiếp xúc nhau. Nhiệt năng chỉ tự truyền từ vật A sang vật B khi nào?",
+                        opts: [
+                            "Khi nội năng của vật A lớn hơn nội năng của vật B.",
+                            "Khi khối lượng của vật A lớn hơn khối lượng của vật B.",
+                            "Khi nhiệt độ của vật A cao hơn nhiệt độ của vật B.",
+                            "Khi thể tích của vật A lớn hơn thể tích của vật B."
+                        ],
+                        ans: 2,
+                        exp: "Chiều truyền nhiệt năng phụ thuộc vào sự chênh lệch <b>nhiệt độ</b>, không phụ thuộc vào tổng nội năng hay kích thước vật."
+                    }
+                ]
+            },
+            scales: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Cột đo Celsius ($^\\circ\\text{C}$)</span>
+                        <button onclick="focusPart('scaleC')" class="text-[11px] text-orange-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem kỹ</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-cyan-400 inline-block"></span> Cột đo Kelvin ($\\text{K}$)</span>
+                        <button onclick="focusPart('scaleK')" class="text-[11px] text-orange-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem kỹ</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Buồng chuyển động phân tử</span>
+                        <button onclick="focusPart('chamber')" class="text-[11px] text-orange-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem kỹ</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-cyan-400 font-extrabold text-sm md:text-base uppercase border-b border-cyan-400/30 pb-1.5">II.1. Các Thang Nhiệt Độ (Trang 16-18 SGK)</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-rose-400">a) Thang nhiệt độ Celsius ($t$, đơn vị $^\\circ\\text{C}$):</b>
+                            <p class="mt-1">Chọn 2 mốc của nước tinh khiết ở áp suất tiêu chuẩn: Điểm đóng băng ($0^\\circ\\text{C}$) và điểm sôi ($100^\\circ\\text{C}$). Chia khoảng cách thành 100 phần bằng nhau (1 độ).</p>
+                        </div>
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-cyan-300">b) Thang nhiệt độ Kelvin ($T$, đơn vị $\\text{K}$):</b>
+                            <p class="mt-1">Mọi nhiệt độ đều có giá trị dương. Hai mốc dùng là:</p>
+                            <ul class="list-disc pl-4 mt-1 space-y-1">
+                                <li><b>Độ không tuyệt đối ($0\\text{ K} = -273,15^\\circ\\text{C}$):</b> Nhiệt độ thấp nhất mà các vật có thể có. Tại đây động năng chuyển động nhiệt của các phân tử bằng 0 và thế năng là tối thiểu.</li>
+                                <li><b>Nhiệt độ điểm ba của nước ($273,16\\text{ K} = 0,01^\\circ\\text{C}$):</b> Nước tinh khiết tồn tại đồng thời ở cả 3 thể rắn, lỏng và hơi.</li>
+                            </ul>
+                        </div>
+                        <div class="bg-orange-950/40 p-2.5 rounded-xl border border-orange-500/40 text-center">
+                            <div class="text-[11px] text-orange-200 uppercase font-bold mb-1">Công thức chuyển đổi (Trang 17-18)</div>
+                            <div class="font-bold text-white text-sm">$$T(\\text{K}) = t(^\\circ\\text{C}) + 273,15 \\approx t(^\\circ\\text{C}) + 273$$</div>
+                            <div class="font-bold text-amber-300 text-xs mt-1">$$t(^\\circ\\text{F}) = 32 + 1,8 \\cdot t(^\\circ\\text{C})$$</div>
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Câu hỏi SGK trang 18: Một vật được làm lạnh từ $100^\\circ\\text{C}$ xuống $0^\\circ\\text{C}$. Hỏi nhiệt độ của vật theo thang Kelvin giảm đi bao nhiêu độ?",
+                        opts: [
+                            "Giảm $373\\text{ K}$",
+                            "Giảm $273\\text{ K}$",
+                            "Giảm $100\\text{ K}$",
+                            "Giảm $180\\text{ K}$"
+                        ],
+                        ans: 2,
+                        exp: "Mỗi độ chia ($1^\\circ\\text{C}$) trong thang Celsius có độ lớn <b>bằng đúng 1 độ chia ($1\\text{ K}$)</b> trong thang Kelvin: $\\Delta T = \\Delta t = 100 - 0 = 100\\text{ K}$."
+                    },
+                    {
+                        q: "Ở nhiệt độ không tuyệt đối ($0\\text{ K}$ hay $-273,15^\\circ\\text{C}$), trạng thái của các phân tử cấu tạo nên vật như thế nào?",
+                        opts: [
+                            "Động năng chuyển động nhiệt cực đại.",
+                            "Động năng chuyển động nhiệt bằng 0 và thế năng của chúng là tối thiểu.",
+                            "Các phân tử biến mất hoàn toàn.",
+                            "Các phân tử chỉ dao động với vận tốc âm thanh."
+                        ],
+                        ans: 1,
+                        exp: "Theo SGK trang 16: Ở nhiệt độ không tuyệt đối ($0\\text{ K}$), tất cả các chất đều có động năng chuyển động nhiệt của các phân tử bằng 0 và thế năng của chúng là tối thiểu."
+                    }
+                ]
+            },
+            thermometers: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Nhiệt kế chất lỏng (Nở dài cột chất lỏng)</span>
+                        <button onclick="selectThermometerType('liquid')" class="text-[11px] text-orange-300 hover:underline">Chọn</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Nhiệt kế kim loại (Lưỡng kim xoắn ốc)</span>
+                        <button onclick="selectThermometerType('bimetallic')" class="text-[11px] text-orange-300 hover:underline">Chọn</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span> Nhiệt kế điện trở Platin ($R_t$)</span>
+                        <button onclick="selectThermometerType('platinum')" class="text-[11px] text-orange-300 hover:underline">Chọn</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-emerald-400 font-extrabold text-sm md:text-base uppercase border-b border-emerald-400/30 pb-1.5">II.2. Nhiệt Kế (Trang 18-19 SGK)</h3>
+                    <p class="text-xs">Nhiệt kế là thiết bị dùng để đo nhiệt độ, được chế tạo dựa trên một số tính chất vật lí phụ thuộc vào nhiệt độ của các chất.</p>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-rose-400">1. Nhiệt kế chất lỏng (Thủy ngân, rượu, dầu):</b>
+                            <p class="mt-0.5">Dựa trên <b>sự nở dài của cột chất lỏng</b> trong ống thủy tinh có tiết diện nhỏ.</p>
+                        </div>
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-amber-300">2. Nhiệt kế kim loại:</b>
+                            <p class="mt-0.5">Dựa trên <b>sự nở dài của một thanh kim loại mỏng</b> thẳng hoặc xoắn ốc.</p>
+                        </div>
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-emerald-300">3. Nhiệt kế điện trở & Hồng ngoại (Em có biết - Tr.18, 19):</b>
+                            <ul class="list-disc pl-4 mt-1 space-y-1">
+                                <li><b>Điện trở nhiệt Platin:</b> $R_t = R_0(1 + At + Bt^2)$ trong phạm vi $0^\\circ\\text{C} \\to 600^\\circ\\text{C}$.</li>
+                                <li><b>Cặp nhiệt điện:</b> Hiệu điện thế $U = k \\cdot t$.</li>
+                                <li><b>Nhiệt kế hồng ngoại / Thiên văn:</b> Dựa vào bước sóng bức xạ điện từ theo hệ thức Wien: $\\lambda_{\\max} \\cdot T = 2900\\text{ }\\mu\\text{m}\\cdot\\text{K}$.</li>
+                            </ul>
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Nguyên lý vật lí nào được sử dụng để chế tạo các nhiệt kế thường dùng như nhiệt kế rượu, nhiệt kế thủy ngân?",
+                        opts: [
+                            "Sự phụ thuộc của điện trở vào nhiệt độ.",
+                            "Sự nở dài của cột chất lỏng trong ống thủy tinh khi nhiệt độ thay đổi.",
+                            "Sự thay đổi bước sóng ánh sáng phát ra theo hệ thức Wien.",
+                            "Sự thay đổi khối lượng riêng của vỏ thủy tinh."
+                        ],
+                        ans: 1,
+                        exp: "Theo SGK trang 18: Các nhiệt kế rượu, thủy ngân, dầu được chế tạo dựa trên <b>sự nở dài của cột chất lỏng trong ống thủy tinh</b>."
+                    },
+                    {
+                        q: "Theo phần 'Em có biết' (Trang 19 SGK), nhiệt kế hồng ngoại và nhiệt kế đo nhiệt độ bề mặt các ngôi sao hoạt động dựa trên hệ thức Wien nào?",
+                        opts: [
+                            "$U = k \\cdot t$",
+                            "$R_t = R_0(1 + At + Bt^2)$",
+                            "$\\lambda_{\\max} \\cdot T = 2900\\text{ }\\mu\\text{m}\\cdot\\text{K}$",
+                            "$T(\\text{K}) = t(^\\circ\\text{C}) + 273$"
+                        ],
+                        ans: 2,
+                        exp: "Sự phụ thuộc vào nhiệt độ của bước sóng sóng điện từ theo hệ thức Wien ($\\lambda_{\\max} \\cdot T = 2900\\text{ }\\mu\\text{m}\\cdot\\text{K}$) được dùng để chế tạo nhiệt kế hồng ngoại và đo nhiệt độ thiên thể."
+                    }
+                ]
+            }
+        };
+
+        // --- STREAMING_CHUNK:Setting up Three.js Scene, Camera, Renderer, and Raycaster for 3D Part Clicking... -->
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 7, 18);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 4;
+        controls.maxDistance = 35;
+        controls.target.set(0, 2.5, 0);
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+        scene.add(ambientLight);
+
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight1.position.set(12, 18, 12);
+        scene.add(dirLight1);
+
+        const pointLight = new THREE.PointLight(0xf97316, 0.8, 30);
+        pointLight.position.set(-8, 6, 8);
+        scene.add(pointLight);
+
+        // Lab Table Platform
+        const gridHelper = new THREE.GridHelper(28, 28, 0xf97316, 0x334155);
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.25;
+        scene.add(gridHelper);
+
+        const basePlatformGeo = new THREE.CylinderGeometry(8.5, 9, 0.4, 48);
+        const basePlatformMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.6 });
+        const basePlatform = new THREE.Mesh(basePlatformGeo, basePlatformMat);
+        basePlatform.position.y = -0.2;
+        scene.add(basePlatform);
+
+        // Raycaster for clicking on 3D parts to inspect
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let clickableMeshes = [];
+        let activeObjects = [];
+
+        // Camera smooth focus target
+        let camTargetPos = null;
+        let ctrlTargetPos = null;
+
+        // --- STREAMING_CHUNK:Creating dynamic 3D Text Sprite generator for in-scene temperature labels... -->
+        function createLabelSprite(text, bgColor = 'rgba(15, 23, 42, 0.85)', textColor = '#ffffff', borderColor = '#f97316') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            // Rounded box
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 6;
+            const r = 24;
+            ctx.beginPath();
+            ctx.moveTo(10 + r, 10);
+            ctx.lineTo(502 - r, 10);
+            ctx.quadraticCurveTo(502, 10, 502, 10 + r);
+            ctx.lineTo(502, 118 - r);
+            ctx.quadraticCurveTo(502, 118, 502 - r, 118);
+            ctx.lineTo(10 + r, 118);
+            ctx.quadraticCurveTo(10, 118, 10, 118 - r);
+            ctx.lineTo(10, 10 + r);
+            ctx.quadraticCurveTo(10, 10, 10 + r, 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 38px Nunito, sans-serif';
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 256, 64);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(3.8, 0.95, 1);
+            return { sprite, canvas, ctx, texture, borderColor, bgColor, textColor };
+        }
+
+        function updateLabelSprite(labelObj, newText, borderColor = null) {
+            const { canvas, ctx, texture, bgColor, textColor } = labelObj;
+            const bCol = borderColor || labelObj.borderColor;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = bCol;
+            ctx.lineWidth = 6;
+            const r = 24;
+            ctx.beginPath();
+            ctx.moveTo(10 + r, 10);
+            ctx.lineTo(502 - r, 10);
+            ctx.quadraticCurveTo(502, 10, 502, 10 + r);
+            ctx.lineTo(502, 118 - r);
+            ctx.quadraticCurveTo(502, 118, 502 - r, 118);
+            ctx.lineTo(10 + r, 118);
+            ctx.quadraticCurveTo(10, 118, 10, 118 - r);
+            ctx.lineTo(10, 10 + r);
+            ctx.quadraticCurveTo(10, 10, 10 + r, 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 38px Nunito, sans-serif';
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(newText, 256, 64);
+            texture.needsUpdate = true;
+        }
+
+        function clearSceneObjects() {
+            activeObjects.forEach(obj => {
+                scene.remove(obj);
+            });
+            activeObjects = [];
+            clickableMeshes = [];
+        }
+
+        // Helper to map temperature (0-100) to color (Blue -> Cyan -> Orange -> Red)
+        function tempToColor(t) {
+            const clamped = Math.max(0, Math.min(100, t)) / 100;
+            const color = new THREE.Color();
+            color.setHSL(0.62 * (1 - clamped), 0.85, 0.52);
+            return color;
+        }
+
+        // --- STREAMING_CHUNK:Building 3D Models for Station 1 (Thí nghiệm Hình 3.1 SGK - Cốc nhôm & Bình cách nhiệt)... -->
+        let st1Refs = {};
+
+        function buildStation1Transfer() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+
+            // 1. Bình cách nhiệt (2) - Outer Yellow Insulated Beaker (500 mL)
+            const outerJacketGeo = new THREE.CylinderGeometry(3.1, 3.1, 4.6, 36, 1, true);
+            const outerJacketMat = new THREE.MeshStandardMaterial({
+                color: 0xeab308, // Vàng xốp cách nhiệt giống ảnh chụp Hình 3.1a
+                roughness: 0.6,
+                transparent: true,
+                opacity: 0.45,
+                side: THREE.DoubleSide
+            });
+            const outerJacket = new THREE.Mesh(outerJacketGeo, outerJacketMat);
+            outerJacket.position.set(0, 2.3, 0);
+            outerJacket.userData = { partId: 'beaker2', partName: 'Bình cách nhiệt (2) chứa 500 mL nước' };
+            group.add(outerJacket);
+            clickableMeshes.push(outerJacket);
+
+            // Glass Beaker inside
+            const beakerGlassGeo = new THREE.CylinderGeometry(2.9, 2.9, 4.5, 36);
+            const beakerGlassMat = new THREE.MeshPhysicalMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.22,
+                roughness: 0.1,
+                depthWrite: false
+            });
+            const beakerGlass = new THREE.Mesh(beakerGlassGeo, beakerGlassMat);
+            beakerGlass.position.set(0, 2.25, 0);
+            group.add(beakerGlass);
+
+            // Water in Beaker (2)
+            const water2Geo = new THREE.CylinderGeometry(2.82, 2.82, 3.4, 36);
+            const water2Mat = new THREE.MeshStandardMaterial({
+                color: tempToColor(simState.transfer.t2Curr),
+                transparent: true,
+                opacity: 0.72,
+                roughness: 0.2
+            });
+            const water2 = new THREE.Mesh(water2Geo, water2Mat);
+            water2.position.set(0, 1.7, 0);
+            group.add(water2);
+
+            // 2. Cốc nhôm (1) - Aluminum Cup (200 mL) movable vertically
+            const cupGroup = new THREE.Group();
+            const cupWallGeo = new THREE.CylinderGeometry(1.35, 1.35, 3.0, 32);
+            const cupWallMat = new THREE.MeshStandardMaterial({
+                color: 0xcbd5e1,
+                metalness: 0.85,
+                roughness: 0.25,
+                transparent: true,
+                opacity: 0.65
+            });
+            const cupMesh = new THREE.Mesh(cupWallGeo, cupWallMat);
+            cupMesh.position.y = 1.5;
+            cupMesh.userData = { partId: 'cup1', partName: 'Cốc nhôm (1) chứa 200 mL nước (dẫn nhiệt tốt)' };
+            cupGroup.add(cupMesh);
+            clickableMeshes.push(cupMesh);
+
+            // Water in Cup (1)
+            const water1Geo = new THREE.CylinderGeometry(1.28, 1.28, 2.3, 32);
+            const water1Mat = new THREE.MeshStandardMaterial({
+                color: tempToColor(simState.transfer.t1Curr),
+                transparent: true,
+                opacity: 0.85
+            });
+            const water1 = new THREE.Mesh(water1Geo, water1Mat);
+            water1.position.y = 1.15;
+            cupGroup.add(water1);
+
+            // Thermometer 1 inside Cup (1)
+            const thermo1Group = createMiniThermometer(simState.transfer.t1Curr);
+            thermo1Group.group.position.set(0, 1.5, 0);
+            thermo1Group.stem.userData = { partId: 'thermometers', partName: 'Nhiệt kế (3) đo nước trong Cốc nhôm (1)' };
+            clickableMeshes.push(thermo1Group.stem);
+            cupGroup.add(thermo1Group.group);
+
+            const label1 = createLabelSprite(`Cốc (1): ${simState.transfer.t1Curr.toFixed(1)} °C`, 'rgba(15,23,42,0.9)', '#38bdf8', '#38bdf8');
+            label1.sprite.position.set(0, 6.2, 0);
+            cupGroup.add(label1.sprite);
+
+            cupGroup.position.set(-0.3, simState.transfer.isSubmerged ? 0.9 : 5.2, 0);
+            group.add(cupGroup);
+
+            // 3. Thermometer 2 inside Beaker (2)
+            const thermo2Group = createMiniThermometer(simState.transfer.t2Curr);
+            thermo2Group.group.position.set(2.0, 2.2, 0);
+            thermo2Group.stem.userData = { partId: 'thermometers', partName: 'Nhiệt kế (3) đo nước trong Bình cách nhiệt (2)' };
+            clickableMeshes.push(thermo2Group.stem);
+            group.add(thermo2Group.group);
+
+            const label2 = createLabelSprite(`Bình (2): ${simState.transfer.t2Curr.toFixed(1)} °C`, 'rgba(15,23,42,0.9)', '#fb7185', '#f43f5e');
+            label2.sprite.position.set(3.2, 7.0, 0);
+            group.add(label2.sprite);
+
+            // 4. Heat Flow Energy Particles (Quả cầu năng lượng truyền qua thành cốc nhôm)
+            const heatParticles = [];
+            const pGeo = new THREE.SphereGeometry(0.11, 12, 12);
+            for (let i = 0; i < 24; i++) {
+                const pMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0 });
+                const p = new THREE.Mesh(pGeo, pMat);
+                const angle = (i / 24) * Math.PI * 2;
+                p.userData = { angle, progress: Math.random() };
+                group.add(p);
+                heatParticles.push(p);
+            }
+
+            scene.add(group);
+            activeObjects.push(group);
+
+            st1Refs = {
+                cupGroup,
+                water1Mat,
+                water2Mat,
+                thermo1Group,
+                thermo2Group,
+                label1,
+                label2,
+                heatParticles
+            };
+        }
+
+        function createMiniThermometer(tempC) {
+            const g = new THREE.Group();
+            // Glass stem
+            const stemGeo = new THREE.CylinderGeometry(0.12, 0.12, 4.2, 16);
+            const stemMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 });
+            const stem = new THREE.Mesh(stemGeo, stemMat);
+            stem.position.y = 2.1;
+            g.add(stem);
+
+            // Red bulb
+            const bulbGeo = new THREE.SphereGeometry(0.24, 16, 16);
+            const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.2 });
+            const bulb = new THREE.Mesh(bulbGeo, redMat);
+            bulb.position.y = 0;
+            g.add(bulb);
+
+            // Red liquid column
+            const colGeo = new THREE.CylinderGeometry(0.06, 0.06, 1, 12);
+            colGeo.translate(0, 0.5, 0);
+            const col = new THREE.Mesh(colGeo, redMat);
+            const ratio = Math.max(0.05, Math.min(1, tempC / 100));
+            col.scale.y = ratio * 3.8;
+            g.add(col);
+
+            return { group: g, col, stem };
+        }
+
+        // --- STREAMING_CHUNK:Building 3D Models for Station 2 (Thang đo Celsius, Kelvin, Fahrenheit & Buồng động năng phân tử)... -->
+        let st2Refs = {};
+
+        function buildStation2Scales() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+
+            // Left: Celsius Pillar
+            const colC = createScalePillar(-4.8, 'Celsius (°C)', 0xef4444, 'scaleC');
+            group.add(colC.group);
+
+            // Middle-Left: Kelvin Pillar
+            const colK = createScalePillar(-1.6, 'Kelvin (K)', 0x06b6d4, 'scaleK');
+            group.add(colK.group);
+
+            // Right: Molecular Kinetic Chamber (Mô phỏng chuyển động nhiệt phân tử)
+            const chamberGroup = new THREE.Group();
+            chamberGroup.position.set(3.2, 3.0, 0);
+
+            const boxGeo = new THREE.BoxGeometry(4.2, 4.2, 4.2);
+            const boxMat = new THREE.MeshPhysicalMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.15,
+                roughness: 0.1
+            });
+            const boxMesh = new THREE.Mesh(boxGeo, boxMat);
+            boxMesh.userData = { partId: 'chamber', partName: 'Buồng vi mô: Động năng chuyển động nhiệt của phân tử' };
+            chamberGroup.add(boxMesh);
+            clickableMeshes.push(boxMesh);
+
+            const edges = new THREE.LineSegments(
+                new THREE.EdgesGeometry(boxGeo),
+                new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.6 })
+            );
+            chamberGroup.add(edges);
+
+            // Molecules inside chamber
+            const molecules = [];
+            const molGeo = new THREE.SphereGeometry(0.18, 16, 16);
+            for (let i = 0; i < 38; i++) {
+                const molMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, metalness: 0.3 });
+                const m = new THREE.Mesh(molGeo, molMat);
+                m.position.set(
+                    (Math.random() - 0.5) * 3.4,
+                    (Math.random() - 0.5) * 3.4,
+                    (Math.random() - 0.5) * 3.4
+                );
+                const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+                m.userData = { vel: dir };
+                chamberGroup.add(m);
+                molecules.push(m);
+            }
+
+            const chamberLabel = createLabelSprite('Chuyển động nhiệt phân tử', 'rgba(15,23,42,0.9)', '#fbbf24', '#fbbf24');
+            chamberLabel.sprite.position.set(0, 2.9, 0);
+            chamberGroup.add(chamberLabel.sprite);
+
+            group.add(chamberGroup);
+            scene.add(group);
+            activeObjects.push(group);
+
+            st2Refs = { colC, colK, molecules, chamberLabel };
+            updateStation2Visuals();
+        }
+
+        function createScalePillar(xPos, title, hexColor, partId) {
+            const g = new THREE.Group();
+            g.position.set(xPos, 0, 0);
+
+            const tubeGeo = new THREE.CylinderGeometry(0.45, 0.45, 6.5, 24);
+            const tubeMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 });
+            const tube = new THREE.Mesh(tubeGeo, tubeMat);
+            tube.position.y = 3.5;
+            tube.userData = { partId: partId, partName: `Thang nhiệt độ ${title}` };
+            g.add(tube);
+            clickableMeshes.push(tube);
+
+            const bulbGeo = new THREE.SphereGeometry(0.75, 24, 24);
+            const liqMat = new THREE.MeshStandardMaterial({ color: hexColor, roughness: 0.2, emissive: hexColor, emissiveIntensity: 0.2 });
+            const bulb = new THREE.Mesh(bulbGeo, liqMat);
+            bulb.position.y = 0.6;
+            g.add(bulb);
+
+            const fillGeo = new THREE.CylinderGeometry(0.28, 0.28, 1, 20);
+            fillGeo.translate(0, 0.5, 0);
+            const fill = new THREE.Mesh(fillGeo, liqMat);
+            fill.position.y = 0.6;
+            g.add(fill);
+
+            const topLabel = createLabelSprite(title, 'rgba(15,23,42,0.9)', '#ffffff', '#' + hexColor.toString(16).padStart(6, '0'));
+            topLabel.sprite.position.set(0, 7.4, 0);
+            g.add(topLabel.sprite);
+
+            return { group: g, fill, topLabel };
+        }
+
+        function updateStation2Visuals() {
+            if (currentStation !== 'scales' || !st2Refs.colC) return;
+            const tC = simState.scales.tempC;
+            const tK = tC + 273.15;
+            const tF = 32 + 1.8 * tC;
+
+            // Map range [-273.15, 200] to [0.05, 6.0] height
+            const norm = Math.max(0.02, Math.min(1, (tC + 273.15) / (200 + 273.15)));
+            st2Refs.colC.fill.scale.y = norm * 6.0;
+            st2Refs.colK.fill.scale.y = norm * 6.0;
+
+            updateLabelSprite(st2Refs.colC.topLabel, `${tC.toFixed(1)} °C`);
+            updateLabelSprite(st2Refs.colK.topLabel, `${tK.toFixed(1)} K`);
+
+            if (tK <= 0.5) {
+                updateLabelSprite(st2Refs.chamberLabel, '0 K: Phân tử ngừng chuyển động!', '#38bdf8');
+            } else {
+                updateLabelSprite(st2Refs.chamberLabel, `v_tb ~ √T (${tF.toFixed(1)} °F)`, '#fbbf24');
+            }
+        }
+
+        // --- STREAMING_CHUNK:Building 3D Models for Station 3 (3 Loại Nhiệt Kế: Chất lỏng, Kim loại lưỡng kim, Điện trở Platin)... -->
+        let st3Refs = {};
+
+        function buildStation3Thermometers() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+            const type = simState.thermometers.type;
+
+            if (type === 'liquid') {
+                // Detailed Glass Capillary Thermometer
+                const bodyGeo = new THREE.CylinderGeometry(0.65, 0.65, 7.2, 32);
+                const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.35, roughness: 0.05 });
+                const body = new THREE.Mesh(bodyGeo, bodyMat);
+                body.position.y = 4.0;
+                body.userData = { partId: 'thermoBody', partName: 'Ống thủy tinh mao dẫn & Thang chia độ' };
+                group.add(body);
+                clickableMeshes.push(body);
+
+                const bulbGeo = new THREE.SphereGeometry(1.0, 32, 32);
+                const hgMat = new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.4, roughness: 0.2 });
+                const bulb = new THREE.Mesh(bulbGeo, hgMat);
+                bulb.position.y = 0.8;
+                bulb.userData = { partId: 'thermoBulb', partName: 'Bầu chứa chất lỏng (Thủy ngân / Rượu pha màu)' };
+                group.add(bulb);
+                clickableMeshes.push(bulb);
+
+                const colGeo = new THREE.CylinderGeometry(0.22, 0.22, 1, 20);
+                colGeo.translate(0, 0.5, 0);
+                const col = new THREE.Mesh(colGeo, hgMat);
+                col.position.y = 0.8;
+                group.add(col);
+
+                // Tick marks along glass stem
+                for (let i = 0; i <= 10; i++) {
+                    const tickGeo = new THREE.BoxGeometry(0.5, 0.05, 0.7);
+                    const tickMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                    const tick = new THREE.Mesh(tickGeo, tickMat);
+                    tick.position.set(0.45, 1.5 + i * 0.55, 0);
+                    group.add(tick);
+                }
+
+                const lbl = createLabelSprite('Nhiệt kế Chất Lỏng', 'rgba(15,23,42,0.9)', '#f87171', '#ef4444');
+                lbl.sprite.position.set(0, 8.3, 0);
+                group.add(lbl.sprite);
+
+                st3Refs = { col, lbl };
+
+            } else if (type === 'bimetallic') {
+                // Bimetallic Spiral Coil Thermometer (Nhiệt kế kim loại xoắn ốc)
+                const dialGeo = new THREE.CylinderGeometry(3.2, 3.2, 0.3, 48);
+                dialGeo.rotateX(Math.PI / 2);
+                const dialMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
+                const dial = new THREE.Mesh(dialGeo, dialMat);
+                dial.position.set(0, 3.8, -0.6);
+                dial.userData = { partId: 'bimetallicDial', partName: 'Mặt chia độ Nhiệt kế kim loại' };
+                group.add(dial);
+                clickableMeshes.push(dial);
+
+                // Spiral Coil made of tube points
+                const spiralPoints = [];
+                const turns = 3.5;
+                for (let i = 0; i <= 120; i++) {
+                    const t = i / 120;
+                    const angle = t * turns * Math.PI * 2;
+                    const radius = 0.3 + t * 1.8;
+                    spiralPoints.push(new THREE.Vector3(Math.cos(angle) * radius, 3.8 + Math.sin(angle) * radius, 0));
+                }
+                const curve = new THREE.CatmullRomCurve3(spiralPoints);
+                const coilGeo = new THREE.TubeGeometry(curve, 100, 0.12, 12, false);
+                const coilMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.2 });
+                const coil = new THREE.Mesh(coilGeo, coilMat);
+                coil.userData = { partId: 'bimetallicCoil', partName: 'Thanh lưỡng kim xoắn ốc (Dãn nở vì nhiệt làm quay kim)' };
+                group.add(coil);
+                clickableMeshes.push(coil);
+
+                // Pointer Needle
+                const needleGroup = new THREE.Group();
+                needleGroup.position.set(0, 3.8, 0.35);
+                const needleGeo = new THREE.ConeGeometry(0.18, 2.6, 12);
+                needleGeo.translate(0, 1.1, 0);
+                const needleMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+                const needle = new THREE.Mesh(needleGeo, needleMat);
+                needleGroup.add(needle);
+                group.add(needleGroup);
+
+                const lbl = createLabelSprite('Nhiệt kế Kim Loại', 'rgba(15,23,42,0.9)', '#fbbf24', '#f59e0b');
+                lbl.sprite.position.set(0, 7.6, 0);
+                group.add(lbl.sprite);
+
+                st3Refs = { needleGroup, coil, lbl };
+
+            } else if (type === 'platinum') {
+                // Platinum Resistance Thermometer (R_t = R_0(1 + At + Bt^2))
+                const sheathGeo = new THREE.CylinderGeometry(0.9, 0.9, 6.2, 32);
+                const sheathMat = new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.28 });
+                const sheath = new THREE.Mesh(sheathGeo, sheathMat);
+                sheath.position.y = 3.4;
+                sheath.userData = { partId: 'ptSheath', partName: 'Vỏ bảo vệ đầu dò cảm biến nhiệt' };
+                group.add(sheath);
+                clickableMeshes.push(sheath);
+
+                // Platinum Wire Helix inside
+                const helixPts = [];
+                for (let i = 0; i <= 150; i++) {
+                    const t = i / 150;
+                    const angle = t * 10 * Math.PI * 2;
+                    helixPts.push(new THREE.Vector3(Math.cos(angle) * 0.45, 0.8 + t * 4.8, Math.sin(angle) * 0.45));
+                }
+                const helixCurve = new THREE.CatmullRomCurve3(helixPts);
+                const wireGeo = new THREE.TubeGeometry(helixCurve, 150, 0.07, 10, false);
+                const wireMat = new THREE.MeshStandardMaterial({ color: 0x34d399, metalness: 0.9, roughness: 0.15, emissive: 0x059669, emissiveIntensity: 0.3 });
+                const wire = new THREE.Mesh(wireGeo, wireMat);
+                wire.userData = { partId: 'ptWire', partName: 'Dây Platin tinh khiết: Điện trở R_t tăng theo nhiệt độ' };
+                group.add(wire);
+                clickableMeshes.push(wire);
+
+                const lbl = createLabelSprite('Cảm biến Platin: R_t', 'rgba(15,23,42,0.9)', '#34d399', '#10b981');
+                lbl.sprite.position.set(0, 7.5, 0);
+                group.add(lbl.sprite);
+
+                st3Refs = { wireMat, lbl };
+            }
+
+            scene.add(group);
+            activeObjects.push(group);
+            updateStation3Visuals();
+        }
+
+        function updateStation3Visuals() {
+            if (currentStation !== 'thermometers') return;
+            const t = simState.thermometers.tempC;
+            const type = simState.thermometers.type;
+
+            if (type === 'liquid' && st3Refs.col) {
+                const ratio = Math.max(0.05, Math.min(1, t / 200));
+                st3Refs.col.scale.y = ratio * 6.0;
+                const l = (10 + ratio * 80).toFixed(1);
+                updateLabelSprite(st3Refs.lbl, `t = ${t}°C • Cột lỏng: ${l} mm`);
+            } else if (type === 'bimetallic' && st3Refs.needleGroup) {
+                const angle = ((t - 100) / 100) * (Math.PI * 0.75);
+                st3Refs.needleGroup.rotation.z = -angle;
+                st3Refs.coil.rotation.z = -angle * 0.25;
+                updateLabelSprite(st3Refs.lbl, `t = ${t}°C • Góc quay: ${(t * 1.35).toFixed(0)}°`);
+            } else if (type === 'platinum' && st3Refs.wireMat) {
+                // R_t = R0 * (1 + A*t) with R0 = 100 Ohm (Pt100 standard), A = 3.9083e-3
+                const R0 = 100;
+                const A = 0.00391;
+                const Rt = R0 * (1 + A * t);
+                st3Refs.wireMat.emissiveIntensity = 0.15 + (t / 200) * 0.85;
+                updateLabelSprite(st3Refs.lbl, `t = ${t}°C → R_t = ${Rt.toFixed(1)} Ω`);
+            }
+        }
+
+        // --- STREAMING_CHUNK:Building UI Control HTML & Interactive Practice Exercises (Drag-Drop & Fill-in)... -->
+        function getControlsHTML(station) {
+            if (station === 'transfer') {
+                const s = simState.transfer;
+                return `
+                    <div class="bg-black/35 p-3 rounded-xl border border-white/10 flex flex-col gap-2.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-sky-300 font-bold">Nhiệt độ ban đầu Cốc (1):</span>
+                            <span id="ui-t1-init" class="font-extrabold text-white bg-sky-500/20 px-2 py-0.5 rounded">${s.t1Init} °C</span>
+                        </div>
+                        <input type="range" min="10" max="90" step="5" value="${s.t1Init}" oninput="changeTransferInit(1, this.value)">
+
+                        <div class="flex justify-between items-center mt-1">
+                            <span class="text-rose-300 font-bold">Nhiệt độ ban đầu Bình (2):</span>
+                            <span id="ui-t2-init" class="font-extrabold text-white bg-rose-500/20 px-2 py-0.5 rounded">${s.t2Init} °C</span>
+                        </div>
+                        <input type="range" min="10" max="90" step="5" value="${s.t2Init}" oninput="changeTransferInit(2, this.value)">
+                    </div>
+
+                    <button onclick="toggleSubmergeCup()" id="btn-submerge" class="w-full py-2.5 px-4 rounded-xl font-extrabold text-white shadow-lg transition flex items-center justify-center gap-2 ${s.isSubmerged ? 'bg-amber-600 hover:bg-amber-500' : 'bg-gradient-to-r from-orange-500 to-rose-500 hover:opacity-95'}">
+                        <i class="fa-solid ${s.isSubmerged ? 'fa-arrow-up-from-water-pump' : 'fa-arrow-down-to-Line'}"></i>
+                        <span>${s.isSubmerged ? 'Nhấc Cốc Nhôm (1) Ra Ngoài' : 'Đặt Cốc (1) Vào Bình (2)'}</span>
+                    </button>
+
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-white/10 space-y-1.5 text-xs">
+                        <div class="text-[11px] uppercase text-slate-400 font-bold">Trạng thái truyền nhiệt thời gian thực:</div>
+                        <div class="flex justify-between">
+                            <span>Nhiệt kế Cốc (1):</span>
+                            <b id="live-t1" class="text-sky-300">${s.t1Curr.toFixed(1)} °C</b>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Nhiệt kế Bình (2):</span>
+                            <b id="live-t2" class="text-rose-300">${s.t2Curr.toFixed(1)} °C</b>
+                        </div>
+                        <div id="transfer-status" class="pt-1 border-t border-white/10 text-amber-300 font-semibold">
+                            Chưa tiếp xúc nhiệt. Hãy nhấn nút Đặt cốc vào bình!
+                        </div>
+                    </div>
+                `;
+            } else if (station === 'scales') {
+                const tC = simState.scales.tempC;
+                const tK = (tC + 273.15).toFixed(2);
+                const tF = (32 + 1.8 * tC).toFixed(1);
+                return `
+                    <div class="bg-black/35 p-3 rounded-xl border border-white/10 flex flex-col gap-2.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-orange-300 font-bold">Điều chỉnh Nhiệt độ ($t$):</span>
+                            <span id="ui-scale-c" class="font-extrabold text-white">${tC} °C</span>
+                        </div>
+                        <input type="range" id="slider-scale-c" min="-273.15" max="200" step="0.5" value="${tC}" oninput="changeScaleTemp(this.value)">
+                        
+                        <div class="grid grid-cols-2 gap-1.5 mt-1 text-[11px]">
+                            <button onclick="setPresetTemp(-273.15)" class="bg-cyan-950/70 hover:bg-cyan-800/60 border border-cyan-500/30 py-1.5 px-2 rounded-lg text-cyan-200 font-semibold">0 K (Độ 0 tuyệt đối)</button>
+                            <button onclick="setPresetTemp(0.01)" class="bg-sky-950/70 hover:bg-sky-800/60 border border-sky-500/30 py-1.5 px-2 rounded-lg text-sky-200 font-semibold">0.01°C (Điểm ba)</button>
+                            <button onclick="setPresetTemp(37)" class="bg-emerald-950/70 hover:bg-emerald-800/60 border border-emerald-500/30 py-1.5 px-2 rounded-lg text-emerald-200 font-semibold">37°C (Cơ thể)</button>
+                            <button onclick="setPresetTemp(100)" class="bg-rose-950/70 hover:bg-rose-800/60 border border-rose-500/30 py-1.5 px-2 rounded-lg text-rose-200 font-semibold">100°C (Nước sôi)</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="bg-rose-950/40 border border-rose-500/40 p-2 rounded-xl">
+                            <div class="text-[10px] text-rose-300 uppercase font-bold">Celsius</div>
+                            <div id="box-c" class="text-sm font-extrabold text-white mt-0.5">${tC}°C</div>
+                        </div>
+                        <div class="bg-cyan-950/40 border border-cyan-500/40 p-2 rounded-xl">
+                            <div class="text-[10px] text-cyan-300 uppercase font-bold">Kelvin</div>
+                            <div id="box-k" class="text-sm font-extrabold text-white mt-0.5">${tK} K</div>
+                        </div>
+                        <div class="bg-amber-950/40 border border-amber-500/40 p-2 rounded-xl">
+                            <div class="text-[10px] text-amber-300 uppercase font-bold">Fahrenheit</div>
+                            <div id="box-f" class="text-sm font-extrabold text-white mt-0.5">${tF}°F</div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const s = simState.thermometers;
+                return `
+                    <div class="grid grid-cols-3 gap-1.5 bg-black/40 p-1.5 rounded-xl border border-white/10 text-xs font-bold">
+                        <button onclick="selectThermometerType('liquid')" class="py-1.5 rounded-lg transition ${s.type === 'liquid' ? 'bg-orange-500 text-white' : 'text-slate-300 hover:bg-white/10'}">Chất lỏng</button>
+                        <button onclick="selectThermometerType('bimetallic')" class="py-1.5 rounded-lg transition ${s.type === 'bimetallic' ? 'bg-orange-500 text-white' : 'text-slate-300 hover:bg-white/10'}">Kim loại</button>
+                        <button onclick="selectThermometerType('platinum')" class="py-1.5 rounded-lg transition ${s.type === 'platinum' ? 'bg-orange-500 text-white' : 'text-slate-300 hover:bg-white/10'}">Điện trở Pt</button>
+                    </div>
+
+                    <div class="bg-black/35 p-3 rounded-xl border border-white/10 flex flex-col gap-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-emerald-300 font-bold">Nhiệt độ môi trường đo:</span>
+                            <span id="ui-thermo-t" class="font-extrabold text-white">${s.tempC} °C</span>
+                        </div>
+                        <input type="range" min="0" max="200" step="1" value="${s.tempC}" oninput="changeThermometerTemp(this.value)">
+                    </div>
+
+                    <div id="thermo-principle-box" class="bg-emerald-950/30 border border-emerald-500/30 p-3 rounded-xl text-xs text-slate-200 leading-relaxed">
+                        ${getThermometerPrincipleText(s.type, s.tempC)}
+                    </div>
+                `;
+            }
+        }
+
+        function getThermometerPrincipleText(type, t) {
+            if (type === 'liquid') {
+                return `<b class="text-rose-300">Nguyên lý Nở vì nhiệt của chất lỏng:</b> Khi nhiệt độ tăng lên <b>${t}°C</b>, chất lỏng trong bầu nở ra và dâng cao dọc theo ống mao dẫn.`;
+            } else if (type === 'bimetallic') {
+                return `<b class="text-amber-300">Nguyên lý Lưỡng kim xoắn ốc:</b> Hai kim loại có hệ số nở dài khác nhau ghép chặt. Ở <b>${t}°C</b>, độ cong thay đổi làm quay kim chỉ thị.`;
+            } else {
+                const Rt = (100 * (1 + 0.00391 * t)).toFixed(2);
+                return `<b class="text-emerald-300">Nguyên lý Điện trở nhiệt Platin:</b> Theo công thức $R_t = R_0(1 + At + Bt^2)$, tại <b>${t}°C</b> điện trở dây Platin đạt <b>${Rt} $\\Omega$</b>.`;
+            }
+        }
+
+        // --- INTERACTIVE PRACTICE (DRAG & DROP + FILL IN BLANKS) ---
+        function renderPracticeTab() {
+            const container = document.getElementById('tab-practice');
+            container.innerHTML = `
+                <!-- Part 1: Drag & Drop Matching -->
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-white/10">
+                    <div class="font-extrabold text-orange-300 text-xs uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-hand-back-fist mr-1"></i> Thử thách 1: Kéo thả các mốc nhiệt độ (SGK Hình 3.2)
+                    </div>
+                    <p class="text-[11px] text-slate-300 mb-2.5">Kéo các thẻ giá trị nhiệt độ màu cam thả vào đúng ô mô tả vật lí tương ứng:</p>
+                    
+                    <div id="drag-source" class="flex flex-wrap gap-1.5 mb-3 min-h-[36px] p-2 bg-black/40 rounded-lg border border-white/10">
+                        <div draggable="true" ondragstart="onDragChip(event)" id="chip-0k" data-target="slot-0k" class="draggable-chip bg-orange-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-md text-xs shadow">0 K (-273,15 °C)</div>
+                        <div draggable="true" ondragstart="onDragChip(event)" id="chip-triple" data-target="slot-triple" class="draggable-chip bg-orange-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-md text-xs shadow">273,16 K (0,01 °C)</div>
+                        <div draggable="true" ondragstart="onDragChip(event)" id="chip-boil" data-target="slot-boil" class="draggable-chip bg-orange-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-md text-xs shadow">373,15 K (100 °C)</div>
+                    </div>
+
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">1. Độ không tuyệt đối (Động năng chuyển động nhiệt phân tử = 0):</div>
+                            <div id="slot-0k" ondragover="onAllowDrop(event)" ondragleave="onLeaveDrop(event)" ondrop="onDropChip(event)" class="drop-slot border-2 border-dashed border-slate-500 rounded-lg flex items-center justify-center text-slate-400 text-[11px]">Thả thẻ vào đây</div>
+                        </div>
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">2. Nhiệt độ điểm ba của nước (Cân bằng Rắn - Lỏng - Hơi):</div>
+                            <div id="slot-triple" ondragover="onAllowDrop(event)" ondragleave="onLeaveDrop(event)" ondrop="onDropChip(event)" class="drop-slot border-2 border-dashed border-slate-500 rounded-lg flex items-center justify-center text-slate-400 text-[11px]">Thả thẻ vào đây</div>
+                        </div>
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">3. Nhiệt độ sôi của nước tinh khiết ở áp suất tiêu chuẩn:</div>
+                            <div id="slot-boil" ondragover="onAllowDrop(event)" ondragleave="onLeaveDrop(event)" ondrop="onDropChip(event)" class="drop-slot border-2 border-dashed border-slate-500 rounded-lg flex items-center justify-center text-slate-400 text-[11px]">Thả thẻ vào đây</div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 mt-3">
+                        <button onclick="checkDragPractice()" class="flex-1 bg-orange-500 hover:bg-orange-400 text-slate-950 font-extrabold py-1.5 rounded-lg text-xs transition">Kiểm tra Kéo thả</button>
+                        <button onclick="renderPracticeTab()" class="px-3 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs transition">Làm lại</button>
+                    </div>
+                    <div id="drag-result" class="mt-2 text-xs font-bold hidden"></div>
+                </div>
+
+                <!-- Part 2: Fill in the blanks -->
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-white/10">
+                    <div class="font-extrabold text-emerald-300 text-xs uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-pen-to-square mr-1"></i> Thử thách 2: Điền khuyết Tổng kết & Đổi đơn vị (Trang 18-19 SGK)
+                    </div>
+                    <div class="text-xs leading-7 text-slate-200 bg-black/40 p-3 rounded-lg border border-white/10">
+                        • Khi hai vật chênh lệch nhiệt độ tiếp xúc nhau, nhiệt năng luôn truyền từ vật có nhiệt độ 
+                        <input id="fill-1" type="text" placeholder="(1)..." class="w-20 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none"> hơn sang vật có nhiệt độ thấp hơn.<br>
+                        • Khi hai vật có nhiệt độ bằng nhau, chúng ở trạng thái 
+                        <input id="fill-2" type="text" placeholder="(2)..." class="w-28 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none">.<br>
+                        • Áp dụng công thức $T(\\text{K}) = t(^\\circ\\text{C}) + 273$: Nhiệt độ $270^\\circ\\text{C}$ tương ứng với 
+                        <input id="fill-3" type="number" placeholder="?... K" class="w-20 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none"> $\\text{K}$.
+                    </div>
+                    <div class="text-[11px] text-slate-400 italic mt-1.5">*Gợi ý: (1) cao, (2) cân bằng nhiệt, (3) 543</div>
+                    <button onclick="checkFillPractice()" class="w-full mt-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-1.5 rounded-lg text-xs transition">Chấm điểm Điền khuyết</button>
+                    <div id="fill-result" class="mt-2 text-xs font-bold hidden"></div>
+                </div>
+            `;
+            if (window.MathJax) MathJax.typesetPromise([container]);
+        }
+
+        // Drag & Drop handlers
+        function onDragChip(ev) {
+            ev.dataTransfer.setData('text/plain', ev.target.id);
+        }
+        function onAllowDrop(ev) {
+            ev.preventDefault();
+            ev.currentTarget.classList.add('drag-over');
+        }
+        function onLeaveDrop(ev) {
+            ev.currentTarget.classList.remove('drag-over');
+        }
+        function onDropChip(ev) {
+            ev.preventDefault();
+            const slot = ev.currentTarget;
+            slot.classList.remove('drag-over');
+            const chipId = ev.dataTransfer.getData('text/plain');
+            const chip = document.getElementById(chipId);
+            if (chip && slot.children.length === 0) {
+                slot.innerHTML = '';
+                slot.appendChild(chip);
+                slot.classList.remove('border-dashed');
+                slot.classList.add('border-solid', 'border-orange-400/60');
+            }
+        }
+        function checkDragPractice() {
+            const chips = ['chip-0k', 'chip-triple', 'chip-boil'];
+            let rightCount = 0;
+            chips.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.parentElement && el.parentElement.id === el.getAttribute('data-target')) {
+                    rightCount++;
+                }
+            });
+            const res = document.getElementById('drag-result');
+            res.classList.remove('hidden');
+            if (rightCount === 3) {
+                res.className = 'mt-2 text-xs font-bold text-emerald-400';
+                res.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> Tuyệt vời! Bạn đã ghép chính xác cả 3/3 mốc nhiệt độ chuẩn!';
+            } else {
+                res.className = 'mt-2 text-xs font-bold text-rose-400';
+                res.innerHTML = `<i class="fa-solid fa-circle-xmark mr-1"></i> Bạn ghép đúng ${rightCount}/3 mốc. Hãy nhấn "Làm lại" và thử lại nhé!`;
+            }
+        }
+        function checkFillPractice() {
+            const v1 = document.getElementById('fill-1').value.trim().toLowerCase();
+            const v2 = document.getElementById('fill-2').value.trim().toLowerCase();
+            const v3 = document.getElementById('fill-3').value.trim();
+
+            let score = 0;
+            if (v1 === 'cao' || v1 === 'lớn') score++;
+            if (v2 === 'cân bằng nhiệt' || v2 === 'can bang nhiet') score++;
+            if (v3 === '543' || v3 === '543.15') score++;
+
+            const res = document.getElementById('fill-result');
+            res.classList.remove('hidden');
+            if (score === 3) {
+                res.className = 'mt-2 text-xs font-bold text-emerald-400';
+                res.innerHTML = '<i class="fa-solid fa-trophy mr-1"></i> Xuất sắc! Bạn hoàn thành chính xác 3/3 ô trống ($270 + 273 = 543\\text{ K}$).';
+            } else {
+                res.className = 'mt-2 text-xs font-bold text-amber-300';
+                res.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> Bạn điền đúng ${score}/3 vị trí. Xem lại gợi ý ngay bên trên nhé!`;
+            }
+        }
+
+        // --- STREAMING_CHUNK:Implementing station switching, interactive controls, and camera part-zooming... -->
+        function switchStation(station) {
+            currentStation = station;
+            currentQuizIdx = 0;
+
+            document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-${station}`).classList.add('active');
+
+            const data = stationData[station];
+            document.getElementById('controls-container').innerHTML = getControlsHTML(station);
+            document.getElementById('legend-container').innerHTML = data.legend;
+            document.getElementById('tab-theory').innerHTML = data.theory;
+
+            renderQuizQuestion();
+            renderPracticeTab();
+            resetCameraView();
+
+            if (station === 'transfer') buildStation1Transfer();
+            else if (station === 'scales') buildStation2Scales();
+            else if (station === 'thermometers') buildStation3Thermometers();
+
+            if (window.MathJax) MathJax.typesetPromise();
+        }
+
+        function resetCurrentStation() {
+            if (currentStation === 'transfer') {
+                simState.transfer = { t1Init: 30, t2Init: 60, t1Curr: 30, t2Curr: 60, isSubmerged: false, cupHeight: 5.5 };
+            } else if (currentStation === 'scales') {
+                simState.scales.tempC = 25;
+            } else {
+                simState.thermometers.tempC = 37;
+            }
+            switchStation(currentStation);
+        }
+
+        // Station 1 Controls
+        function changeTransferInit(which, val) {
+            const v = parseFloat(val);
+            simState.transfer.isSubmerged = false;
+            if (which === 1) {
+                simState.transfer.t1Init = v;
+                simState.transfer.t1Curr = v;
+                document.getElementById('ui-t1-init').innerText = v + ' °C';
+            } else {
+                simState.transfer.t2Init = v;
+                simState.transfer.t2Curr = v;
+                document.getElementById('ui-t2-init').innerText = v + ' °C';
+            }
+            document.getElementById('controls-container').innerHTML = getControlsHTML('transfer');
+            buildStation1Transfer();
+        }
+
+        function toggleSubmergeCup() {
+            simState.transfer.isSubmerged = !simState.transfer.isSubmerged;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('transfer');
+        }
+
+        // Station 2 Controls
+        function changeScaleTemp(val) {
+            const tC = parseFloat(val);
+            simState.scales.tempC = tC;
+            const tK = (tC + 273.15).toFixed(2);
+            const tF = (32 + 1.8 * tC).toFixed(1);
+
+            if (document.getElementById('ui-scale-c')) document.getElementById('ui-scale-c').innerText = tC + ' °C';
+            if (document.getElementById('box-c')) document.getElementById('box-c').innerText = tC + '°C';
+            if (document.getElementById('box-k')) document.getElementById('box-k').innerText = tK + ' K';
+            if (document.getElementById('box-f')) document.getElementById('box-f').innerText = tF + '°F';
+            updateStation2Visuals();
+        }
+
+        function setPresetTemp(tC) {
+            const slider = document.getElementById('slider-scale-c');
+            if (slider) slider.value = tC;
+            changeScaleTemp(tC);
+        }
+
+        // Station 3 Controls
+        function selectThermometerType(type) {
+            simState.thermometers.type = type;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('thermometers');
+            buildStation3Thermometers();
+            if (window.MathJax) MathJax.typesetPromise();
+        }
+
+        function changeThermometerTemp(val) {
+            const t = parseFloat(val);
+            simState.thermometers.tempC = t;
+            if (document.getElementById('ui-thermo-t')) document.getElementById('ui-thermo-t').innerText = t + ' °C';
+            const pBox = document.getElementById('thermo-principle-box');
+            if (pBox) {
+                pBox.innerHTML = getThermometerPrincipleText(simState.thermometers.type, t);
+                if (window.MathJax) MathJax.typesetPromise([pBox]);
+            }
+            updateStation3Visuals();
+        }
+
+        // --- QUIZ FUNCTIONS ---
+        function renderQuizQuestion() {
+            const qList = stationData[currentStation].quizzes;
+            const qData = qList[currentQuizIdx];
+
+            document.getElementById('quiz-progress').innerText = `Câu hỏi ${currentQuizIdx + 1}/${qList.length}`;
+            document.getElementById('quiz-question').innerHTML = qData.q;
+
+            let optsHtml = '';
+            qData.opts.forEach((opt, idx) => {
+                const letter = String.fromCharCode(65 + idx);
+                optsHtml += `
+                    <div class="quiz-opt rounded-xl p-2.5 flex items-center gap-2.5 bg-white/5" onclick="checkQuizAnswer(${idx})">
+                        <div class="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center font-bold text-slate-200 shrink-0 text-xs">${letter}</div>
+                        <div class="text-xs leading-snug">${opt}</div>
+                    </div>
+                `;
+            });
+            document.getElementById('quiz-options').innerHTML = optsHtml;
+            document.getElementById('quiz-feedback').classList.add('hidden');
+            if (window.MathJax) MathJax.typesetPromise([document.getElementById('tab-quiz')]);
+        }
+
+        function nextQuizQuestion() {
+            const qList = stationData[currentStation].quizzes;
+            currentQuizIdx = (currentQuizIdx + 1) % qList.length;
+            renderQuizQuestion();
+        }
+
+        function checkQuizAnswer(selectedIdx) {
+            const qData = stationData[currentStation].quizzes[currentQuizIdx];
+            const options = document.querySelectorAll('.quiz-opt');
+            const feedback = document.getElementById('quiz-feedback');
+
+            options.forEach(opt => opt.classList.add('locked'));
+            feedback.classList.remove('hidden');
+            feedback.classList.add('flex');
+
+            if (selectedIdx === qData.ans) {
+                options[selectedIdx].classList.add('correct');
+                feedback.className = 'mt-2 p-3.5 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-emerald-950/70 border-emerald-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i> <span class="text-emerald-300">Chính xác!</span>';
+            } else {
+                options[selectedIdx].classList.add('wrong');
+                options[qData.ans].classList.add('correct');
+                feedback.className = 'mt-2 p-3.5 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-rose-950/70 border-rose-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-400"></i> <span class="text-rose-300">Chưa chính xác!</span>';
+            }
+            document.getElementById('feedback-text').innerHTML = qData.exp;
+            if (window.MathJax) MathJax.typesetPromise([feedback]);
+        }
+
+        // --- CAMERA FOCUS & RAYCASTER PART INSPECTION ---
+        function focusPart(partId, customName = null) {
+            const inspector = document.getElementById('part-inspector');
+            const textEl = document.getElementById('inspector-text');
+            inspector.classList.remove('hidden');
+            inspector.classList.add('flex');
+
+            if (partId === 'cup1') {
+                camTargetPos = new THREE.Vector3(-0.3, 4.2, 6.5);
+                ctrlTargetPos = new THREE.Vector3(-0.3, 2.5, 0);
+                textEl.innerHTML = `Đang soi: <b>${customName || 'Cốc nhôm (1) 200 mL'}</b>`;
+            } else if (partId === 'beaker2') {
+                camTargetPos = new THREE.Vector3(0, 3.0, 8.5);
+                ctrlTargetPos = new THREE.Vector3(0, 2.0, 0);
+                textEl.innerHTML = `Đang soi: <b>${customName || 'Bình cách nhiệt (2) 500 mL'}</b>`;
+            } else if (partId === 'thermometers') {
+                camTargetPos = new THREE.Vector3(1.0, 6.0, 7.0);
+                ctrlTargetPos = new THREE.Vector3(0.8, 4.5, 0);
+                textEl.innerHTML = `Đang soi: <b>${customName || 'Hai Nhiệt kế (3)'}</b>`;
+            } else if (partId === 'scaleC') {
+                camTargetPos = new THREE.Vector3(-4.8, 4.5, 7.5);
+                ctrlTargetPos = new THREE.Vector3(-4.8, 3.8, 0);
+                textEl.innerHTML = `Đang soi: <b>Thang nhiệt độ Celsius (°C)</b>`;
+            } else if (partId === 'scaleK') {
+                camTargetPos = new THREE.Vector3(-1.6, 4.5, 7.5);
+                ctrlTargetPos = new THREE.Vector3(-1.6, 3.8, 0);
+                textEl.innerHTML = `Đang soi: <b>Thang nhiệt độ Kelvin (K)</b>`;
+            } else if (partId === 'chamber') {
+                camTargetPos = new THREE.Vector3(3.2, 3.5, 7.2);
+                ctrlTargetPos = new THREE.Vector3(3.2, 3.0, 0);
+                textEl.innerHTML = `Đang soi: <b>Buồng chuyển động nhiệt phân tử</b>`;
+            } else {
+                camTargetPos = new THREE.Vector3(0, 4.2, 8.0);
+                ctrlTargetPos = new THREE.Vector3(0, 3.5, 0);
+                textEl.innerHTML = `Đang soi: <b>${customName || 'Chi tiết bộ phận Nhiệt kế'}</b>`;
+            }
+        }
+
+        function resetCameraView() {
+            camTargetPos = new THREE.Vector3(0, 7, 17);
+            ctrlTargetPos = new THREE.Vector3(0, 3.2, 0);
+            const inspector = document.getElementById('part-inspector');
+            inspector.classList.add('hidden');
+            inspector.classList.remove('flex');
+        }
+
+        // Click on 3D Canvas to inspect part
+        let pointerDownPos = { x: 0, y: 0 };
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist > 6) return; // Ignore drag-rotate
+
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(clickableMeshes, true);
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                if (hit.userData && hit.userData.partId) {
+                    focusPart(hit.userData.partId, hit.userData.partName);
+                }
+            }
+        });
+
+        // --- STREAMING_CHUNK:Running real-time Physics Loop (Heat transfer equilibrium & Molecular velocity)... -->
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Smooth camera interpolation when focusing a part
+            if (camTargetPos && ctrlTargetPos) {
+                camera.position.lerp(camTargetPos, 0.08);
+                controls.target.lerp(ctrlTargetPos, 0.08);
+                if (camera.position.distanceTo(camTargetPos) < 0.08) {
+                    camTargetPos = null;
+                    ctrlTargetPos = null;
+                }
+            }
+
+            // Station 1 Real-time Heat Transfer Physics (Q_tỏa = Q_thu, m1=200g, m2=500g)
+            if (currentStation === 'transfer' && st1Refs.cupGroup) {
+                const s = simState.transfer;
+                const targetY = s.isSubmerged ? 0.9 : 5.2;
+                st1Refs.cupGroup.position.y += (targetY - st1Refs.cupGroup.position.y) * 0.08;
+
+                if (s.isSubmerged && Math.abs(st1Refs.cupGroup.position.y - 0.9) < 0.4) {
+                    const diff = s.t2Curr - s.t1Curr;
+                    if (Math.abs(diff) > 0.08) {
+                        // Heat flow rate proportional to temperature difference
+                        // m1 = 200, m2 = 500 -> dT1 / dT2 = -5/2
+                        const dQ = diff * 0.0035;
+                        s.t1Curr += dQ * (500 / 700);
+                        s.t2Curr -= dQ * (200 / 700);
+
+                        // Update colors & thermometer heights
+                        st1Refs.water1Mat.color.copy(tempToColor(s.t1Curr));
+                        st1Refs.water2Mat.color.copy(tempToColor(s.t2Curr));
+                        st1Refs.thermo1Group.col.scale.y = Math.max(0.05, (s.t1Curr / 100) * 3.8);
+                        st1Refs.thermo2Group.col.scale.y = Math.max(0.05, (s.t2Curr / 100) * 3.8);
+
+                        updateLabelSprite(st1Refs.label1, `Cốc (1): ${s.t1Curr.toFixed(1)} °C`);
+                        updateLabelSprite(st1Refs.label2, `Bình (2): ${s.t2Curr.toFixed(1)} °C`);
+
+                        const elT1 = document.getElementById('live-t1');
+                        const elT2 = document.getElementById('live-t2');
+                        const elStatus = document.getElementById('transfer-status');
+                        if (elT1) elT1.innerText = s.t1Curr.toFixed(1) + ' °C';
+                        if (elT2) elT2.innerText = s.t2Curr.toFixed(1) + ' °C';
+                        if (elStatus) {
+                            const dirText = diff > 0
+                                ? 'Đang truyền nhiệt năng: Bình (2) → Cốc (1)'
+                                : 'Đang truyền nhiệt năng: Cốc (1) → Bình (2)';
+                            elStatus.className = 'pt-1 border-t border-white/10 text-orange-300 font-bold animate-pulse';
+                            elStatus.innerText = dirText;
+                        }
+
+                        // Animate heat flow particles moving between beaker (r=2.3) and cup (r=1.0)
+                        st1Refs.heatParticles.forEach(p => {
+                            p.material.opacity = 0.85;
+                            p.userData.progress += 0.022;
+                            if (p.userData.progress > 1) p.userData.progress = 0;
+                            const prog = diff > 0 ? (1 - p.userData.progress) : p.userData.progress;
+                            const rad = 0.9 + prog * 1.4;
+                            p.position.set(
+                                -0.3 + Math.cos(p.userData.angle) * rad,
+                                1.4 + (p.userData.angle % 1.5),
+                                Math.sin(p.userData.angle) * rad
+                            );
+                        });
+                    } else {
+                        // Reached Thermal Equilibrium
+                        s.t1Curr = (200 * s.t1Init + 500 * s.t2Init) / 700;
+                        s.t2Curr = s.t1Curr;
+                        st1Refs.heatParticles.forEach(p => p.material.opacity = 0);
+                        const elStatus = document.getElementById('transfer-status');
+                        if (elStatus) {
+                            elStatus.className = 'pt-1 border-t border-white/10 text-emerald-400 font-extrabold';
+                            elStatus.innerHTML = `<i class="fa-solid fa-check-double mr-1"></i>Đã CÂN BẰNG NHIỆT ở ${s.t1Curr.toFixed(1)} °C (Ngừng truyền nhiệt)`;
+                        }
+                    }
+                } else {
+                    st1Refs.heatParticles.forEach(p => p.material.opacity = 0);
+                }
+            }
+
+            // Station 2 Molecular Kinetic Motion (Speed proportional to sqrt(T_Kelvin))
+            if (currentStation === 'scales' && st2Refs.molecules) {
+                const tK = Math.max(0, simState.scales.tempC + 273.15);
+                const speed = Math.sqrt(tK) * 0.0045;
+                st2Refs.molecules.forEach(m => {
+                    m.position.addScaledVector(m.userData.vel, speed);
+                    if (Math.abs(m.position.x) > 1.8) m.userData.vel.x *= -1;
+                    if (Math.abs(m.position.y) > 1.8) m.userData.vel.y *= -1;
+                    if (Math.abs(m.position.z) > 1.8) m.userData.vel.z *= -1;
+                });
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = () => {
+            switchStation('transfer');
+            animate();
+        };
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

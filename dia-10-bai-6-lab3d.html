@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Phòng Lab 3D – Bài 6 Địa lí 10</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#07131f;color:#eef7ff}
+#app{display:grid;grid-template-columns:310px 1fr;grid-template-rows:64px 1fr;height:100vh}
+header{grid-column:1/3;background:linear-gradient(90deg,#102a43,#173f5f);display:flex;align-items:center;padding:0 22px;gap:18px;box-shadow:0 3px 15px #0006}
+header h1{font-size:20px;margin:0} header span{opacity:.75;font-size:13px}
+aside{padding:14px;background:#0b1c2b;border-right:1px solid #284258;overflow:auto}
+button,.card{width:100%;border:1px solid #36556d;background:#102a3e;color:#eaf6ff;border-radius:10px;padding:11px;margin-bottom:9px;text-align:left;cursor:pointer}
+button:hover{background:#17405d}.active{background:#1a5b7a!important}
+.card h3{margin:0 0 7px;font-size:14px}.card p{font-size:12px;line-height:1.45;margin:5px 0}
+#view{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 35%,#17354a,#050c13 72%)}
+#canvas{width:100%;height:100%;display:block}
+#info{position:absolute;left:18px;top:18px;max-width:420px;background:#081722dd;border:1px solid #47708a;border-radius:12px;padding:14px;backdrop-filter:blur(5px)}
+#info h2{margin:0 0 7px;font-size:17px}#info p{margin:0;font-size:13px;line-height:1.5}
+#quiz{position:absolute;right:18px;bottom:18px;width:min(390px,calc(100% - 36px));background:#081722ee;border:1px solid #47708a;border-radius:12px;padding:14px;display:none}
+#quiz h3{margin:0 0 10px}.q{font-size:14px;line-height:1.45}.opt{margin:6px 0;padding:8px;border:1px solid #315268;border-radius:8px;cursor:pointer}.opt:hover{background:#15364b}
+.good{border-color:#43c985!important;background:#123c2c!important}.bad{border-color:#e66!important;background:#421f27!important}
+.small{font-size:11px;opacity:.7}.pill{display:inline-block;padding:3px 7px;border-radius:20px;background:#1d4d67;margin:2px;font-size:11px}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1>🌍 PHÒNG LAB 3D – BÀI 6: THẠCH QUYỂN & THUYẾT KIẾN TẠO MẢNG</h1><span>Địa lí 10 – Kết nối tri thức</span></header>
+<aside>
+<button id="b1" class="active">🔬 Trạm 1 · Cắt lớp Trái Đất</button>
+<button id="b2">🗺️ Trạm 2 · 7 mảng kiến tạo</button>
+<button id="b3">↔️ Trạm 3 · Dồn nén & tách dãn</button>
+<button id="b4">🧠 Trạm 4 · Kho bài tập</button>
+<div class="card"><h3>🎯 Kiến thức trọng tâm</h3>
+<p><b>Thạch quyển:</b> vỏ Trái Đất + phần cứng mỏng phía trên của manti; dày khoảng 100 km.</p>
+<p><b>Vỏ Trái Đất:</b> 5–70 km; gồm vỏ lục địa và vỏ đại dương; có các tầng đá trầm tích, granit, badan.</p>
+<p><b>7 mảng lớn:</b> Thái Bình Dương, Ấn Độ–Ôxtrâylia, Âu–Á, Phi, Bắc Mĩ, Nam Mĩ, Nam Cực.</p>
+<p><b>Hai kiểu tiếp xúc chính trong bài:</b> dồn nén và tách dãn.</p></div>
+<div class="card"><h3>💡 Cách học trong phòng lab</h3><p>1. Xoay mô hình → 2. Đọc chú thích → 3. Quan sát chuyển động → 4. Trả lời câu hỏi → 5. Vận dụng vào Hi-ma-lay-a và sống núi giữa Đại Tây Dương.</p></div>
+</aside>
+<section id="view">
+<canvas id="canvas"></canvas>
+<div id="info"><h2>Trạm 1 – Cắt lớp thạch quyển</h2><p>Kéo chuột để xoay · lăn chuột để phóng to/thu nhỏ. Hãy xác định phần nào thuộc thạch quyển và phần nào là quyển mềm.</p></div>
+<div id="quiz"></div>
+</section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const canvas=document.querySelector('#canvas');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x07131f);
+const camera=new THREE.PerspectiveCamera(45,1,.1,100); camera.position.set(9,8,11);
+const controls=new THREE.OrbitControls(camera,renderer.domElement); controls.enableDamping=true;
+scene.add(new THREE.AmbientLight(0x9fc5df,1.8)); const dl=new THREE.DirectionalLight(0xffffff,2.2); dl.position.set(5,10,8); scene.add(dl);
+const group=new THREE.Group(); scene.add(group);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.75,metalness:.05});
+function box(x,y,z,px,py,pz,c){let m=new THREE.Mesh(new THREE.BoxGeometry(x,y,z),mat(c));m.position.set(px,py,pz);group.add(m);return m}
+function label(txt,pos){let c=document.createElement('canvas');c.width=512;c.height=96;let x=c.getContext('2d');x.fillStyle='rgba(5,18,28,.88)';x.roundRect(4,8,504,80,18);x.fill();x.fillStyle='#fff';x.font='bold 28px Segoe UI';x.textAlign='center';x.fillText(txt,256,58);let t=new THREE.CanvasTexture(c);let s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true}));s.position.set(...pos);s.scale.set(3.5,.66,1);group.add(s)}
+function clear(){while(group.children.length)group.remove(group.children[0])}
+function station1(){
+clear(); camera.position.set(9,7,11); controls.target.set(0,0,0);
+box(10,7,.9,0,0,0,0x687c8b); box(10,7,.65,0,0,.75,0x557a9a); box(10,7,.8,0,0,-1.0,0x8c4f3d);
+box(4.2,7,.35,-2.9,0,1.25,0x5ea86c); box(4.2,7,.35,2.9,0,1.25,0x4d87c0);
+label('THẠCH QUYỂN ≈ 100 km',[0,0,2]); label('VỎ TRÁI ĐẤT 5–70 km',[0,0,1.65]); label('QUYỂN MỀM / MANTI QUÁNH DẺO',[0,0,-1.6]);
+document.querySelector('#info').innerHTML='<h2>Trạm 1 – Cắt lớp thạch quyển</h2><p>Thạch quyển gồm <b>vỏ Trái Đất + phần cứng mỏng phía trên của manti</b>. Bên dưới tiếp xúc với lớp quánh dẻo, giúp các mảng có thể di chuyển.</p>';
+}
+function station2(){
+clear(); camera.position.set(0,9,13); controls.target.set(0,0,0);
+let colors=[0x5d8aa8,0x7da36c,0xb88b5b,0x7d6cae,0x4d9b8a,0xa76b75,0xc2a45d];
+let names=['Thái Bình Dương','Ấn Độ–Ôxtrâylia','Âu–Á','Phi','Bắc Mĩ','Nam Mĩ','Nam Cực'];
+for(let i=0;i<7;i++){let a=i/7*Math.PI*2; let r=4.2; let m=new THREE.Mesh(new THREE.CylinderGeometry(1.65,1.65,.45,32),mat(colors[i]));m.position.set(Math.cos(a)*r,0,Math.sin(a)*r);m.rotation.x=Math.PI/2;group.add(m);label(names[i],[Math.cos(a)*r,0.4,Math.sin(a)*r]);}
+document.querySelector('#info').innerHTML='<h2>Trạm 2 – Bản đồ 7 mảng kiến tạo lớn</h2><p>SGK xác định 7 mảng lớn. Hãy lần lượt tìm tên từng mảng và quan sát chúng không đứng yên mà dịch chuyển trên lớp quánh dẻo.</p>';
+}
+function station3(){
+clear(); camera.position.set(0,6,12); controls.target.set(0,0,0);
+box(4.5,3,.7,-2.7,0,0,0xa57a63); box(4.5,3,.7,2.7,0,0,0xa57a63);
+box(4.5,3,.7,-2.7,0,-3.8,0x5d8fb0); box(4.5,3,.7,2.7,0,-3.8,0x5d8fb0);
+label('DỒN NÉN → NÚI + ĐỘNG ĐẤT + NÚI LỬA', [0,1,0.8]); label('TÁCH DÃN → MACMA DÂNG LÊN → NÚI NGẦM', [0,1,-3.0]);
+let arrows=[]; const mkArrow=(x,z,dir)=>{let a=new THREE.ArrowHelper(new THREE.Vector3(dir,0,0),new THREE.Vector3(x,0,z),2,0xffffff,0.45,.25);group.add(a)};
+mkArrow(-5,0,1);mkArrow(5,0,-1);mkArrow(-5,-3.8,-1);mkArrow(5,-3.8,1);
+document.querySelector('#info').innerHTML='<h2>Trạm 3 – Hai kiểu tiếp xúc</h2><p><b>Dồn nén:</b> hai mảng xô vào nhau → địa hình nâng lên, núi, động đất, núi lửa. <b>Tách dãn:</b> hai mảng tách xa → macma phun trào/dâng lên, hình thành dãy núi ngầm.</p>';
+}
+const questions=[
+['Thạch quyển gồm?', ['Vỏ Trái Đất và phần cứng mỏng phía trên manti','Toàn bộ manti','Chỉ vỏ đại dương','Chỉ vỏ lục địa'],0],
+['Độ dày thạch quyển khoảng?', ['5 km','70 km','100 km','500 km'],2],
+['Hai mảng lục địa xô vào nhau có thể tạo?', ['Dãy núi và động đất','Bão nhiệt đới','Gió mùa','Dòng biển'],0],
+['Ví dụ điển hình về dồn nén trong bài?', ['Hi-ma-lay-a','Sống núi giữa Đại Tây Dương','Chuỗi hồ Đông Phi','Sa mạc Sahara'],0],
+['Khi hai mảng tách xa nhau, điều gì xảy ra?', ['Macma dâng lên tại vết nứt','Hai mảng đứng yên','Vỏ biến mất hoàn toàn','Không có biến đổi'],0],
+['Vùng tiếp xúc các mảng thường có đặc điểm?', ['Ổn định tuyệt đối','Bất ổn, dễ có động đất và núi lửa','Luôn khô hạn','Không có địa hình đặc biệt'],1]
+];
+function quiz(){
+clear();camera.position.set(0,0,10);controls.target.set(0,0,0);
+let q=document.querySelector('#quiz');q.style.display='block';let idx=0,score=0;
+function show(){let d=questions[idx];q.innerHTML='<h3>🧠 Câu '+(idx+1)+'/'+questions.length+'</h3><div class="q">'+d[0]+'</div>'+d[1].map((o,i)=>'<div class="opt" data-i="'+i+'">'+String.fromCharCode(65+i)+'. '+o+'</div>').join('')+'<div class="small">Điểm: '+score+'</div>';
+q.querySelectorAll('.opt').forEach(el=>el.onclick=()=>{let ok=+el.dataset.i===d[2];el.classList.add(ok?'good':'bad');if(ok)score++;setTimeout(()=>{idx++;if(idx<questions.length)show();else q.innerHTML='<h3>🎉 Hoàn thành!</h3><p>Bạn đạt <b>'+score+'/'+questions.length+'</b>.</p><p>Thử thách vận dụng: Giải thích vì sao Hi-ma-lay-a liên quan đến chuyển động của mảng Ấn Độ–Ôxtrâylia và mảng Âu–Á.</p><button onclick="quiz()">Làm lại</button>'},700);});}
+show();document.querySelector('#info').innerHTML='<h2>Trạm 4 – Kho bài tập</h2><p>6 câu kiểm tra nhanh. Sau đó chuyển sang phần vận dụng để giải thích hiện tượng địa lí bằng kiến thức kiến tạo mảng.</p>';
+}
+document.querySelector('#b1').onclick=()=>{document.querySelectorAll('aside button').forEach(x=>x.classList.remove('active'));b1.classList.add('active');document.querySelector('#quiz').style.display='none';station1()};
+document.querySelector('#b2').onclick=()=>{document.querySelectorAll('aside button').forEach(x=>x.classList.remove('active'));b2.classList.add('active');document.querySelector('#quiz').style.display='none';station2()};
+document.querySelector('#b3').onclick=()=>{document.querySelectorAll('aside button').forEach(x=>x.classList.remove('active'));b3.classList.add('active');document.querySelector('#quiz').style.display='none';station3()};
+document.querySelector('#b4').onclick=()=>{document.querySelectorAll('aside button').forEach(x=>x.classList.remove('active'));b4.classList.add('active');quiz()};
+function resize(){let r=document.querySelector('#view').getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();station1();
+(function loop(){requestAnimationFrame(loop);controls.update();renderer.render(scene,camera)})();
+</script>
+</body></html>

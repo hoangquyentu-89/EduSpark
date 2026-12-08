@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Phòng Thí Nghiệm Địa Lý 10 - Sự hình thành & Vỏ Trái Đất</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background-color: #020617; color: white; }
+        #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        
+        /* UI Layer Overlay */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; }
+        .pointer-events-auto { pointer-events: auto; }
+        
+        /* Earth/Geo Glassmorphism styling */
+        .glass-panel { background: rgba(2, 6, 23, 0.75); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(234, 179, 8, 0.2); border-radius: 12px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8); }
+        .glass-btn { transition: all 0.3s ease; background: rgba(234, 179, 8, 0.1); border: 1px solid rgba(234, 179, 8, 0.4); color: #fde047; }
+        .glass-btn:hover { background: rgba(234, 179, 8, 0.3); border-color: rgba(250, 204, 21, 0.9); transform: translateY(-2px); box-shadow: 0 0 15px rgba(234, 179, 8, 0.4); color: white; }
+        .glass-btn.active { background: rgba(202, 138, 4, 0.6); border-color: #fde047; color: white; box-shadow: 0 0 20px rgba(234, 179, 8, 0.6); }
+        
+        /* Custom Input Range (Sliders) */
+        input[type=range] { -webkit-appearance: none; background: transparent; width: 100%; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 18px; width: 18px; border-radius: 50%; background: #facc15; cursor: pointer; margin-top: -7px; box-shadow: 0 0 10px #facc15; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: rgba(255,255,255,0.2); border-radius: 2px; }
+        
+        /* 3D Labels */
+        #labels-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .label-3d { position: absolute; transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.85); border: 1px solid rgba(250, 204, 21, 0.3); padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; text-align: center; white-space: nowrap; transition: opacity 0.2s; opacity: 0; color: #f8fafc; pointer-events: none; text-shadow: 0 0 5px rgba(255,255,255,0.3); }
+        .label-3d.visible { opacity: 1; }
+        
+        /* Scrollbar */
+        .scroll-nav::-webkit-scrollbar { height: 6px; }
+        .scroll-nav::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); border-radius: 6px; }
+        .scroll-nav::-webkit-scrollbar-thumb { background: rgba(234, 179, 8, 0.5); border-radius: 6px; }
+        
+        /* Quiz Overlay Panel */
+        #quiz-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 50; display: none; justify-content: center; align-items: center; pointer-events: auto; }
+        .quiz-option { transition: all 0.2s; cursor: pointer; }
+        .quiz-option:hover { background: rgba(234, 179, 8, 0.2); border-color: #facc15; }
+        .quiz-option.selected { background: rgba(202, 138, 4, 0.8); border-color: #fde047; }
+        .quiz-option.correct { background: rgba(22, 163, 74, 0.8); border-color: #4ade80; }
+        .quiz-option.wrong { background: rgba(220, 38, 38, 0.8); border-color: #f87171; }
+
+        /* Loading Screen */
+        #loader { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #020617; z-index: 99; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.8s; }
+        .spinner { width: 70px; height: 70px; border: 4px solid rgba(250, 204, 21, 0.1); border-radius: 50%; border-top-color: #facc15; animation: spin 1.5s linear infinite; box-shadow: 0 0 30px rgba(250, 204, 21, 0.3); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner mb-6"></div>
+        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-500 tracking-widest">KIẾN TẠO HÀNH TINH...</h2>
+        <p class="text-yellow-200 mt-2 text-sm opacity-70">Khởi tạo Vỏ Trái Đất & Các loại đá</p>
+    </div>
+
+    <div id="webgl-container"></div>
+    <div id="labels-container"></div>
+
+    <div id="ui-layer" class="p-4 md:p-6 pb-8">
+        
+        <div class="flex flex-col md:flex-row justify-between items-start gap-4 pointer-events-none h-full">
+            
+            <!-- Left Info Panel -->
+            <div class="glass-panel p-5 w-full md:w-[400px] pointer-events-auto flex flex-col h-auto max-h-[85vh] overflow-y-auto scroll-nav">
+                <div class="flex justify-between items-center mb-4 border-b border-yellow-900 pb-3">
+                    <h1 class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-orange-400">Địa Lý 10 - Bài 4</h1>
+                    <span class="bg-yellow-900 text-yellow-200 text-xs px-2 py-1 rounded-sm border border-yellow-700 font-mono">EARTH.GEO</span>
+                </div>
+                
+                <h2 id="station-title" class="text-lg font-bold text-white mb-2">Đang tải...</h2>
+                <div id="station-desc" class="text-sm text-gray-300 mb-4 leading-relaxed min-h-[80px]">
+                    Vui lòng chờ.
+                </div>
+
+                <!-- Dynamic Controls -->
+                <div id="controls-panel" class="mt-4 pt-4 border-t border-yellow-900 hidden">
+                    
+                    <!-- Controls cho Trạm 0: Cutaway -->
+                    <div id="ctrl-st0" class="hidden space-y-4">
+                        <p class="text-xs text-yellow-300 italic mb-2">Mô hình quả địa cầu cắt lớp 3D.</p>
+                        <p class="text-xs text-gray-300">Dùng chuột xoay mô hình để xem rõ độ dày và màu sắc đặc trưng của các lớp cấu tạo bên trong Trái Đất.</p>
+                    </div>
+
+                    <!-- Controls cho Trạm 1: Sự hình thành -->
+                    <div id="ctrl-st1" class="hidden space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-yellow-200 mb-2">
+                                <span>Tiến trình thời gian</span>
+                                <span><span id="val-time" class="text-white font-mono font-bold">Nguyên thủy</span></span>
+                            </div>
+                            <input type="range" id="slider-time" min="0" max="100" value="0" step="1">
+                        </div>
+                        <p class="text-xs text-gray-400 italic">Kéo thanh trượt để quan sát quá trình nguội lạnh của Trái Đất từ quả cầu magma nóng chảy.</p>
+                    </div>
+
+                    <!-- Controls cho Trạm 2: Lát cắt vỏ -->
+                    <div id="ctrl-st2" class="hidden space-y-4">
+                        <div class="grid grid-cols-2 gap-2 mb-2">
+                            <button id="btn-show-cont" class="bg-amber-800 bg-opacity-50 hover:bg-opacity-80 border border-amber-600 text-white text-xs py-2 px-2 rounded transition">🔍 Vỏ lục địa</button>
+                            <button id="btn-show-ocean" class="bg-blue-900 bg-opacity-50 hover:bg-opacity-80 border border-blue-600 text-white text-xs py-2 px-2 rounded transition">🔍 Vỏ đại dương</button>
+                        </div>
+                        <div class="bg-gray-900 bg-opacity-60 p-3 rounded-lg border border-gray-700 text-xs leading-relaxed" id="crust-info">
+                            Nhấn vào các nút bên trên để xem thông tin chi tiết về từng loại vỏ Trái Đất.
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="mt-auto pt-6">
+                    <button id="btn-open-quiz" class="w-full bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-bold py-3 px-6 rounded-xl shadow-[0_0_20px_rgba(239,68,68,0.4)] transition transform hover:scale-105">
+                        📝 BÀI TẬP ÔN TẬP
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Right Legend -->
+            <div class="glass-panel p-4 pointer-events-auto hidden md:block w-64" id="legend-st3" style="display: none;">
+                <h3 class="text-xs font-bold text-yellow-400 uppercase tracking-widest mb-3 border-b border-yellow-900 pb-2">Đặc điểm 3 loại đá</h3>
+                <div class="grid grid-cols-1 gap-4 text-xs font-medium text-gray-200">
+                    <div>
+                        <div class="flex items-center gap-2 font-bold text-red-400 mb-1"><div class="w-3 h-3 rounded-sm bg-red-600"></div> Đá Macma</div>
+                        <p class="text-[10px] text-gray-400">Kết tinh từ khối magma nóng chảy. (Ví dụ: Granite, Basalt)</p>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 font-bold text-orange-300 mb-1"><div class="w-3 h-3 rounded-sm bg-orange-700"></div> Đá Trầm tích</div>
+                        <p class="text-[10px] text-gray-400">Tích tụ, nén chặt các vật liệu vụn nhỏ. Có cấu tạo phân lớp. (Ví dụ: Đá vôi, Cát kết)</p>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 font-bold text-purple-300 mb-1"><div class="w-3 h-3 rounded-sm bg-purple-600"></div> Đá Biến chất</div>
+                        <p class="text-[10px] text-gray-400">Hình thành do nhiệt độ, áp suất cao làm thay đổi tính chất đá gốc. (Ví dụ: Đá hoa, Đá phiến)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="w-full pointer-events-auto overflow-x-auto scroll-nav pb-2 mt-auto">
+            <div class="glass-panel p-2 flex gap-2 w-max mx-auto rounded-xl">
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide active" data-target="0">0. Tổng quan</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="1">1. Hình thành Trái Đất</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="2">2. Cấu tạo Vỏ Trái Đất</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="3">3. Phân loại Đá</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Panel -->
+    <div id="quiz-overlay">
+        <div class="glass-panel p-6 w-full max-w-2xl mx-4 relative max-h-[90vh] overflow-y-auto scroll-nav">
+            <button id="btn-close-quiz" class="absolute top-4 right-4 text-gray-400 hover:text-white text-2xl font-bold leading-none">&times;</button>
+            <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-500 mb-6 border-b border-gray-700 pb-2">📝 BÀI TẬP: TRÁI ĐẤT & THẠCH QUYỂN</h2>
+            
+            <div id="quiz-container" class="space-y-6">
+                <!-- Questions injected via JS -->
+            </div>
+            
+            <div class="mt-6 pt-4 border-t border-gray-700 flex justify-between items-center">
+                <div class="text-lg font-mono font-bold text-yellow-300">Điểm: <span id="quiz-score" class="text-green-400">0</span> / 5</div>
+                <button id="btn-submit-quiz" class="bg-orange-600 hover:bg-orange-500 text-white font-bold py-2 px-6 rounded-lg transition">Nộp bài</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        // Không gian vũ trụ tối
+        scene.fog = new THREE.FogExp2(0x020617, 0.012);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 5;
+        controls.maxDistance = 150;
+
+        // Lights
+        scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+        const sunLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        sunLight.position.set(20, 30, 20);
+        sunLight.castShadow = true;
+        scene.add(sunLight);
+        
+        const hemiLight = new THREE.HemisphereLight(0x4477aa, 0x111122, 0.8);
+        scene.add(hemiLight);
+
+        // Stars background
+        const starGeo = new THREE.BufferGeometry();
+        const starCount = 2000;
+        const posArray = new Float32Array(starCount * 3);
+        for(let i=0; i<starCount*3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 200;
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const starMat = new THREE.PointsMaterial({size: 0.2, color: 0xffffff, transparent: true, opacity: 0.8});
+        const starMesh = new THREE.Points(starGeo, starMat);
+        scene.add(starMesh);
+
+        // Core data
+        const activeLabels = [];
+        const stations = []; 
+        let currentStation = 0;
+        const clock = new THREE.Clock();
+
+        // State Machine
+        const state = {
+            st0: { group: null },
+            st1: { active: false, earth: null, clouds: null, matEarth: null, asteroids: null },
+            st2: { active: false, crustGroup: null },
+            st3: { active: false, rocks: [] }
+        };
+
+        function createLabel(text, position, parent = scene, extraClass = "") {
+            const el = document.createElement('div');
+            el.className = `label-3d ${extraClass}`;
+            el.innerHTML = text;
+            document.getElementById('labels-container').appendChild(el);
+            const obj = { element: el, pos: position.clone(), parent: parent };
+            activeLabels.push(obj);
+            return obj;
+        }
+
+        // --- TRẠM 0: CẤU TRÚC BÊN TRONG TRÁI ĐẤT (MÔ HÌNH CẮT LỚP) ---
+        function buildStation0(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+            
+            const sliceAngle = Math.PI * 1.5; // Cắt 1 góc 90 độ
+            
+            // Lõi trong (Inner Core)
+            const innerCore = new THREE.Mesh(
+                new THREE.SphereGeometry(2, 32, 32),
+                new THREE.MeshStandardMaterial({color: 0xffeda0, emissive: 0xfacc15, emissiveIntensity: 0.4, roughness: 0.2})
+            );
+            group.add(innerCore);
+            createLabel("Lõi trong", new THREE.Vector3(0, -2.5, 0), group, "text-yellow-200");
+
+            // Lõi ngoài (Outer Core)
+            const outerCore = new THREE.Mesh(
+                new THREE.SphereGeometry(3.5, 32, 32, 0, sliceAngle),
+                new THREE.MeshStandardMaterial({color: 0xf97316, side: THREE.DoubleSide, roughness: 0.4})
+            );
+            group.add(outerCore);
+            createLabel("Lõi ngoài", new THREE.Vector3(-2.5, 2.5, -2), group, "text-orange-300");
+
+            // Manti (Mantle)
+            const mantle = new THREE.Mesh(
+                new THREE.SphereGeometry(6.5, 32, 32, 0, sliceAngle),
+                new THREE.MeshStandardMaterial({color: 0xb91c1c, side: THREE.DoubleSide, roughness: 0.8})
+            );
+            group.add(mantle);
+            createLabel("Lớp Manti", new THREE.Vector3(-5, 4, -4), group, "text-red-400");
+
+            // Vỏ Trái Đất (Crust)
+            const crust = new THREE.Mesh(
+                new THREE.SphereGeometry(6.7, 32, 32, 0, sliceAngle),
+                new THREE.MeshStandardMaterial({color: 0x0284c7, side: THREE.DoubleSide, roughness: 0.5}) // Màu xanh đại dương
+            );
+            group.add(crust);
+            createLabel("Vỏ Trái Đất", new THREE.Vector3(-6, 5, -5), group, "text-blue-300");
+
+            // Xoay góc đẹp hướng ra camera
+            group.rotation.x = Math.PI / 6;
+            group.rotation.y = -Math.PI / 4;
+            
+            state.st0.group = group;
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 5, 20)) };
+        }
+
+        // --- TRẠM 1: SỰ HÌNH THÀNH TRÁI ĐẤT ---
+        function buildStation1(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Quả cầu Trái Đất (Dùng Noise hoặc màu thuần để đổi)
+            const earthGeo = new THREE.SphereGeometry(6, 64, 64);
+            // Ban đầu nóng chảy (Magma)
+            const earthMat = new THREE.MeshStandardMaterial({
+                color: 0xff3300, emissive: 0xaa1100, emissiveIntensity: 1.0, roughness: 0.8
+            });
+            const earth = new THREE.Mesh(earthGeo, earthMat);
+            group.add(earth);
+            state.st1.earth = earth;
+            state.st1.matEarth = earthMat;
+
+            // Khí quyển (Ban đầu ẩn)
+            const cloudGeo = new THREE.SphereGeometry(6.2, 32, 32);
+            const cloudMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false
+            });
+            const clouds = new THREE.Mesh(cloudGeo, cloudMat);
+            group.add(clouds);
+            state.st1.clouds = clouds;
+
+            // Vành đai thiên thạch / Bụi (Sự bồi tụ)
+            const astGeo = new THREE.BufferGeometry();
+            const astCount = 500;
+            const astPos = new Float32Array(astCount * 3);
+            for(let i=0; i<astCount; i++) {
+                const r = 8 + Math.random() * 10;
+                const theta = Math.random() * Math.PI * 2;
+                const y = (Math.random() - 0.5) * 4;
+                astPos[i*3] = r * Math.cos(theta);
+                astPos[i*3+1] = y;
+                astPos[i*3+2] = r * Math.sin(theta);
+            }
+            astGeo.setAttribute('position', new THREE.BufferAttribute(astPos, 3));
+            const astMat = new THREE.PointsMaterial({size: 0.15, color: 0x888888});
+            const asteroids = new THREE.Points(astGeo, astMat);
+            group.add(asteroids);
+            state.st1.asteroids = asteroids;
+
+            createLabel("Sự bồi tụ vật chất<br>(Mặt trời tinh vân)", new THREE.Vector3(0, 8, 0), group);
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 5, 25)) };
+        }
+
+        // --- TRẠM 2: LÁT CẮT VỎ TRÁI ĐẤT (ĐỊA HÌNH 3D LOW-POLY) ---
+        function buildStation2(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Manti trên (Đáy)
+            const mantleGeo = new THREE.BoxGeometry(20, 5, 10);
+            const mantleMat = new THREE.MeshStandardMaterial({color: 0x9a3412, roughness: 0.9});
+            const mantle = new THREE.Mesh(mantleGeo, mantleMat);
+            mantle.position.set(0, -2.5, 0);
+            mantle.receiveShadow = true;
+            group.add(mantle);
+
+            // Vỏ Lục Địa (Bên trái - Có núi non gồ ghề)
+            const contGeo = new THREE.BoxGeometry(10, 5, 10, 10, 1, 10);
+            const posAttr = contGeo.attributes.position;
+            for(let i = 0; i < posAttr.count; i++) {
+                if (posAttr.getY(i) > 2.4) { // Chỉnh sửa các đỉnh mặt trên
+                    posAttr.setY(i, 2.5 + Math.random() * 2);
+                }
+            }
+            contGeo.computeVertexNormals();
+            const contMat = new THREE.MeshStandardMaterial({color: 0x78350f, flatShading: true});
+            const contCrust = new THREE.Mesh(contGeo, contMat);
+            contCrust.position.set(-5, 2.5, 0);
+            contCrust.castShadow = true;
+            contCrust.receiveShadow = true;
+            group.add(contCrust);
+            state.st2.contCrust = contCrust;
+
+            // Lớp phủ thực vật xanh
+            const grassGeo = contGeo.clone();
+            const grassMat = new THREE.MeshStandardMaterial({color: 0x4d7c0f, flatShading: true});
+            const grass = new THREE.Mesh(grassGeo, grassMat);
+            grass.position.set(-5, 2.52, 0); // Nâng lên 1 chút để không bị đè
+            group.add(grass);
+
+            // Vỏ Đại Dương (Bên phải - Mỏng, chìm dưới nước)
+            const oceanGeo = new THREE.BoxGeometry(10, 1.5, 10);
+            const oceanMat = new THREE.MeshStandardMaterial({color: 0x334155});
+            const oceanCrust = new THREE.Mesh(oceanGeo, oceanMat);
+            oceanCrust.position.set(5, 0.75, 0);
+            oceanCrust.receiveShadow = true;
+            group.add(oceanCrust);
+            state.st2.oceanCrust = oceanCrust;
+
+            // Nước biển
+            const waterGeo = new THREE.BoxGeometry(10, 3, 10);
+            const waterMat = new THREE.MeshPhysicalMaterial({color: 0x0284c7, transparent: true, opacity: 0.7, transmission: 0.9, roughness: 0.1});
+            const water = new THREE.Mesh(waterGeo, waterMat);
+            water.position.set(5, 3, 0);
+            group.add(water);
+
+            createLabel("Vỏ Lục Địa", new THREE.Vector3(-5, 6, 0), group, "text-yellow-400");
+            createLabel("Vỏ Đại Dương", new THREE.Vector3(5, 5, 0), group, "text-blue-300");
+            createLabel("Manti trên", new THREE.Vector3(0, -2, 5.5), group, "text-orange-400");
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 12, 25)) };
+        }
+
+        // --- TRẠM 3: PHÂN LOẠI ĐÁ ---
+        function buildStation3(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Bệ đỡ
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(8, 9, 0.5, 32), new THREE.MeshStandardMaterial({color: 0x1e293b}));
+            base.position.set(0, -2, 0);
+            group.add(base);
+
+            // Đá Macma (Igneous) - Hình gồ ghề (Icosahedron)
+            const magGeo = new THREE.IcosahedronGeometry(2, 0);
+            const magMat = new THREE.MeshStandardMaterial({color: 0x3f3f46, roughness: 0.9, flatShading: true});
+            const magRock = new THREE.Mesh(magGeo, magMat);
+            magRock.position.set(-5, 0, 0);
+            group.add(magRock);
+            state.st3.rocks.push(magRock);
+            createLabel("<span class='text-red-400'>Đá Macma</span>", new THREE.Vector3(-5, 2.5, 0), group);
+
+            // Đá Trầm tích (Sedimentary) - Có lớp (Box xếp chồng)
+            const sedGroup = new THREE.Group();
+            const colors = [0x92400e, 0xb45309, 0xd97706, 0x92400e];
+            for(let i=0; i<4; i++) {
+                const layer = new THREE.Mesh(new THREE.BoxGeometry(3, 0.7, 3), new THREE.MeshStandardMaterial({color: colors[i], roughness: 0.8}));
+                layer.position.y = i * 0.7 - 1;
+                sedGroup.add(layer);
+            }
+            sedGroup.position.set(0, 0, 4);
+            group.add(sedGroup);
+            state.st3.rocks.push(sedGroup);
+            createLabel("<span class='text-orange-300'>Đá Trầm tích</span>", new THREE.Vector3(0, 2.5, 4), group);
+
+            // Đá Biến chất (Metamorphic) - Cấu trúc tinh thể (Dodecahedron)
+            const metGeo = new THREE.DodecahedronGeometry(2, 0);
+            const metMat = new THREE.MeshPhysicalMaterial({color: 0xa855f7, metalness: 0.3, roughness: 0.2, clearcoat: 0.5});
+            const metRock = new THREE.Mesh(metGeo, metMat);
+            metRock.position.set(5, 0, 0);
+            group.add(metRock);
+            state.st3.rocks.push(metRock);
+            createLabel("<span class='text-purple-300'>Đá Biến chất</span>", new THREE.Vector3(5, 2.5, 0), group);
+
+            createLabel("VẬT LIỆU CẤU TẠO VỎ TRÁI ĐẤT", new THREE.Vector3(0, 6, 0), group, "text-lg text-yellow-300");
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 8, 22)) };
+        }
+
+        const infoData = [
+            { 
+                title: "0. Cấu trúc Trái Đất", 
+                desc: "Mô hình cắt lớp cấu tạo Trái Đất bao gồm: <b>Lõi trong (rắn)</b>, <b>Lõi ngoài (lỏng)</b>, <b>Lớp Manti (quánh dẻo)</b> và ngoài cùng là <b>Vỏ Trái Đất</b> mỏng nhưng cứng chắc.<br><i>Dùng chuột xoay mô hình để quan sát các lớp.</i>",
+                ctrlId: "ctrl-st0"
+            },
+            { 
+                title: "1. Sự hình thành Trái Đất", 
+                desc: "Thuyết tinh vân mặt trời: Trái Đất và các hành tinh hình thành từ sự ngưng tụ của một đám mây bụi và khí.<br>Vật chất bồi tụ dần, do lực hấp dẫn. Ban đầu Trái Đất nóng chảy, sau đó nguội dần tạo thành lớp vỏ rắn.",
+                ctrlId: "ctrl-st1"
+            },
+            { 
+                title: "2. Cấu tạo vỏ Trái Đất", 
+                desc: "Vỏ Trái Đất là lớp ngoài cùng, cứng, mỏng nhất. Được chia làm 2 loại chính: Vỏ lục địa và Vỏ đại dương.<br>Bên dưới lớp vỏ là tầng Manti trên quánh dẻo.",
+                ctrlId: "ctrl-st2"
+            },
+            { 
+                title: "3. Vật liệu cấu tạo vỏ Trái Đất", 
+                desc: "Vỏ Trái Đất được cấu tạo từ các <b>Khoáng vật</b> và <b>Đá</b>.<br>Dựa vào nguồn gốc, đá được chia thành 3 nhóm: Đá Macma, Đá Trầm tích và Đá Biến chất.",
+                ctrlId: null
+            }
+        ];
+
+        stations.push( buildStation0(new THREE.Vector3(0,0,0)) ); // 0: Overview/Cutaway
+        stations.push( buildStation1(new THREE.Vector3(-50, 0, 0)) );
+        stations.push( buildStation2(new THREE.Vector3(0, 0, -50)) );
+        stations.push( buildStation3(new THREE.Vector3(50, 0, 0)) );
+
+        function changeStation(index) {
+            currentStation = index;
+            
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.nav-btn[data-target="${index}"]`).classList.add('active');
+            
+            document.getElementById('station-title').innerHTML = infoData[index].title;
+            document.getElementById('station-desc').innerHTML = infoData[index].desc;
+
+            // Hide controls
+            document.getElementById('controls-panel').classList.add('hidden');
+            ['ctrl-st0', 'ctrl-st1', 'ctrl-st2'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            document.getElementById('legend-st3').style.display = 'none';
+            
+            if(infoData[index].ctrlId) {
+                document.getElementById('controls-panel').classList.remove('hidden');
+                document.getElementById(infoData[index].ctrlId).classList.remove('hidden');
+            }
+            if(index === 3) {
+                document.getElementById('legend-st3').style.display = 'block';
+            }
+
+            // Camera animation
+            const st = stations[index];
+            new TWEEN.Tween(camera.position)
+                .to({ x: st.camTarget.x, y: st.camTarget.y, z: st.camTarget.z }, 1500)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+                
+            new TWEEN.Tween(controls.target)
+                .to({ x: st.pos.x, y: st.pos.y, z: st.pos.z }, 1500)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => changeStation(parseInt(e.target.dataset.target)));
+        });
+
+        // --- INTERACTIVITY ---
+
+        // Trạm 1: Tua thời gian
+        document.getElementById('slider-time').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value);
+            // 0: Nóng chảy, 100: Hiện tại
+            
+            // Color lerp (Red/Orange -> Blue/Green)
+            const cStart = new THREE.Color(0xff3300);
+            const cEnd = new THREE.Color(0x0ea5e9); // Sky blue
+            const cCurrent = cStart.clone().lerp(cEnd, val / 100);
+            
+            state.st1.matEarth.color = cCurrent;
+            
+            // Emissive fading
+            state.st1.matEarth.emissiveIntensity = 1.0 - (val / 100);
+
+            // Clouds appearing
+            state.st1.clouds.material.opacity = (val / 100) * 0.4;
+
+            // Asteroids fading away (absorbed)
+            state.st1.asteroids.material.opacity = 1.0 - (val / 50); // fades out halfway
+
+            // Update text
+            const label = document.getElementById('val-time');
+            if(val < 30) { label.innerText = "Nóng chảy"; label.className = "text-red-400 font-bold"; }
+            else if (val < 70) { label.innerText = "Nguội dần"; label.className = "text-orange-300 font-bold"; }
+            else { label.innerText = "Hình thành màng rắn"; label.className = "text-blue-300 font-bold"; }
+        });
+
+        // Trạm 2: Thông tin vỏ
+        const crustInfo = document.getElementById('crust-info');
+        document.getElementById('btn-show-cont').addEventListener('click', () => {
+            crustInfo.innerHTML = "<b>Vỏ Lục địa:</b><br>- Độ dày: Rất dày (trung bình 35-40km, núi cao có thể 70-80km).<br>- Cấu tạo: Đá Granite (đá granit) là chủ yếu.<br>- Đặc điểm: Phân bố thành các mảng lục địa lớn.";
+            // Highlight
+            state.st2.contCrust.material.emissive.setHex(0x552200);
+            state.st2.oceanCrust.material.emissive.setHex(0x000000);
+        });
+        document.getElementById('btn-show-ocean').addEventListener('click', () => {
+            crustInfo.innerHTML = "<b>Vỏ Đại dương:</b><br>- Độ dày: Mỏng (chỉ khoảng 5-10km).<br>- Cấu tạo: Đá Basalt (đá bazan) là chủ yếu.<br>- Đặc điểm: Nằm dưới các đại dương sâu thẳm.";
+            // Highlight
+            state.st2.oceanCrust.material.emissive.setHex(0x112233);
+            state.st2.contCrust.material.emissive.setHex(0x000000);
+        });
+
+
+        // --- QUIZ SYSTEM ---
+        const quizData = [
+            {
+                q: "Theo hệ Mặt Trời, Trái Đất hình thành như thế nào?",
+                options: ["Từ vụ nổ Big Bang trực tiếp", "Do sự bồi tụ của đám mây tinh vân Mặt Trời", "Từ một hành tinh lớn vỡ ra", "Do một ngôi sao khác đâm vào Mặt Trời"],
+                ans: 1
+            },
+            {
+                q: "Vỏ Trái Đất được phân chia thành mấy kiểu chính?",
+                options: ["1 (Vỏ duy nhất)", "2 (Vỏ lục địa và Vỏ đại dương)", "3 (Vỏ trên, vỏ giữa, vỏ dưới)", "4 (Đất, Nước, Không khí, Lửa)"],
+                ans: 1
+            },
+            {
+                q: "Đá nào sau đây KHÔNG thuộc nhóm cấu tạo nên Vỏ Trái Đất?",
+                options: ["Đá Macma", "Đá Trầm tích", "Đá Biến chất", "Đá Nhân tạo"],
+                ans: 3
+            },
+            {
+                q: "Loại đá nào chiếm ưu thế ở lớp Vỏ Đại Dương?",
+                options: ["Đá Granite (Hoa cương)", "Đá Basalt (Bazan)", "Đá Vôi", "Đá Phiến"],
+                ans: 1
+            },
+            {
+                q: "Đặc điểm nào sau đây mô tả đúng nhất về Vỏ Lục địa?",
+                options: ["Rất mỏng, dưới 10km", "Cấu tạo chủ yếu bằng đá Basalt", "Rất dày, cấu tạo chủ yếu bằng đá Granite", "Nằm dưới đáy biển sâu"],
+                ans: 2
+            }
+        ];
+
+        let userAnswers = new Array(quizData.length).fill(null);
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+            quizData.forEach((item, qIndex) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = "mb-6 bg-gray-900 bg-opacity-70 p-4 rounded-xl border border-gray-700";
+                
+                const qTitle = document.createElement('h3');
+                qTitle.className = "text-lg font-bold mb-3 text-yellow-300";
+                qTitle.innerHTML = `Câu ${qIndex + 1}: ${item.q}`;
+                qDiv.appendChild(qTitle);
+
+                const optsGrid = document.createElement('div');
+                optsGrid.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
+                
+                item.options.forEach((optText, oIndex) => {
+                    const optBtn = document.createElement('div');
+                    optBtn.className = "quiz-option bg-gray-800 border border-gray-600 rounded-lg p-3 text-center";
+                    optBtn.innerHTML = optText;
+                    optBtn.onclick = () => selectOption(qIndex, oIndex, optsGrid);
+                    optsGrid.appendChild(optBtn);
+                });
+                
+                qDiv.appendChild(optsGrid);
+                container.appendChild(qDiv);
+            });
+        }
+
+        function selectOption(qIndex, oIndex, gridEl) {
+            userAnswers[qIndex] = oIndex;
+            Array.from(gridEl.children).forEach((child, idx) => {
+                child.classList.remove('selected');
+                if (idx === oIndex) child.classList.add('selected');
+            });
+        }
+
+        document.getElementById('btn-open-quiz').addEventListener('click', () => {
+            renderQuiz();
+            userAnswers.fill(null);
+            document.getElementById('quiz-score').innerText = "0";
+            document.getElementById('btn-submit-quiz').style.display = 'block';
+            document.getElementById('quiz-overlay').style.display = 'flex';
+        });
+
+        document.getElementById('btn-close-quiz').addEventListener('click', () => {
+            document.getElementById('quiz-overlay').style.display = 'none';
+        });
+
+        document.getElementById('btn-submit-quiz').addEventListener('click', () => {
+            let score = 0;
+            const qDivs = document.getElementById('quiz-container').children;
+            
+            quizData.forEach((item, qIndex) => {
+                const optsGrid = qDivs[qIndex].children[1];
+                const selectedIdx = userAnswers[qIndex];
+                
+                Array.from(optsGrid.children).forEach((child, idx) => {
+                    child.classList.remove('selected', 'correct', 'wrong');
+                    if (idx === item.ans) {
+                        child.classList.add('correct');
+                    } else if (idx === selectedIdx) {
+                        child.classList.add('wrong');
+                    }
+                });
+
+                if (selectedIdx === item.ans) score++;
+            });
+            
+            document.getElementById('quiz-score').innerText = score;
+            document.getElementById('btn-submit-quiz').style.display = 'none';
+        });
+
+        // --- RENDER LOOP ---
+        function updateLabels() {
+            const hw = window.innerWidth / 2;
+            const hh = window.innerHeight / 2;
+            
+            activeLabels.forEach(label => {
+                const pos = label.pos.clone();
+                if(label.parent && label.parent !== scene) {
+                    label.parent.localToWorld(pos);
+                }
+                pos.project(camera);
+                
+                if (pos.z > 1 || pos.x < -1.2 || pos.x > 1.2 || pos.y < -1.2 || pos.y > 1.2) {
+                    label.element.classList.remove('visible');
+                } else {
+                    label.element.classList.add('visible');
+                    label.element.style.left = (pos.x * hw + hw) + 'px';
+                    label.element.style.top = (-(pos.y * hh) + hh) + 'px';
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            controls.update();
+
+            const time = clock.getElapsedTime();
+
+            // Trạm 0: Xoay quả địa cầu cắt lớp
+            if(state.st0.group) {
+                state.st0.group.rotation.y -= 0.005;
+            }
+
+            // Trạm 1: Rotate Earth and Asteroids
+            if(state.st1.earth) {
+                state.st1.earth.rotation.y = time * 0.2;
+                state.st1.clouds.rotation.y = time * 0.25;
+                state.st1.asteroids.rotation.y = time * 0.1;
+            }
+
+            // Trạm 3: Rotate Rocks
+            if(state.st3.rocks.length > 0) {
+                state.st3.rocks.forEach((rock, i) => {
+                    rock.rotation.y = time * 0.5 + i;
+                    rock.rotation.x = Math.sin(time + i) * 0.2;
+                });
+            }
+
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Khởi động
+        window.onload = () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 800);
+                
+                changeStation(0); 
+                animate();
+            }, 1000);
+        };
+    </script>
+</body>
+</html>

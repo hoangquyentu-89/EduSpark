@@ -1,0 +1,91 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab</title></head><body><script>function Lab(C){
+const $=s=>document.querySelector(s),B=document.body;
+B.innerHTML=`<style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:#0b1220;color:#e8eefc;height:100vh;overflow:hidden}
+#m{display:flex;height:100%}#cv{flex:1;min-width:0;touch-action:none;cursor:grab}
+#p{width:380px;overflow:auto;padding:14px;background:#111a2e;border-left:1px solid #26365c}
+h1{font-size:18px;margin:0}small{color:#8fa3cc}#bar{height:6px;background:#1a2745;border-radius:4px;margin-top:8px;overflow:hidden}#bar i{display:block;height:100%;background:#3ecf8e;width:0;transition:.4s}
+.tabs{display:flex;gap:4px;margin:10px 0}.tabs b{flex:1;text-align:center;padding:7px 2px;border-radius:8px;background:#1a2745;cursor:pointer;font-size:12px}.tabs b.on{background:#3b6cff}.tabs b.ok{outline:2px solid #3ecf8e}
+.q{background:#17233f;border-radius:10px;padding:10px;margin:8px 0}.o{display:block;width:100%;text-align:left;margin:4px 0;padding:7px 9px;border:1px solid #2c3f6e;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}.o.g{background:#14532d}.o.r{background:#7f1d1d}.ex{color:#9fe3b8;font-size:13px}
+input[type=range]{width:100%}label{display:block;margin:8px 0}
+#in{position:fixed;inset:0;background:#000;z-index:9}#ic{width:100%;height:100%}
+#cap,#ti{position:absolute;left:0;right:0;text-align:center;padding:0 20px;text-shadow:0 2px 10px #000}#cap{bottom:14%;font-size:20px}#ti{top:12%;font-size:32px;font-weight:700}#ti small{display:block;font-size:15px;font-weight:400}
+#sk{position:absolute;right:20px;bottom:20px;padding:10px 18px;border:0;border-radius:10px;background:#3b6cff;color:#fff;font-size:15px;cursor:pointer}
+@media(max-width:800px){#m{flex-direction:column}#p{width:100%;height:55%}}
+</style>
+<div id=m><canvas id=cv></canvas><div id=p><h1></h1><small></small><div id=bar><i></i></div><div class=tabs></div><div id=sec></div></div></div>
+<div id=in><canvas id=ic></canvas><div id=ti></div><div id=cap></div><button id=sk>Bỏ qua ▶</button></div>`;
+$('h1').textContent=C.title;$('small').textContent=C.lesson;
+$('#ti').innerHTML=C.title+'<small>'+C.lesson+'</small>';
+let st={...C.init},cur=0,rx=-.35,ry=.6,dr=0,lx=0,ly=0,ok={},tot=0,t0=null;
+C.S.forEach(s=>tot+=s.q.length);
+const cv=$('#cv'),c=cv.getContext('2d'),ic=$('#ic'),c2=ic.getContext('2d');
+function draw(c,W,H,sc,rx,ry,z){
+ const s=Math.min(W,H)/2*z,cx=W/2,cy=H/2;
+ const P=p=>{const x1=p.x*Math.cos(ry)+p.z*Math.sin(ry),z1=-p.x*Math.sin(ry)+p.z*Math.cos(ry);
+  const y1=p.y*Math.cos(rx)-z1*Math.sin(rx),z2=p.y*Math.sin(rx)+z1*Math.cos(rx),f=3/(3+z2);
+  return{X:cx+x1*s*f,Y:cy-y1*s*f,z:z2,f}};
+ (sc.lines||[]).forEach(l=>{const a=P(l.a),b=P(l.b);c.strokeStyle=l.c||'#6b7fb0';c.lineWidth=l.w||1.2;c.beginPath();c.moveTo(a.X,a.Y);c.lineTo(b.X,b.Y);c.stroke()});
+ (sc.pts||[]).map(p=>({p,...P(p)})).sort((a,b)=>b.z-a.z).forEach(o=>{
+  const r=Math.max((o.p.r||.05)*s*o.f,1.5),g=c.createRadialGradient(o.X-r*.3,o.Y-r*.3,r*.1,o.X,o.Y,r);
+  g.addColorStop(0,'#fff');g.addColorStop(.3,o.p.c||'#9cf');g.addColorStop(1,'#0008');
+  c.globalAlpha=o.p.a??1;c.fillStyle=g;c.beginPath();c.arc(o.X,o.Y,r,0,7);c.fill();c.globalAlpha=1;
+  if(o.p.t){c.fillStyle='#fff';c.font='bold '+Math.max(11,r*.8)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(o.p.t,o.X,o.Y)}});
+}
+function fit(k,x){const w=k.clientWidth*devicePixelRatio|0,h=k.clientHeight*devicePixelRatio|0;if(x.canvas.width!=w||x.canvas.height!=h){x.canvas.width=w;x.canvas.height=h}}
+function upd(){const e=$('#inf');if(e)e.innerHTML=C.info(st);C.S[cur].c?.forEach(k=>{$('#v_'+k.k).textContent=(+st[k.k]).toFixed(k.step<1?2:0)})}
+function prog(){const n=Object.keys(ok).length;$('#bar i').style.width=n/tot*100+'%';
+ [...document.querySelectorAll('.tabs b')].forEach((b,i)=>b.classList.toggle('ok',C.S[i].q.every((_,j)=>ok[i+'_'+j])));
+ if(n==tot)$('small').textContent='🎉 Hoàn thành phòng lab! Bạn đã trả lời đúng '+n+'/'+tot+' câu.'}
+function show(i){cur=i;Object.assign(st,C.S[i].set||{});const s=C.S[i];
+ [...document.querySelectorAll('.tabs b')].forEach((b,k)=>b.classList.toggle('on',k==i));
+ $('#sec').innerHTML=`<p>${s.t}</p>`+(s.c||[]).map(k=>`<label>${k.l}: <b id=v_${k.k}></b><input type=range id=r_${k.k} min=${k.min} max=${k.max} step=${k.step} value=${st[k.k]}></label>`).join('')+`<div id=inf class=q></div>`+
+ s.q.map((q,j)=>`<div class=q><b>Câu ${j+1}.</b> ${q.q}${q.o.map((o,k)=>`<button class=o data-j=${j} data-k=${k}>${o}</button>`).join('')}<div class=ex></div></div>`).join('');
+ (s.c||[]).forEach(k=>{const r=$('#r_'+k.k);r.oninput=()=>{st[k.k]=+r.value;upd()}});
+ document.querySelectorAll('.o').forEach(b=>b.onclick=()=>{const j=+b.dataset.j,k=+b.dataset.k,q=s.q[j],key=i+'_'+j;if(ok[key])return;
+  if(k==q.a){b.classList.add('g');ok[key]=1;b.parentNode.querySelector('.ex').textContent='✔ '+q.e;prog()}
+  else{b.classList.add('r');b.parentNode.querySelector('.ex').textContent='✘ Chưa đúng, hãy quan sát mô hình rồi thử lại.'}});
+ upd();prog()}
+$('.tabs').innerHTML=C.S.map((s,i)=>`<b>${i+1}. ${s.h}</b>`).join('');
+document.querySelectorAll('.tabs b').forEach((b,i)=>b.onclick=()=>show(i));
+cv.onpointerdown=e=>{dr=1;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(dr){ry+=(e.clientX-lx)*.01;rx=Math.max(-1.5,Math.min(1.5,rx+(e.clientY-ly)*.01));lx=e.clientX;ly=e.clientY}};
+cv.onpointerup=()=>dr=0;
+$('#sk').onclick=()=>$('#in').remove();
+show(0);
+const D=2.6;
+function L(ms){const t=ms/1000;
+ if(!dr)ry+=.003;
+ fit(cv,c);draw(c,cv.width,cv.height,C.scene(st,t),rx,ry,1.15);
+ const I=$('#in');
+ if(I){if(t0===null)t0=t;const e=t-t0,k=Math.min(e/(D*C.cap.length),1);fit(ic,c2);const W=ic.width,H=ic.height;
+  const g=c2.createRadialGradient(W/2,H/2,0,W/2,H/2,W*.7);g.addColorStop(0,C.bg||'#16305e');g.addColorStop(1,'#000');c2.fillStyle=g;c2.fillRect(0,0,W,H);
+  for(let i=0;i<70;i++){c2.fillStyle='rgba(255,255,255,'+(.3+.3*Math.sin(t+i))+')';c2.fillRect((Math.sin(i*91.7)*.5+.5)*W,(Math.sin(i*37.3)*.5+.5)*H,2,2)}
+  draw(c2,W,H,C.scene({...C.init,...C.demo(k)},t),-.3+.15*Math.sin(t*.5),t*.4,.75+.35*k);
+  $('#cap').textContent=C.cap[Math.min(Math.floor(e/D),C.cap.length-1)];$('#ti').style.opacity=Math.min(e/1.2,1);
+  $('#sk').textContent=k>=1?'Vào phòng lab ▶':'Bỏ qua ▶'}
+ requestAnimationFrame(L)}
+requestAnimationFrame(L);
+}
+
+const SYM='H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar'.split(' ');
+const shells=Z=>[Math.min(Z,2),Math.min(Math.max(Z-2,0),8),Math.min(Math.max(Z-10,0),8)];
+Lab({title:'Quy tắc octet & Liên kết ion',lesson:'Hóa học 10 (KNTT) – Chương 3: Bài 10 Quy tắc octet, Bài 11 Liên kết ion',bg:'#1a2a5e',
+init:{Z:11,v:0,mode:0},demo:k=>({mode:1,v:Math.min(k*1.6,1)}),
+cap:['Mỗi nguyên tử có các lớp electron…','Lớp ngoài cùng đủ 8 electron là bền vững – quy tắc octet','Na nhường 1 e, Cl nhận 1 e…','Hai ion trái dấu hút nhau: liên kết ion!'],
+scene:(s,t)=>{const P=[],L=[];
+ const ring=(cx,r)=>{for(let i=0;i<40;i++){const a=i/40*6.283,b=(i+1)/40*6.283;L.push({a:{x:cx+r*Math.cos(a),y:0,z:r*Math.sin(a)},b:{x:cx+r*Math.cos(b),y:0,z:r*Math.sin(b)},c:'#4a5f94'})}};
+ const atom=(cx,sh,lab,col,sc)=>{let last=0;sh.forEach((n,k)=>{if(n)last=k});P.push({x:cx,y:0,z:0,r:.15*sc,c:col,t:lab});
+  sh.forEach((n,k)=>{const r=(.3+.2*k)*sc;ring(cx,r);for(let i=0;i<n;i++){const a=t*(.9-.25*k)+i*6.283/n;P.push({x:cx+r*Math.cos(a),y:0,z:r*Math.sin(a),r:.045*sc,c:k==last?'#fc3':'#7cf'})}})};
+ if(s.mode==0)atom(0,shells(s.Z),SYM[s.Z-1],'#99a',1.3);
+ else{atom(-.85,[2,8,0],s.v>.95?'Na⁺':'Na','#889',.8);atom(.85,[2,8,7],s.v>.95?'Cl⁻':'Cl','#4a8',.8);
+  P.push({x:-.29+.58*s.v,y:.2*Math.sin(3.14*s.v),z:0,r:.05,c:'#fc3'})}
+ return{pts:P,lines:L}},
+info:s=>s.mode==0?`<b>${SYM[s.Z-1]}</b> (Z=${s.Z}): cấu hình lớp ${shells(s.Z).filter(x=>x).join('/')} → <b>${shells(s.Z).filter(x=>x).pop()}</b> e lớp ngoài cùng`:(s.v<.05?'Na: 2/8/1 · Cl: 2/8/7':s.v>.95?'Na⁺ 2/8 · Cl⁻ 2/8/8 → cùng đạt octet, hút nhau bằng lực tĩnh điện':'Electron đang chuyển từ Na sang Cl…'),
+S:[{h:'Lớp vỏ',set:{mode:0},c:[{k:'Z',l:'Số proton Z',min:1,max:18,step:1}],t:'Kéo thanh Z để xếp electron vào các lớp (tối đa 2/8/8). Electron màu vàng ở lớp ngoài cùng là electron hóa trị.',
+ q:[{q:'Nguyên tử Ne (Z=10) có bao nhiêu electron ở lớp ngoài cùng?',o:['2','8','6'],a:1,e:'Ne: 2/8, lớp ngoài có 8 e (octet).'},{q:'Cấu hình lớp electron của Cl (Z=17)?',o:['2/8/5','2/8/7','2/7/8'],a:1,e:'Cl: 2/8/7.'}]},
+ {h:'Quy tắc octet',set:{mode:0,Z:11},c:[{k:'Z',l:'Số proton Z',min:1,max:18,step:1}],t:'Nguyên tử có xu hướng nhường, nhận hoặc góp chung electron để lớp ngoài cùng có 8 e (He: 2 e) giống khí hiếm. Thử Z=11 và Z=17.',
+ q:[{q:'Na (Z=11) muốn đạt octet sẽ:',o:['Nhường 1 e','Nhận 7 e','Nhận 1 e'],a:0,e:'Nhường 1 e thì còn lớp 2/8.'},{q:'Cl (Z=17) muốn đạt octet sẽ:',o:['Nhường 7 e','Nhận 1 e','Nhận 7 e'],a:1,e:'Nhận 1 e thành 2/8/8.'}]},
+ {h:'Liên kết ion',set:{mode:1,v:0},c:[{k:'v',l:'Chuyển electron',min:0,max:1,step:.01}],t:'Kéo thanh để chuyển 1 electron từ Na sang Cl. Hai ion trái dấu tạo thành hút nhau.',
+ q:[{q:'Khi Na nhường 1 e sẽ tạo thành:',o:['Na⁺','Na⁻','Na²⁺'],a:0,e:'Mất 1 e → ion dương Na⁺.'},{q:'Liên kết ion trong NaCl hình thành do:',o:['Lực hút tĩnh điện giữa ion trái dấu','Dùng chung cặp electron','Lực hút giữa các phân tử'],a:0,e:'Đó là bản chất của liên kết ion.'}]}]});
+</script></body></html>

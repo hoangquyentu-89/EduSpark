@@ -1,0 +1,45 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phòng lab Địa lí 12: Thiên nhiên nhiệt đới ẩm gió mùa</title>
+<style>*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:#0b1220;color:#e8eefc}
+#w{max-width:900px;margin:auto;padding:14px}h1{font-size:20px;margin:0}small{color:#8fa3cc}
+#bar{height:6px;background:#1a2745;border-radius:4px;margin:10px 0;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#3ecf8e;transition:.4s}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}.tabs b{flex:1;min-width:105px;text-align:center;padding:8px 4px;border-radius:8px;background:#1a2745;cursor:pointer;font-size:13px}.tabs b.on{background:#3b6cff}.tabs b.ok{outline:2px solid #3ecf8e}
+video{width:100%;border-radius:12px;background:#000;max-height:55vh}.q{background:#17233f;border-radius:10px;padding:10px 12px;margin:10px 0}
+.o{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10px;border:1px solid #2c3f6e;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}.o.g{background:#14532d}.o.r{background:#7f1d1d}.ex{color:#9fe3b8;font-size:13px}
+.go{padding:10px 18px;border:0;border-radius:10px;background:#3b6cff;color:#fff;font-size:15px;cursor:pointer;margin-top:10px}.note{background:#17233f;border-left:4px solid #3b6cff;padding:10px 12px;border-radius:8px;margin:10px 0;line-height:1.5}</style></head><body><div id=w>
+<h1>Thiên nhiên nhiệt đới ẩm gió mùa</h1><small>Địa lí 12 (KNTT) – Bài 2: Thiên nhiên nhiệt đới ẩm gió mùa (khí hậu, địa hình, sông ngòi)</small>
+<div id=bar><i></i></div><div class=tabs id=tb></div><div id=sc></div></div>
+<script>
+const S=[
+{h:'Khởi động',v:'full',t:'Xem toàn bộ video để có cái nhìn tổng quát, sau đó học từng phần.'},
+{h:'1. Nhiệt độ & nắng',v:'p1',t:'Khí hậu nước ta mang tính nhiệt đới: nhiệt độ cao, nhiều nắng. Video nêu nhiệt độ trên 20°C và khoảng 1.400 – 3.000 giờ nắng.',q:[
+ {q:'Số giờ nắng được nêu trong video khoảng:',o:['1.400 – 3.000 giờ','200 – 500 giờ','5.000 – 6.000 giờ'],a:0,e:'Nắng nhiều: khoảng 1.400 – 3.000 giờ.'},
+ {q:'Vì sao khí hậu nước ta mang tính nhiệt đới?',o:['Nằm trong vùng nội chí tuyến, nhận nhiều bức xạ Mặt Trời','Nằm gần cực Bắc','Do không có gió mùa'],a:0,e:'Vị trí nội chí tuyến bán cầu Bắc.'}]},
+{h:'2. Độ ẩm & mưa',v:'p2',t:'Bảng 2.2 (SGK): Lạng Sơn 1.318 mm – 83%; Láng (Hà Nội) 1.670 mm – 81%; Huế 2.936 mm – 84%; Cà Mau 2.394 mm – 83%. Video nêu độ ẩm trên 80%.',q:[
+ {q:'Theo bảng 2.2, trong 4 trạm, nơi có lượng mưa năm lớn nhất là:',o:['Lạng Sơn','Huế','Cà Mau'],a:1,e:'Huế: 2.936 mm.'},
+ {q:'Độ ẩm tương đối trung bình năm ở các trạm khoảng:',o:['Trên 80%','Dưới 50%','Dưới 30%'],a:0,e:'Từ 81% đến 84%, thể hiện tính ẩm cao.'}]},
+{h:'3. Gió mùa đông',v:'p3',t:'Gió mùa mùa đông (tháng 11 – tháng 4): do áp cao Xi-bia, hướng đông bắc, chủ yếu ở miền Bắc. Nửa đầu mùa đông lạnh khô; nửa sau lạnh ẩm, mưa phùn. Gió suy yếu dần khi xuống phía nam (chắn bởi dãy Bạch Mã).',q:[
+ {q:'Gió mùa mùa đông ở nước ta xuất phát từ:',o:['Áp cao Xi-bia','Áp cao cận chí tuyến Nam bán cầu','Vịnh Ben-gan'],a:0,e:'Khối khí lạnh từ áp cao Xi-bia di chuyển xuống.'},
+ {q:'Nửa sau mùa đông, miền Bắc có thời tiết:',o:['Lạnh khô','Lạnh ẩm, mưa phùn','Nóng ẩm'],a:1,e:'Gió đi qua biển nên lạnh ẩm, mưa phùn vùng ven biển và đồng bằng sông Hồng.'},
+ {q:'Khi xuống phía nam, gió mùa Đông Bắc:',o:['Mạnh lên','Suy yếu dần','Không đổi'],a:1,e:'Suy yếu, bị chặn lại ở dãy Bạch Mã.'}]},
+{h:'4. Gió mùa hạ',v:'p3',t:'Gió mùa mùa hạ (tháng 5 – tháng 10): đầu mùa, luồng khí từ vịnh Ben-gan vượt Trường Sơn thành gió phơn Tây Nam khô nóng (gió Lào) ở Bắc Trung Bộ và phía nam Tây Bắc. Giữa và cuối mùa, gió từ áp cao cận chí tuyến Nam bán cầu gây mưa lớn cho Nam Bộ và Tây Nguyên.',q:[
+ {q:'Gió phơn Tây Nam (gió Lào) khô nóng xuất hiện chủ yếu ở:',o:['Bắc Trung Bộ và phía nam Tây Bắc','Đồng bằng sông Cửu Long','Đảo Phú Quốc'],a:0,e:'Do khối khí vượt Trường Sơn, trở nên khô nóng.'},
+ {q:'Giữa và cuối mùa hạ, gió mùa Tây Nam gây mưa lớn ở:',o:['Nam Bộ và Tây Nguyên','Đồng bằng sông Hồng','Duyên hải Nam Trung Bộ'],a:0,e:'Gió từ áp cao cận chí tuyến Nam bán cầu mang nhiều hơi nước.'}]},
+{h:'5. Bão & dải hội tụ',v:'p4',t:'Hoạt động của gió mùa Tây Nam cùng dải hội tụ nhiệt đới và bão là nguyên nhân chính gây mưa lớn mùa hạ. Mùa mưa và mùa khô lệch nhau giữa các vùng.',q:[
+ {q:'Nguyên nhân chính gây mưa lớn mùa hạ gồm:',o:['Gió mùa Tây Nam, dải hội tụ nhiệt đới, bão','Chỉ gió mùa Đông Bắc','Chỉ địa hình'],a:0,e:'Theo SGK.'},
+ {q:'Trong video, gió trong cơn bão chuyển động như thế nào?',o:['Xoáy quanh tâm bão','Thổi thẳng một hướng','Đứng yên'],a:0,e:'Gió xoáy quanh tâm bão.'}]},
+{h:'6. Địa hình',t:'Địa hình: nhiệt đới ẩm gió mùa làm quá trình xâm thực mạnh ở vùng đồi núi (xói mòn, rửa trôi, sạt lở) và bồi tụ nhanh ở đồng bằng hạ lưu sông. Ở vùng đá vôi hình thành địa hình carxtơ với hang động, thung khô (Quảng Bình, Ninh Bình...).',q:[
+ {q:'Quá trình chính hình thành địa hình ở miền đồi núi nước ta là:',o:['Xâm thực','Bồi tụ','Núi lửa'],a:0,e:'Xâm thực mạnh do mưa nhiều, mưa theo mùa.'},
+ {q:'Ở vùng đồng bằng hạ lưu sông, quá trình nổi bật là:',o:['Bồi tụ nhanh','Xâm thực mạnh','Đóng băng'],a:0,e:'Phù sa bồi đắp, đồng bằng mở rộng ra biển.'}]},
+{h:'7. Sông ngòi',t:'Sông ngòi: mạng lưới dày đặc (khoảng 2.360 sông dài trên 10 km), nhiều nước (tổng lượng nước khoảng 839 tỉ m³/năm), giàu phù sa (khoảng 200 triệu tấn/năm), chế độ nước theo mùa: mùa lũ trùng mùa mưa, mùa cạn trùng mùa khô.',q:[
+ {q:'Nước ta có khoảng bao nhiêu sông dài trên 10 km?',o:['2.360','236','23.600'],a:0,e:'Khoảng 2.360 con sông.'},
+ {q:'Mùa lũ của sông ngòi nước ta trùng với:',o:['Mùa mưa','Mùa khô','Mùa đông lạnh'],a:0,e:'Chế độ nước theo mùa, lũ trùng mùa mưa.'}]}];
+const $=s=>document.querySelector(s);let ok={},tot=0;S.forEach(s=>tot+=(s.q||[]).length);
+$('#tb').innerHTML=S.map(s=>`<b>${s.h}</b>`).join('');
+function prog(){const n=Object.keys(ok).length;$('#bar i').style.width=n/tot*100+'%';[...document.querySelectorAll('.tabs b')].forEach((b,i)=>b.classList.toggle('ok',!!S[i].q&&S[i].q.every((_,j)=>ok[i+'_'+j])));if(n==tot)$('small').textContent='🎉 Hoàn thành! Đúng '+n+'/'+tot+' câu.'}
+function show(i){const s=S[i];document.querySelectorAll('.tabs b').forEach((b,k)=>b.classList.toggle('on',k==i));
+$('#sc').innerHTML=(s.v?`<video src="video/${s.v}.mp4" controls ${i==0?'autoplay':''} playsinline></video>`:'')+`<div class=note>${s.t}</div>`+(s.q?s.q.map((q,j)=>`<div class=q><b>Câu ${j+1}.</b> ${q.q}${q.o.map((o,k)=>`<button class=o data-j=${j} data-k=${k}>${o}</button>`).join('')}<div class=ex></div></div>`).join(''):'<button class=go id=st>Bắt đầu học ▶</button>');
+if(!s.q)$('#st').onclick=()=>show(1);
+document.querySelectorAll('.o').forEach(b=>b.onclick=()=>{const j=+b.dataset.j,k=+b.dataset.k,q=s.q[j],key=i+'_'+j;if(ok[key])return;const ex=b.parentNode.querySelector('.ex');
+if(k==q.a){b.classList.add('g');ok[key]=1;ex.textContent='✔ '+q.e;prog()}else{b.classList.add('r');ex.textContent='✘ Chưa đúng, hãy xem lại video/nội dung rồi thử lại.'}});prog()}
+document.querySelectorAll('.tabs b').forEach((b,i)=>b.onclick=()=>show(i));show(0);
+</script></body></html>

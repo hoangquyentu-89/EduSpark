@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8" data-x="1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phòng Lab 3D: Giá trị lượng giác của góc lượng giác</title>
+<style>
+:root{--bg:#f4f1ea;--fg:#1c1b1a;--card:#fff;--ac:#b7791f;--ok:#2f855a;--no:#c53030;--bd:#d9d3c5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161d;--fg:#ece8df;--card:#1f2330;--ac:#e8b04a;--ok:#48bb78;--no:#fc8181;--bd:#363b4d}}
+:root[data-theme="dark"]{--bg:#14161d;--fg:#ece8df;--card:#1f2330;--ac:#e8b04a;--ok:#48bb78;--no:#fc8181;--bd:#363b4d}
+html,body{height:100%;margin:0;background:#0b1020;color:var(--fg);font:15px/1.5 system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;padding:8px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#hud>*{pointer-events:auto}
+#sc{align-self:flex-start;background:#000a;color:#fff;border-radius:99px;padding:4px 12px;font-weight:600}
+#nav{display:flex;gap:6px;overflow-x:auto}
+#nav button{flex:none;border:1px solid #fff4;background:#000a;color:#fff;border-radius:99px;padding:6px 12px;font-size:13px}
+#nav button.d{border-color:#f6c85f;color:#f6c85f}
+#hint{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;color:#fffb;font-size:13px;pointer-events:none}
+#p{position:fixed;left:0;right:0;bottom:0;max-height:56%;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 30px #0008;display:none}
+#p h2{margin:0 28px 8px 0;font-size:19px}
+#x{position:absolute;top:10px;right:12px;border:0;background:none;color:var(--fg);font-size:26px}
+.k{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:10px 12px;margin:8px 0}
+.k li{margin:3px 0}
+.b{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:12px 0}
+.b h3{margin:0 0 8px;font-size:15px}
+.o{display:block;width:100%;text-align:left;margin:5px 0;padding:9px 11px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.o.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 22%,var(--bg))}
+.o.no{border-color:var(--no);background:color-mix(in srgb,var(--no) 22%,var(--bg))}
+.btn{background:var(--ac);color:#111;border:0;border-radius:8px;padding:8px 16px;font-weight:700;margin-top:6px}
+.sl{min-height:38px;border:2px dashed var(--bd);border-radius:8px;padding:4px;margin:3px 0 8px}
+.sl.ok{border-color:var(--ok)}.sl.no{border-color:var(--no)}
+.ch{display:inline-block;margin:3px;padding:7px 10px;border-radius:8px;background:var(--ac);color:#111;font-size:14px}
+.ch.sel{outline:3px solid var(--fg)}
+#pool{padding:6px;border-radius:8px;background:var(--bg);min-height:34px}
+input.f{width:110px;padding:5px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+textarea{width:100%;box-sizing:border-box;min-height:90px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.fb{margin-top:6px;font-weight:600}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="sc"></div><div id="nav"></div></div>
+<div id="hint">Kéo để nhìn quanh · chạm vào mô hình để vào trạm, rồi thay số và xem hình 3D đổi theo</div>
+<div id="p"><button id="x" aria-label="Đóng">×</button><div id="pc"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const nz=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase().replace(/[^a-z0-9]/g,'');
+/*GEN*/
+const D=Math.PI/180,PI=Math.PI;
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[ri(0,a.length-1)],gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const fr=(n,d)=>{const g=gcd(n,d)||1;n/=g;d/=g;if(d<0){n=-n;d=-d}return d==1?`${n}`:`${n}/${d}`};
+const pf=(n,d)=>{const g=gcd(n,d)||1;n/=g;d/=g;if(d<0){n=-n;d=-d}if(n==0)return'0';const m=Math.abs(n);return(n<0?'−':'')+(m==1?'':m)+'π'+(d==1?'':'/'+d)};
+const near=(v,a,t=.01)=>Number.isFinite(v)&&Math.abs(v-a)<=t;
+const EXV=[[0,'0'],[.5,'1/2'],[Math.SQRT1_2,'√2/2'],[Math.sqrt(3)/2,'√3/2'],[1,'1'],[Math.sqrt(3)/3,'√3/3'],[Math.sqrt(3),'√3']];
+const ex=v=>{if(!Number.isFinite(v))return'không xác định';const m=EXV.find(([x])=>Math.abs(Math.abs(v)-x)<1e-9);return(m?(v<-1e-9?'−':'')+m[1]+' ≈ ':'')+v.toFixed(4)};
+function pn(s){s=String(s).trim().replace(/,/g,'.').replace(/\s+/g,'').replace(/pi/gi,'π').replace(/π/g,'(Math.PI)').replace(/√(\d+(\.\d+)?)/g,'Math.sqrt($1)').replace(/√\(/g,'Math.sqrt(').replace(/(\d|\))(?=\(|Math)/g,'$1*');if(!s||!/^[\d.+\-*/()]*$/.test(s.replace(/Math\.(PI|sqrt)/g,'')))return NaN;try{const v=Function('return '+s)();return typeof v=='number'?v:NaN}catch(e){return NaN}}
+const q4=a=>{const r=((a%360)+360)%360;return r==0||r==180?'trên trục hoành':r==90||r==270?'trên trục tung':'góc phần tư '+(r<90?'I':r<180?'II':r<270?'III':'IV')};
+const G={
+chasles(){const a=5*ri(-100,100),b=5*ri(-100,100),r=(((a+b)%360)+360)%360;return{q:`Cho sđ(Ou,Ov) = <b>${a}°</b>, sđ(Ov,Ow) = <b>${b}°</b>. Dùng hệ thức Chasles, tính số đo (độ) của góc (Ou,Ow) nằm trong [0°; 360°).`,h:'sđ(Ou,Ow) = a + b + k·360°',chk:v=>near(v,r,.5),ex:`${a} + (${b}) = ${a+b} ≡ ${r}° (mod 360°)`}},
+deg2rad(){const a=5*pick([ri(-36,-1),ri(1,36)]),r=a*D;return{q:`Đổi <b>${a}°</b> ra rađian (nhập kiểu <i>5π/36</i> hoặc chỉ hệ số <i>5/36</i> hoặc số thập phân).`,h:'a° = a·π/180',chk:v=>near(v,r,.003)||near(v,a/180,.0006),ex:`${a}° = ${a}·π/180 = ${pf(a,180)} ≈ ${r.toFixed(4)}`}},
+rad2deg(){const n=pick([4,5,6,9,10,12,15,18,20,30,36]),k=ri(1,2*n-1)*pick([1,-1]),d=180*k/n;return{q:`Đổi <b>${pf(k,n)}</b> rađian ra độ.`,h:'α rad = α·180/π (độ)',chk:v=>near(v,d,.05),ex:`${pf(k,n)} = ${fr(k,n)}·180° = ${d}°`}},
+arclen(){const R=ri(5,30),useDeg=ri(0,1);let al,t;if(useDeg){const d=ri(10,170);al=d*D;t=d+'°'}else{const[k,n]=pick([[1,15],[1,6],[1,4],[1,3],[2,5],[3,4],[5,6],[1,10]]);al=k*PI/n;t=pf(k,n)}const L=R*al;return{q:`Đường tròn bán kính <b>R = ${R} cm</b>. Tính độ dài cung có số đo <b>${t}</b> (cm, làm tròn 2 chữ số thập phân).`,h:'l = R·α (α tính bằng rađian)',chk:v=>near(v,L,.011),ex:`l = ${R} × ${al.toFixed(4)} ≈ ${L.toFixed(2)} cm`}},
+trig(){let a,f,v;do{a=pick([0,30,45,60,90,120,135,150,180,210,225,240,270,300,315,330,-30,-45,-60,-90,-120,-135,-150,390,405,420,495]);f=pick(['sin','cos','tan']);v=Math[f](a*D)}while(f=='tan'&&Math.abs(Math.cos(a*D))<1e-9);return{q:`Tính <b>${f} ${a}°</b> (nhập số thập phân hoặc dạng √3/2, 1/2, −√2/2…).`,h:'Xác định điểm M trên đường tròn lượng giác rồi lấy hoành độ (cos), tung độ (sin).',chk:r=>near(r,v,.011),ex:`${f} ${a}° = ${ex(v)}`}},
+pyth(){let[p,q,h]=pick([[3,4,5],[5,12,13],[8,15,17],[7,24,25],[20,21,29]]);if(ri(0,1))[p,q]=[q,p];const Q=ri(1,4),sg=Q<=2?1:-1,cg=(Q==1||Q==4)?1:-1,rg=['0 < α < π/2','π/2 < α < π','π < α < 3π/2','3π/2 < α < 2π'][Q-1],f=pick(['cos','tan']),sv=sg*p/h,cv=cg*q/h,ans=f=='cos'?cv:sv/cv;return{q:`Cho sin α = <b>${fr(sg*p,h)}</b> với <b>${rg}</b>. Tính <b>${f} α</b> (phân số hoặc số thập phân).`,h:'cos²α = 1 − sin²α, rồi xét dấu theo góc phần tư.',chk:r=>near(r,ans,.011),ex:`cos²α = 1 − sin²α = ${fr(q*q,h*h)} ⇒ cos α = ${fr(cg*q,h)} ; tan α = ${fr(sg*p,cg*q)}`}},
+expr(){const a=ri(2,9),b=ri(1,9),sg=pick([1,-1]);if(ri(0,1))return{q:`Tính A = ${a}sin²α + ${a}cos²α ${sg>0?'+':'−'} ${b} (A không phụ thuộc vào α).`,h:'sin²α + cos²α = 1',chk:r=>near(r,a+sg*b,.001),ex:`A = ${a}·1 ${sg>0?'+':'−'} ${b} = ${a+sg*b}`};return{q:`Tính B = ${a}(1 + tan²α)·cos²α ${sg>0?'+':'−'} ${b} (α ≠ π/2 + kπ).`,h:'1 + tan²α = 1/cos²α',chk:r=>near(r,a+sg*b,.001),ex:`B = ${a}·(1/cos²α)·cos²α ${sg>0?'+':'−'} ${b} = ${a+sg*b}`}},
+rel(){const[p,q,h]=pick([[3,4,5],[5,12,13],[8,15,17],[7,24,25]]),al=Math.atan2(p,q),[nm,fn]=pick([['−α',x=>-x],['π−α',x=>PI-x],['π/2−α',x=>PI/2-x],['π+α',x=>PI+x]]),f=pick(['sin','cos','tan']),v=Math[f](fn(al));return{q:`Cho sin α = <b>${fr(p,h)}</b> và cos α = <b>${fr(q,h)}</b>. Tính <b>${f}(${nm})</b> (phân số hoặc số thập phân).`,h:'Dùng công thức góc đối, bù, phụ, hơn kém π.',chk:r=>near(r,v,.011),ex:`${f}(${nm}) ≈ ${v.toFixed(4)}`}}};
+/*ENDGEN*/
+const ST_=[{a:50,auto:1},{a:60,R:10,auto:1},{a:30,auto:1},{a:40,auto:1},{a:30,auto:1}];
+const sg_=v=>Math.abs(v)<1e-9?'0':v>0?'+':'−';
+const OUT=[
+st=>{const a=st.a,r=((a%360)+360)%360,k=Math.round((a-r)/360);return `<b>sđ(Ou,Ov) = ${a}°</b><br>Chiều quay: ${a>0?'dương (ngược chiều kim đồng hồ)':a<0?'âm (cùng chiều kim đồng hồ)':'không quay'}<br>Số vòng quay: ${(a/360).toFixed(2)} vòng<br>Quy về [0°; 360°): ${a} = ${r}° ${k<0?'−':'+'} ${Math.abs(k)}·360°<br>Mọi góc cùng tia đầu, tia cuối: ${r}° + k·360° (k∈ℤ)`},
+st=>{const a=st.a,rad=a*D,fa=Number.isInteger(a)?pf(a,180):rad.toFixed(4);return `${a}° = ${a}·π/180 = <b>${fa}</b> ≈ ${rad.toFixed(4)} rad<br>1 rad = (180/π)° ≈ 57,2958°<br>Độ dài cung: l = R·|α| = ${st.R} × ${Math.abs(rad).toFixed(4)} = <b>${(st.R*Math.abs(rad)).toFixed(2)}</b>`},
+st=>{const a=st.a,c=Math.cos(a*D),s=Math.sin(a*D);return `M(x; y) với x = cos α, y = sin α<br>cos α = ${ex(c)}<br>sin α = ${ex(s)}<br>tan α = ${Math.abs(c)<1e-9?'không xác định (cos α = 0)':ex(s/c)}<br>cot α = ${Math.abs(s)<1e-9?'không xác định (sin α = 0)':ex(c/s)}<br>M nằm ${q4(a)}; dấu: sin ${sg_(s)}, cos ${sg_(c)}`},
+st=>{const a=st.a,c=Math.cos(a*D),s=Math.sin(a*D),f=v=>v.toFixed(4);return `sin²α + cos²α = ${f(s*s)} + ${f(c*c)} = <b>${f(s*s+c*c)}</b><br>`+(Math.abs(c)>1e-9?`1 + tan²α = ${f(1+s*s/(c*c))} ; 1/cos²α = ${f(1/(c*c))}<br>`:'tan α không xác định (cos α = 0)<br>')+(Math.abs(s)>1e-9?`1 + cot²α = ${f(1+c*c/(s*s))} ; 1/sin²α = ${f(1/(s*s))}<br>`:'cot α không xác định (sin α = 0)<br>')+(Math.abs(c*s)>1e-9?`tan α · cot α = <b>${f(s/c*c/s)}</b>`:'')},
+st=>{const a=st.a,f=v=>v.toFixed(3);const rows=[['α',a],['−α (đối)',-a],['π−α (bù)',180-a],['π/2−α (phụ)',90-a],['π+α (hơn kém π)',180+a]];return '<table style="width:100%;font-size:13px;border-collapse:collapse"><tr><th align=left>Góc</th><th>sin</th><th>cos</th></tr>'+rows.map(([n,x])=>`<tr><td>${n}</td><td align=center>${f(Math.sin(x*D))}</td><td align=center>${f(Math.cos(x*D))}</td></tr>`).join('')+'</table>sin(−α) = −sin α · cos(π−α) = −cos α · sin(π/2−α) = cos α · cos(π+α) = −cos α'}];
+const S=[
+{n:"Góc lượng giác",c:0xf87171,lec:["Tia Om quay quanh O từ tia đầu Ou đến tia cuối Ov quét một <b>góc lượng giác</b> (Ou,Ov).","Chiều <b>dương</b>: ngược chiều kim đồng hồ; chiều <b>âm</b>: cùng chiều kim đồng hồ. Quay 1 vòng = 360°; nửa vòng âm = −180°; 1,5 vòng âm = −540°.","Hai tia Ou, Ov cho <b>vô số</b> góc lượng giác, số đo sai khác nhau một bội nguyên của 360°.","<b>Hệ thức Chasles</b>: sđ(Ou,Ov) + sđ(Ov,Ow) = sđ(Ou,Ow) + k·360° (k∈ℤ)."],
+ ex:[{t:'lab',in:[{k:'a',l:'Số đo α (độ)',min:-720,max:720,v:50}],out:0},{t:'gen',g:'chasles',title:'Hệ thức Chasles'},{t:'mcq',q:"Tia Om quay theo chiều âm 1,5 vòng thì quét góc có số đo:",o:["−540°","540°","−360°","−180°"],a:0}]},
+{n:"Độ & rađian",c:0x60a5fa,lec:["1° = π/180 rad; 1 rad = (180/π)°; 360° = 2π rad.","Cung có số đo <b>1 rad</b> khi độ dài cung bằng bán kính R.","Cung của đường tròn bán kính R, số đo α (rad), có độ dài <b>l = R·α</b>.","Góc đặc biệt: 30°=π/6, 45°=π/4, 60°=π/3, 90°=π/2, 120°=2π/3, 135°=3π/4, 150°=5π/6, 180°=π."],
+ ex:[{t:'lab',in:[{k:'a',l:'Số đo α (độ)',min:-360,max:360,v:60},{k:'R',l:'Bán kính R',min:1,max:50,v:10}],out:1},{t:'gen',g:'deg2rad',title:'Đổi độ → rađian'},{t:'gen',g:'rad2deg',title:'Đổi rađian → độ'},{t:'gen',g:'arclen',title:'Độ dài cung tròn'}]},
+{n:"Đường tròn lượng giác",c:0x4ade80,lec:["Đường tròn lượng giác: tâm O, bán kính 1, gốc A(1; 0). Điểm M(x; y) biểu diễn góc α khi sđ(OA,OM) = α.","<b>cos α = x</b> (hoành độ), <b>sin α = y</b> (tung độ), <b>tan α = sin α / cos α</b> (cos α ≠ 0), <b>cot α = cos α / sin α</b> (sin α ≠ 0).","−1 ≤ sin α ≤ 1; −1 ≤ cos α ≤ 1; sin(α + k2π) = sin α; cos(α + k2π) = cos α.","Dấu theo góc phần tư: I (+,+) · II (sin +, cos −) · III (−,−) · IV (sin −, cos +).","Có thể dùng máy tính cầm tay để tính giá trị lượng giác và đổi độ ↔ rađian."],
+ ex:[{t:'lab',in:[{k:'a',l:'Số đo α (độ)',min:-360,max:360,v:30}],out:2},{t:'gen',g:'trig',title:'Giá trị lượng giác góc đặc biệt'},{t:'match',q:"Ghép góc phần tư với dấu của sin và cos:",p:[["Góc phần tư I","sin > 0, cos > 0"],["Góc phần tư II","sin > 0, cos < 0"],["Góc phần tư III","sin < 0, cos < 0"],["Góc phần tư IV","sin < 0, cos > 0"]]}]},
+{n:"Hệ thức cơ bản",c:0xfbbf24,lec:["<b>sin²a + cos²a = 1</b>","<b>1 + tan²a = 1/cos²a</b> (a ≠ π/2 + kπ)","<b>1 + cot²a = 1/sin²a</b> (a ≠ kπ)","<b>tan a · cot a = 1</b> (a ≠ kπ/2)"],
+ ex:[{t:'lab',in:[{k:'a',l:'Số đo α (độ)',min:-360,max:360,v:40}],out:3},{t:'gen',g:'pyth',title:'Biết sin α, tìm cos α / tan α'},{t:'gen',g:'expr',title:'Rút gọn biểu thức'},{t:'mcq',q:"1 + tan²a bằng:",o:["1/cos²a","1/sin²a","sin²a","cos²a"],a:0}]},
+{n:"Góc liên quan đặc biệt",c:0xc084fc,lec:["<b>Đối nhau</b> (a và −a): cos(−a) = cos a; sin(−a) = −sin a; tan(−a) = −tan a; cot(−a) = −cot a.","<b>Bù nhau</b> (a và π−a): sin(π−a) = sin a; cos(π−a) = −cos a; tan(π−a) = −tan a.","<b>Phụ nhau</b> (a và π/2−a): sin(π/2−a) = cos a; cos(π/2−a) = sin a; tan(π/2−a) = cot a.","<b>Hơn kém π</b> (a và π+a): sin(π+a) = −sin a; cos(π+a) = −cos a; tan(π+a) = tan a."],
+ ex:[{t:'lab',in:[{k:'a',l:'Số đo α (độ)',min:-360,max:360,v:30}],out:4},{t:'gen',g:'rel',title:'Tính giá trị góc liên quan'},{t:'match',q:"Ghép cặp góc với công thức:",p:[["Đối nhau (a và −a)","sin(−a) = −sin a"],["Bù nhau (a và π−a)","sin(π−a) = sin a"],["Phụ nhau (a và π/2−a)","sin(π/2−a) = cos a"],["Hơn kém π (a và π+a)","tan(π+a) = tan a"]]}]}];
+let pts=0,done=new Set(),blocks={};
+const $=id=>document.getElementById(id),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+function hud(){$('sc').textContent=`⭐ ${pts} điểm · Trạm ${done.size}/${S.length}`;[...$('nav').children].forEach((b,i)=>b.className=done.has(i)?'d':'')}
+S.forEach((s,i)=>{const b=el('button','',`${done.has(i)?'✓ ':''}${i+1}. ${s.n}`);b.onclick=()=>{flyTo(i);openSt(i)};$('nav').append(b)});
+function award(si,k){if(blocks[si+'_'+k])return;blocks[si+'_'+k]=1;pts+=10;const s=S[si];if(s.ex.every((_,j)=>blocks[si+'_'+j])){done.add(si);paint(si);if(done.size==S.length)setTimeout(()=>alert('🏆 Chúc mừng! Bạn đã hoàn thành cả 5 trạm với '+pts+' điểm!'),400)}hud()}
+function openSt(i){const s=S[i],pc=$('pc');pc.innerHTML='';pc.append(el('h2','',`Trạm ${i+1}: ${s.n}`),el('div','',`<small>🏛️ Mô hình 3D: <b>${SUB[i]}</b></small>`));
+const k=el('details','k','<summary><b>📚 Kiến thức</b> (chạm để thu gọn)</summary><ul style="margin:6px 0 0;padding-left:18px">'+s.lec.map(x=>`<li>${x}</li>`).join('')+'</ul>');k.open=true;pc.append(k);
+s.ex.forEach((e,j)=>{const b=el('div','b');pc.append(b);R[e.t](b,e,i,j)});$('p').style.display='block';$('p').scrollTop=0}
+const R={
+mcq(b,e,si,j){b.append(el('h3','','📝 '+e.q));let d=0;e.o.forEach((o,n)=>{const x=el('button','o','ABCD'[n]+'. '+o);x.onclick=()=>{if(d)return;if(n==e.a){d=1;x.classList.add('ok');award(si,j)}else x.classList.add('no')};b.append(x)})},
+fill(b,e,si,j){b.append(el('h3','','✍️ Điền vào chỗ trống'));const ins=[];e.s.forEach(t=>{const p=el('p'),[a,c]=t.split('___');p.append(a);const i=el('input','f');ins.push(i);p.append(i,c);b.append(p)});const f=el('div','fb'),g=el('button','btn','Kiểm tra');g.onclick=()=>{let n=0;ins.forEach((i,x)=>{const ok=e.a[x].includes(nz(i.value));i.style.borderColor=ok?'var(--ok)':'var(--no)';n+=ok});f.textContent=`Đúng ${n}/${ins.length}`;if(n==ins.length)award(si,j)};b.append(g,f)},
+essay(b,e,si,j){b.append(el('h3','','🖋️ Tự luận: '+e.q));const t=el('textarea');t.placeholder='Viết câu trả lời của em…';const f=el('div','fb'),g=el('button','btn','Chấm bài');g.onclick=()=>{const v=nz(t.value);const n=e.k.filter(g=>g.some(w=>v.includes(w))).length;f.innerHTML=`Em nêu được ${n}/${e.k.length} ý chính. `+(n>=(e.th||4)?'✅ Tốt!':'Hãy bổ sung thêm.')+`<br><small>Gợi ý đáp án: ${e.m}</small>`;if(n>=(e.th||4))award(si,j)};b.append(t,g,f)},
+match(b,e,si,j){b.append(el('h3','','🧩 '+e.q));let sel=null;const pool=el('div');pool.id='pool';const sls=[];
+const put=(sl,c)=>{const o=sl.firstChild;if(o)pool.append(o);if(c)sl.append(c);sl.className='sl'};
+e.p.forEach(([l,r])=>{const w=el('div','',`<b>${l}</b>`);const sl=el('div','sl');sl.dataset.k=r;sls.push(sl);
+sl.ondragover=ev=>ev.preventDefault();sl.ondrop=ev=>{ev.preventDefault();put(sl,sel);sel=null};
+sl.onclick=()=>{if(sel){put(sl,sel);sel.classList.remove('sel');sel=null}else if(sl.firstChild)pool.append(sl.firstChild)};w.append(sl);b.append(w)});
+[...e.p].map(p=>p[1]).sort(()=>Math.random()-.5).forEach(r=>{const c=el('span','ch',r);c.draggable=true;c.dataset.k=r;c.ondragstart=()=>{sel=c};c.onclick=ev=>{ev.stopPropagation();if(sel)sel.classList.remove('sel');sel=c;c.classList.add('sel')};pool.append(c)});
+const f=el('div','fb'),g=el('button','btn','Kiểm tra');g.onclick=()=>{let n=0;sls.forEach(s=>{const ok=s.firstChild&&s.firstChild.dataset.k==s.dataset.k;s.className='sl '+(ok?'ok':'no');n+=!!ok});f.textContent=`Đúng ${n}/${sls.length}`;if(n==sls.length)award(si,j)};b.append(pool,g,f)}};
+R.lab=function(b,e,si,j){const st=ST_[si],key=si+'_'+j;b.append(el('h3','','🔬 Phòng thực hành: thay số, xem hình 3D đổi theo'));const box=el('div'),out=el('div','k'),f=el('div','fb'),seen=new Set(),ctr=[];
+const show=()=>{out.innerHTML=OUT[e.out](st)};
+e.in.forEach(d=>{const w=el('div','',`<label>${d.l}: </label>`),r=el('input'),n=el('input','f');r.type='range';r.min=d.min;r.max=d.max;r.value=st[d.k]??d.v;n.type='number';n.step='any';n.value=r.value;
+ const set=v=>{if(v===''||isNaN(+v))return;st[d.k]=+v;st.auto=0;r.value=v;n.value=v;seen.add(st.a+'|'+st.R);show();if(seen.size>=3&&!blocks[key]){f.textContent='✅ Tuyệt! Em đã thử nhiều giá trị.';award(si,j)}};
+ r.oninput=()=>set(r.value);n.oninput=()=>set(n.value);r.style.width='55%';ctr.push([d,r,n]);w.append(r,n);box.append(w)});
+st.refresh=()=>{ctr.forEach(([d,r,n])=>{if(document.activeElement!==n){r.value=st[d.k];n.value=st[d.k]}});show()};
+const au=el('button','btn','▶ Cho góc tự quay');au.onclick=()=>{st.auto=1};
+show();b.append(box,out,au,f)};
+R.gen=function(b,e,si,j){const gn=G[e.g],key=si+'_'+j;let cur;b.append(el('h3','','🎲 Bài tập thay số: '+e.title));const q=el('div','k'),i=el('input','f'),f=el('div','fb'),ok=el('button','btn','Kiểm tra'),nw=el('button','btn','🎲 Đề mới');i.style.width='100%';i.style.boxSizing='border-box';i.placeholder='Nhập đáp án…';nw.style.marginLeft='8px';
+const mk=()=>{cur=gn();q.innerHTML=cur.q+'<br><small>💡 '+cur.h+'</small>';i.value='';f.textContent='';i.style.borderColor=''};
+ok.onclick=()=>{const v=pn(i.value);if(!Number.isFinite(v)){f.textContent='Hãy nhập một số (có thể dùng π, √, phân số).';return}if(cur.chk(v)){i.style.borderColor='var(--ok)';f.innerHTML='✅ Chính xác! '+cur.ex;if(!cur.done){cur.done=1;if(!blocks[key])award(si,j);else{pts+=2;hud()}}}else{i.style.borderColor='var(--no)';f.innerHTML='❌ Chưa đúng, thử lại nhé.'}};
+nw.onclick=mk;mk();b.append(q,i,ok,nw,f)};
+$('x').onclick=()=>{$('p').style.display='none';tp=0;ST_.forEach(q=>q.refresh=null)};
+// ---- 3D ----
+const cv=$('c'),rd=new THREE.WebGLRenderer({canvas:cv,antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x050b18);sc.fog=new THREE.Fog(0x050b18,9,28);
+const cam=new THREE.PerspectiveCamera(70,1,.1,60);cam.position.set(0,1.6,0);cam.rotation.order='YXZ';
+sc.add(new THREE.AmbientLight(0x8890b0,.9));const pl=new THREE.PointLight(0xffffff,1.2,30);pl.position.set(0,5,0);sc.add(pl);
+const fl=new THREE.Mesh(new THREE.CircleGeometry(14,48),new THREE.MeshStandardMaterial({color:0x0a1a2a,roughness:.8}));fl.rotation.x=-Math.PI/2;sc.add(fl);
+sc.add(new THREE.GridHelper(28,28,0x1c6f7a,0x123040));const pa=new Float32Array(900);for(let k=0;k<900;k++)pa[k]=(Math.random()-.5)*(k%3==1?10:24);const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pa,3));const pts3=new THREE.Points(pg,new THREE.PointsMaterial({color:0x5eead4,size:.07}));pts3.position.y=3;sc.add(pts3);
+const M=(c,e=.5)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:e,roughness:.4});
+const objs=[],SUB=["Góc lượng giác & hệ thức Chasles","Độ, rađian & độ dài cung","Đường tròn lượng giác: sin, cos, tan, cot","Hệ thức lượng giác cơ bản","Góc liên quan đặc biệt"];
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function TB(g,col,r=.02){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1,6),M(col,.9));m.frustumCulled=false;g.add(m);m.set=(a,b)=>{const d=V(b[0]-a[0],b[1]-a[1],0),L=d.length();m.visible=L>.001;if(!m.visible)return;m.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,0);m.scale.set(1,L,1);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize())};return m}
+function DL(g,col,n){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));const l=new THREE.Line(geo,new THREE.LineBasicMaterial({color:col}));l.frustumCulled=false;g.add(l);l.set=pts=>{const a=geo.attributes.position.array;pts.forEach((p,k)=>{a[k*3]=p[0];a[k*3+1]=p[1];a[k*3+2]=p[2]||0});geo.setDrawRange(0,pts.length);geo.attributes.position.needsUpdate=true};return l}
+function TX(g,w=.8,h=.2){const k=document.createElement('canvas');k.width=320;k.height=80;const x=k.getContext('2d'),t=new THREE.CanvasTexture(k),s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));s.scale.set(w,h,1);s.renderOrder=5;g.add(s);let last='';s.set=(str,col='#fff',bg=0)=>{if(str+col+bg===last)return;last=str+col+bg;x.clearRect(0,0,320,80);if(bg){x.fillStyle='#000b';x.fillRect(0,0,320,80)}x.fillStyle=col;x.font='bold 40px system-ui';x.textAlign='center';x.fillText(str,160,56,310);t.needsUpdate=true};return s}
+function shape(i){const g=new THREE.Group(),u=g.userData;u.i=i;u.sway=1;
+ g.add(new THREE.Mesh(new THREE.CircleGeometry(1,64),new THREE.MeshBasicMaterial({color:0x1e3a8a,transparent:true,opacity:.35,side:THREE.DoubleSide})));
+ g.add(new THREE.Mesh(new THREE.TorusGeometry(1,.014,6,72),M(0x93c5fd,.9)));
+ TB(g,0x94a3b8,.008).set([-1.35,0],[1.35,0]);TB(g,0x94a3b8,.008).set([0,-1.35],[0,1.35]);
+ [['A',1.2,-.12],['O',-.1,-.1],['1',.1,1.08]].forEach(([t,x,y])=>{const s=TX(g,.4,.1);s.set(t,'#cbd5e1');s.position.set(x,y,0)});
+ const mm=new THREE.Mesh(new THREE.SphereGeometry(.06,12,10),M(0xfde047,1));g.add(mm);const rd_=TX(g,2.6,.65);rd_.position.set(0,1.6,0);
+ if(i==0){const ou=TB(g,0xffffff,.025),om=TB(g,0xfde047,.03),arc=DL(g,0x34d399,330),tip=new THREE.Mesh(new THREE.ConeGeometry(.07,.18,8),M(0xfde047,1));g.add(tip);ou.set([0,0],[1.25,0]);
+  u.up=st=>{const a=st.a,p=[Math.cos(a*D),Math.sin(a*D)];om.set([0,0],[p[0]*1.25,p[1]*1.25]);tip.position.set(p[0]*1.32,p[1]*1.32,0);tip.rotation.z=a*D-Math.PI/2;mm.position.set(p[0],p[1],0);const n=Math.max(2,Math.min(320,Math.ceil(Math.abs(a)/3)+1)),pts=[];for(let k=0;k<n;k++){const t=a*k/(n-1),r=.3+.04*Math.abs(t)/360;pts.push([r*Math.cos(t*D),r*Math.sin(t*D),.02])}arc.set(pts);rd_.set(`sđ(Ou,Om) = ${Math.round(a)}°`,'#fde047',1)}}
+ if(i==1){const sec=new THREE.Mesh(new THREE.CircleGeometry(1,2),new THREE.MeshBasicMaterial({color:0xf59e0b,transparent:true,opacity:.45,side:THREE.DoubleSide})),arc=DL(g,0xfbbf24,70),r1=TB(g,0xffffff,.012),r2=TB(g,0xfde047,.012);sec.position.z=.01;g.add(sec);let la=null;
+  u.up=st=>{const a=((st.a%360)+360)%360;if(la!==a){la=a;sec.geometry.dispose();sec.geometry=new THREE.CircleGeometry(1,64,0,Math.max(a,.5)*D);const pts=[];for(let k=0;k<=60;k++){const t=a*D*k/60;pts.push([Math.cos(t)*1.03,Math.sin(t)*1.03,.03])}arc.set(pts)}const p=[Math.cos(a*D),Math.sin(a*D)];r1.set([0,0],[1,0]);r2.set([0,0],p);mm.position.set(p[0],p[1],0);rd_.set(`α = ${(a*D).toFixed(3)} rad · l = ${(st.R*a*D).toFixed(2)}`,'#fbbf24',1)}}
+ if(i==2||i==3){const cs=TB(g,0x60a5fa,.025),sn=TB(g,0xf87171,.025),om=TB(g,0xffffff,.014),tn=TB(g,0x4ade80,.025),l1=TX(g),l2=TX(g),l3=TX(g,.8,.2),l4=TX(g,.5,.125);l1.set('cos α','#60a5fa');l2.set('sin α','#f87171');l3.set('tan α','#4ade80');l4.set('1','#fff');
+  u.up=st=>{const a=st.a,c=Math.cos(a*D),s=Math.sin(a*D),t=s/c;mm.position.set(c,s,0);om.set([0,0],[c,s]);cs.set([0,0],[c,0]);sn.set([c,0],[c,s]);l1.position.set(c/2,s>=0?-.16:.16,0);l2.position.set(c+(c>=0?.3:-.3),s/2,0);l4.position.set(c/2-s*.14,s/2+c*.14,0);
+   if(i==2&&Math.abs(c)>.05&&Math.abs(t)<3.2){tn.set([1,0],[1,t]);l3.visible=true;l3.position.set(1.3,t/2,0)}else{tn.set([0,0],[0,0]);l3.visible=false}l4.visible=i==3;
+   rd_.set(i==2?`M(${c.toFixed(2)} ; ${s.toFixed(2)})`:`${(s*s).toFixed(2)} + ${(c*c).toFixed(2)} = 1`,'#fde047',1)}}
+ if(i==4){mm.visible=false;const defs=[['α',0xfde047,x=>x],['−α',0x22d3ee,x=>-x],['π−α',0xf472b6,x=>180-x],['π/2−α',0x4ade80,x=>90-x],['π+α',0xfb923c,x=>180+x]],P=defs.map(([n,c])=>{const s=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),M(c,1));g.add(s);const t=TB(g,c,.01),l=TX(g,.9,.225);l.set(n,'#'+c.toString(16).padStart(6,'0'));return{s,t,l}});
+  u.up=st=>{P.forEach((p,k)=>{const an=defs[k][2](st.a)*D,x=Math.cos(an),y=Math.sin(an);p.s.position.set(x,y,0);p.t.set([0,0],[x,y]);p.l.position.set(x*1.3,y*1.3,0)});rd_.set(`α = ${Math.round(st.a)}°`,'#fde047',1)}}
+ g.scale.setScalar(1.15);return g}
+function label(t,u){const k=document.createElement('canvas');k.width=512;k.height=128;const x=k.getContext('2d');x.fillStyle='#000b';x.fillRect(0,0,512,128);x.textAlign='center';x.fillStyle='#fff';x.font='bold 38px system-ui';x.fillText(t,256,52);x.fillStyle='#5eead4';x.font='26px system-ui';x.fillText(u,256,98,490);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(k)}));s.scale.set(3.2,.8,1);return s}
+S.forEach((s,i)=>{const a=i*Math.PI*2/5,r=6,x=Math.sin(a)*r,z=-Math.cos(a)*r;
+const p=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.05,.8,24),new THREE.MeshStandardMaterial({color:0x2a3050}));p.position.set(x,.4,z);sc.add(p);
+const sh=shape(i);sh.position.set(x,1.9,z);sc.add(sh);s.o=sh;sh.userData.base=-a;s.p=p;s.a=a;objs.push(sh);
+const l=label(`${i+1}. ${s.n}`,SUB[i]);l.position.set(x,3.7,z);sc.add(l);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.1,.03,8,40),M(s.c,1));ring.rotation.x=Math.PI/2;ring.position.set(x,.82,z);sc.add(ring)});
+function paint(i){S[i].o.traverse(m=>{if(m.material&&m.material.emissive){m.material.color.set(0xffd34d);m.material.emissive.set(0xffd34d)}})}
+let yaw=0,pit=0,ty=null,tp=null;
+function flyTo(i){ty=-S[i].a;tp=-.28}
+function size(){rd.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+let dn=null,mv=0;
+cv.onpointerdown=e=>{dn=[e.clientX,e.clientY];mv=0;ty=null;tp=null;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!dn)return;const dx=e.clientX-dn[0],dy=e.clientY-dn[1];mv+=Math.abs(dx)+Math.abs(dy);yaw+=dx*.005;pit=Math.max(-.8,Math.min(.8,pit+dy*.005));dn=[e.clientX,e.clientY]};
+cv.onpointerup=e=>{dn=null;if(mv<8){const rc=new THREE.Raycaster(),v=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);rc.setFromCamera(v,cam);const h=rc.intersectObjects(objs,true)[0];if(h){let o=h.object;while(o.parent&&o.userData.i==null)o=o.parent;flyTo(o.userData.i);openSt(o.userData.i)}}};
+(function loop(t){requestAnimationFrame(loop);if(tp!=null){pit+=(tp-pit)*.08;if(Math.abs(tp-pit)<.005)tp=null}if(ty!=null){let d=ty-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*.08;if(Math.abs(d)<.01)ty=null}
+cam.rotation.set(pit,yaw,0);S.forEach((s,i)=>{const o=s.o,u=o.userData,q=ST_[i];if(q.auto){q.a=i==0?Math.round(((t*.03)%1080)-360):Math.round((t*.03)%360);if(q.refresh&&t-(q.lt||0)>150){q.lt=t;q.refresh()}}u.up(q);o.rotation.y=(u.base||0)+Math.sin(t*.0008)*.35;o.position.y=1.9+Math.sin(t*.002+i)*.06});pts3.rotation.y=t*.00005;rd.render(sc,cam)})(0);
+hud();
+</script></body></html>

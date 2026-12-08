@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Phòng Thí Nghiệm Toán 10 - Chương 4: Vectơ</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background-color: #0b0f19; color: white; }
+        #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        
+        /* UI Layer */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; }
+        .pointer-events-auto { pointer-events: auto; }
+        
+        /* Glassmorphism */
+        .glass-panel { background: rgba(11, 15, 25, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6); }
+        .glass-btn { transition: all 0.3s ease; background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.4); color: #c4b5fd; font-family: 'JetBrains Mono', monospace; }
+        .glass-btn:hover { background: rgba(139, 92, 246, 0.3); border-color: rgba(167, 139, 250, 0.9); transform: translateY(-2px); box-shadow: 0 0 15px rgba(139, 92, 246, 0.4); color: white; }
+        .glass-btn.active { background: rgba(109, 40, 217, 0.6); border-color: #c4b5fd; color: white; box-shadow: 0 0 20px rgba(139, 92, 246, 0.6); }
+        
+        /* Sliders */
+        input[type=range] { -webkit-appearance: none; background: transparent; width: 100%; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%; background: #a78bfa; cursor: pointer; margin-top: -6px; box-shadow: 0 0 10px #a78bfa; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: rgba(255,255,255,0.2); border-radius: 2px; }
+        
+        /* 3D Labels */
+        #labels-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .label-3d { position: absolute; transform: translate(-50%, -50%); background: rgba(0, 5, 15, 0.85); border: 1px solid rgba(167, 139, 250, 0.4); padding: 4px 10px; border-radius: 6px; font-size: 14px; font-family: 'JetBrains Mono', monospace; font-weight: 700; text-align: center; white-space: nowrap; transition: opacity 0.2s; opacity: 0; color: #e2e8f0; pointer-events: none; }
+        .label-3d.visible { opacity: 1; }
+        
+        .font-math { font-family: 'JetBrains Mono', monospace; }
+
+        /* Quiz Panel Overlay */
+        #quiz-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); z-index: 50; display: none; justify-content: center; align-items: center; pointer-events: auto; }
+        .quiz-option { transition: all 0.2s; cursor: pointer; }
+        .quiz-option:hover { background: rgba(139, 92, 246, 0.2); border-color: #a78bfa; }
+        .quiz-option.selected { background: rgba(109, 40, 217, 0.8); border-color: #c4b5fd; }
+        .quiz-option.correct { background: rgba(22, 163, 74, 0.8); border-color: #4ade80; }
+        .quiz-option.wrong { background: rgba(220, 38, 38, 0.8); border-color: #f87171; }
+
+        /* Scrollbar */
+        .scroll-nav::-webkit-scrollbar { height: 6px; }
+        .scroll-nav::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); border-radius: 6px; }
+        .scroll-nav::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.5); border-radius: 6px; }
+        
+        /* Loading Screen */
+        #loader { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #0b0f19; z-index: 99; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.8s; }
+        .spinner { width: 60px; height: 60px; border: 4px solid rgba(139, 92, 246, 0.2); border-radius: 50%; border-top-color: #8b5cf6; animation: spin 1s linear infinite; box-shadow: 0 0 20px rgba(139, 92, 246, 0.4); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loader">
+        <div class="spinner mb-6"></div>
+        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-500 tracking-widest">THIẾT LẬP HỆ TỌA ĐỘ...</h2>
+        <p class="text-purple-200 mt-2 text-sm opacity-70">Khởi tạo không gian Vector Oxy</p>
+    </div>
+
+    <!-- WebGL Canvas -->
+    <div id="webgl-container"></div>
+    <div id="labels-container"></div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer" class="p-4 md:p-6 pb-8">
+        
+        <!-- Top Section -->
+        <div class="flex flex-col md:flex-row justify-between items-start gap-4 pointer-events-none">
+            
+            <!-- Left Info Panel -->
+            <div class="glass-panel p-5 w-full md:w-[420px] pointer-events-auto">
+                <div class="flex justify-between items-center mb-3 border-b border-purple-900 pb-3">
+                    <h1 class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-300 to-pink-400">Toán 10 - Chương 4</h1>
+                    <span class="bg-purple-900 text-purple-200 text-xs px-2 py-1 rounded-sm border border-purple-700 font-math">VECTORS</span>
+                </div>
+                <h2 id="station-title" class="text-lg font-bold text-white mb-2">Đang tải dữ liệu...</h2>
+                <div id="station-desc" class="text-sm text-gray-300 leading-relaxed min-h-[60px]">
+                    Vui lòng chờ.
+                </div>
+                
+                <!-- Dynamic Controls -->
+                <div id="controls-panel" class="mt-4 pt-4 border-t border-purple-900 hidden">
+                    
+                    <!-- Controls for Station 1: Coordinates -->
+                    <div id="ctrl-st1" class="hidden space-y-4">
+                        <div class="bg-purple-900 bg-opacity-30 p-3 rounded-lg border border-purple-800 mb-3 text-center">
+                            <span class="text-gray-400 text-sm">Vectơ hiện tại:</span><br>
+                            <span class="font-math text-xl text-cyan-300">$\vec{a}$ = (<span id="val-st1-x">3</span>; <span id="val-st1-y">4</span>)</span>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-purple-200 mb-1">
+                                <span>Hoành độ ($x$)</span>
+                                <span class="text-white font-math">[-10, 10]</span>
+                            </div>
+                            <input type="range" id="slider-st1-x" min="-10" max="10" value="3" step="1">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-purple-200 mb-1">
+                                <span>Tung độ ($y$)</span>
+                                <span class="text-white font-math">[-10, 10]</span>
+                            </div>
+                            <input type="range" id="slider-st1-y" min="-10" max="10" value="4" step="1">
+                        </div>
+                        <div class="mt-3 flex justify-between items-center bg-gray-900 p-2 rounded text-sm">
+                            <span class="text-gray-400">Độ dài $|\vec{a}|$ = $\sqrt{x^2 + y^2}$</span>
+                            <span id="val-st1-len" class="font-math text-pink-400 font-bold">5.00</span>
+                        </div>
+                    </div>
+
+                    <!-- Controls for Station 2: Addition (Quy tắc hình bình hành) -->
+                    <div id="ctrl-st2" class="hidden space-y-4">
+                        <div class="grid grid-cols-2 gap-2 text-center text-sm font-math">
+                            <div class="bg-cyan-900 bg-opacity-30 p-2 border border-cyan-800 rounded">$\vec{u}$ = (<span id="val-st2-ux">4</span>; <span id="val-st2-uy">2</span>)</div>
+                            <div class="bg-pink-900 bg-opacity-30 p-2 border border-pink-800 rounded">$\vec{v}$ = (<span id="val-st2-vx">2</span>; <span id="val-st2-vy">5</span>)</div>
+                        </div>
+                        
+                        <div class="space-y-2 mt-2">
+                            <p class="text-xs text-cyan-300 font-bold">Tọa độ Vectơ $\vec{u}$:</p>
+                            <div class="flex gap-2">
+                                <input type="range" id="slider-st2-ux" min="-8" max="8" value="4" step="1" class="w-1/2">
+                                <input type="range" id="slider-st2-uy" min="-8" max="8" value="2" step="1" class="w-1/2">
+                            </div>
+                            <p class="text-xs text-pink-300 font-bold mt-2">Tọa độ Vectơ $\vec{v}$:</p>
+                            <div class="flex gap-2">
+                                <input type="range" id="slider-st2-vx" min="-8" max="8" value="2" step="1" class="w-1/2">
+                                <input type="range" id="slider-st2-vy" min="-8" max="8" value="5" step="1" class="w-1/2">
+                            </div>
+                        </div>
+
+                        <div class="mt-3 bg-yellow-900 bg-opacity-30 p-3 rounded-lg border border-yellow-700 text-center">
+                            <span class="text-gray-300 text-sm">Tổng $\vec{u} + \vec{v}$ = </span>
+                            <span id="val-st2-sum" class="font-math text-lg text-yellow-400 font-bold">(6; 7)</span>
+                        </div>
+                    </div>
+
+                    <!-- Controls for Station 3: Dot Product -->
+                    <div id="ctrl-st3" class="hidden space-y-4">
+                        <div class="grid grid-cols-2 gap-2 text-center text-sm font-math mb-3">
+                            <div class="bg-green-900 bg-opacity-30 p-2 border border-green-800 rounded">$\vec{a}$ = (<span id="val-st3-ax">5</span>; <span id="val-st3-ay">0</span>)</div>
+                            <div class="bg-blue-900 bg-opacity-30 p-2 border border-blue-800 rounded">$\vec{b}$ = (<span id="val-st3-bx">3</span>; <span id="val-st3-by">4</span>)</div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <p class="text-xs text-green-300 font-bold">Vectơ $\vec{a}$ (Cố định trục x để dễ nhìn):</p>
+                            <input type="range" id="slider-st3-ax" min="1" max="10" value="5" step="1">
+                            <p class="text-xs text-blue-300 font-bold mt-2">Vectơ $\vec{b}$ (Di chuyển quanh $\vec{a}$):</p>
+                            <div class="flex gap-2">
+                                <input type="range" id="slider-st3-bx" min="-10" max="10" value="3" step="1" class="w-1/2">
+                                <input type="range" id="slider-st3-by" min="-10" max="10" value="4" step="1" class="w-1/2">
+                            </div>
+                        </div>
+
+                        <div class="mt-3 bg-gray-900 p-3 rounded-lg border border-purple-800 text-sm space-y-2">
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Tích vô hướng $\vec{a} \cdot \vec{b}$:</span>
+                                <span id="val-st3-dot" class="font-math text-white font-bold">15</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Góc $\cos(\vec{a}, \vec{b})$:</span>
+                                <span id="val-st3-angle" class="font-math text-purple-300 font-bold">53.13°</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Right Legend -->
+            <div class="glass-panel p-4 w-full md:w-auto pointer-events-auto hidden md:block">
+                <button id="btn-open-quiz" class="w-full bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-bold py-3 px-6 rounded-lg shadow-[0_0_20px_rgba(219,39,119,0.4)] transition mb-4 transform hover:scale-105">
+                    📝 LÀM BÀI TẬP (QUIZ)
+                </button>
+                <h3 class="text-xs font-bold text-purple-400 uppercase tracking-widest mb-3 border-b border-purple-900 pb-2">Hướng dẫn</h3>
+                <div class="text-xs text-gray-300 space-y-2 max-w-[200px]">
+                    <p>- Sử dụng <b>chuột trái</b> để xoay camera 3D.</p>
+                    <p>- Sử dụng <b>con lăn chuột</b> để thu/phóng không gian lưới.</p>
+                    <p>- Tương tác với các <b>thanh trượt</b> bên trái để biến đổi tọa độ.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="w-full pointer-events-auto overflow-x-auto scroll-nav pb-2 mt-auto">
+            <div class="glass-panel p-2 flex gap-2 w-max mx-auto rounded-xl">
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide active" data-target="0">0. Không gian Oxyz</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="1">1. Tọa độ Vectơ</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="2">2. Tổng hai Vectơ</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="3">3. Tích vô hướng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Overlay Panel -->
+    <div id="quiz-overlay">
+        <div class="glass-panel p-6 w-full max-w-2xl mx-4 relative max-h-[90vh] overflow-y-auto">
+            <button id="btn-close-quiz" class="absolute top-4 right-4 text-gray-400 hover:text-white text-xl font-bold">&times;</button>
+            <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-purple-500 mb-6 border-b border-gray-700 pb-2">📝 BÀI TẬP VECTƠ (CHƯƠNG 4)</h2>
+            
+            <div id="quiz-container" class="space-y-6">
+                <!-- Questions injected via JS -->
+            </div>
+            
+            <div class="mt-6 pt-4 border-t border-gray-700 flex justify-between items-center">
+                <div class="text-lg font-math font-bold">Điểm: <span id="quiz-score" class="text-green-400">0</span> / 5</div>
+                <button id="btn-submit-quiz" class="bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 px-6 rounded-lg transition">Nộp bài</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0b0f19, 0.015);
+
+        // Camera setup (Isometric-ish angle for XY plane)
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, -30, 40); // Looking at XY plane from a tilted angle
+        camera.up.set(0, 1, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        // Keep camera viewing the XY plane mostly
+        controls.maxPolarAngle = Math.PI / 1.5;
+
+        // Lights
+        scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 10, 20);
+        scene.add(dirLight);
+
+        // Core Coordinate Grid (XY Plane)
+        // Since standard math is 2D Oxy, we put the grid on XY plane (Z=0).
+        // Three.js GridHelper is on XZ plane by default, so we rotate it.
+        const gridGroup = new THREE.Group();
+        const gridHelper = new THREE.GridHelper(40, 40, 0x8b5cf6, 0x1e293b);
+        gridHelper.rotation.x = Math.PI / 2; // Rotate to XY
+        gridGroup.add(gridHelper);
+
+        // Axes (X and Y)
+        const xAxis = new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(-20,0,0), 40, 0xff0055, 1, 0.5);
+        const yAxis = new THREE.ArrowHelper(new THREE.Vector3(0,1,0), new THREE.Vector3(0,-20,0), 40, 0x00ffcc, 1, 0.5);
+        gridGroup.add(xAxis, yAxis);
+        scene.add(gridGroup);
+
+        const activeLabels = [];
+        const stations = []; 
+        let currentStation = 0;
+
+        // Physics/Math State Machine
+        const state = {
+            st1: { x: 3, y: 4, arrow: null },
+            st2: { ux: 4, uy: 2, vx: 2, vy: 5, arrowU: null, arrowV: null, arrowSum: null, dashedLines: null },
+            st3: { ax: 5, ay: 0, bx: 3, by: 4, arrowA: null, arrowB: null, arcLine: null }
+        };
+
+        function createLabel(text, position, extraClass = "") {
+            const el = document.createElement('div');
+            el.className = `label-3d ${extraClass}`;
+            el.innerHTML = text;
+            document.getElementById('labels-container').appendChild(el);
+            const obj = { element: el, pos: position.clone() };
+            activeLabels.push(obj);
+            return obj;
+        }
+
+        // Tạo mũi tên Vector đẹp, béo hơn ArrowHelper mặc định chút nếu cần (dùng ArrowHelper cho nhẹ)
+        function createVectorArrow(colorHex) {
+            // Default pointing X
+            const arrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), 1, colorHex, 0.8, 0.6);
+            return arrow;
+        }
+
+        function updateVector(arrow, x, y) {
+            const dir = new THREE.Vector3(x, y, 0);
+            const len = dir.length();
+            if (len === 0) {
+                arrow.visible = false;
+            } else {
+                arrow.visible = true;
+                arrow.setDirection(dir.clone().normalize());
+                // Length, head length, head width
+                const headLen = Math.min(len * 0.3, 1.2);
+                arrow.setLength(len, headLen, headLen * 0.6);
+            }
+        }
+
+        
+        // TRẠM 1: TỌA ĐỘ VECTƠ
+        function buildStation1() {
+            const group = new THREE.Group();
+            state.st1.arrow = createVectorArrow(0x06b6d4); // Cyan
+            group.add(state.st1.arrow);
+
+            // Dotted lines to axes
+            const dashMat = new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 0.5, gapSize: 0.3 });
+            const dashGeo = new THREE.BufferGeometry();
+            const dashLine = new THREE.Line(dashGeo, dashMat);
+            group.add(dashLine);
+            state.st1.dashLine = dashLine;
+
+            createLabel("O(0,0)", new THREE.Vector3(-0.5, -0.5, 0));
+            state.st1.labelA = createLabel("A(x,y)", new THREE.Vector3(3, 4, 0), "text-cyan-300");
+
+            scene.add(group);
+            return { group, camPos: new THREE.Vector3(0, -10, 25), target: new THREE.Vector3(0,0,0) };
+        }
+
+        // TRẠM 2: CỘNG VECTƠ (HÌNH BÌNH HÀNH)
+        function buildStation2() {
+            const group = new THREE.Group();
+            
+            state.st2.arrowU = createVectorArrow(0x06b6d4); // Cyan
+            state.st2.arrowV = createVectorArrow(0xec4899); // Pink
+            state.st2.arrowSum = createVectorArrow(0xfacc15); // Yellow
+            group.add(state.st2.arrowU, state.st2.arrowV, state.st2.arrowSum);
+
+            // Parallelogram dashed lines
+            const dashMat = new THREE.LineDashedMaterial({ color: 0x64748b, dashSize: 0.5, gapSize: 0.3 });
+            const dashLine = new THREE.Line(new THREE.BufferGeometry(), dashMat);
+            group.add(dashLine);
+            state.st2.dashedLines = dashLine;
+
+            state.st2.labelU = createLabel("u", new THREE.Vector3(2, 1, 0), "text-cyan-300");
+            state.st2.labelV = createLabel("v", new THREE.Vector3(1, 2.5, 0), "text-pink-300");
+            state.st2.labelSum = createLabel("u+v", new THREE.Vector3(3, 3.5, 0), "text-yellow-400");
+
+            scene.add(group);
+            return { group, camPos: new THREE.Vector3(0, -10, 30), target: new THREE.Vector3(3,3,0) };
+        }
+
+        // TRẠM 3: TÍCH VÔ HƯỚNG VÀ GÓC
+        function buildStation3() {
+            const group = new THREE.Group();
+            
+            state.st3.arrowA = createVectorArrow(0x22c55e); // Green
+            state.st3.arrowB = createVectorArrow(0x3b82f6); // Blue
+            group.add(state.st3.arrowA, state.st3.arrowB);
+
+            // Arc for angle
+            const arcMat = new THREE.LineBasicMaterial({ color: 0xd8b4fe, linewidth: 2 });
+            const arcLine = new THREE.Line(new THREE.BufferGeometry(), arcMat);
+            group.add(arcLine);
+            state.st3.arcLine = arcLine;
+
+            state.st3.labelA = createLabel("a", new THREE.Vector3(2.5, -0.5, 0), "text-green-400");
+            state.st3.labelB = createLabel("b", new THREE.Vector3(1.5, 2, 0), "text-blue-400");
+            state.st3.labelAngle = createLabel("α", new THREE.Vector3(1, 0.5, 0), "text-purple-300");
+
+            scene.add(group);
+            return { group, camPos: new THREE.Vector3(0, -5, 25), target: new THREE.Vector3(2,2,0) };
+        }
+
+        
+        const infoData = [
+            { 
+                title: "Không gian Tọa độ Oxy", 
+                desc: "Chào mừng đến phòng Lab Toán 10. Vectơ không chỉ có độ dài, mà còn có hướng. Trong mặt phẳng tọa độ $Oxy$, một vectơ $\\vec{a}$ được xác định bởi tọa độ điểm đầu và điểm cuối.<br><i>Chọn các trạm bên dưới để khảo sát phép toán Vectơ.</i>",
+                ctrlId: null
+            },
+            { 
+                title: "1. Tọa độ & Độ dài Vectơ", 
+                desc: "Vectơ $\\vec{a} = (x; y)$ có điểm gốc tại $O(0,0)$ và điểm ngọn tại $A(x,y)$.<br>Độ dài của vectơ được tính bằng công thức Pytago: $|\\vec{a}| = \\sqrt{x^2 + y^2}$.",
+                ctrlId: "ctrl-st1"
+            },
+            { 
+                title: "2. Phép Cộng (Hình bình hành)", 
+                desc: "Tổng của hai vectơ $\\vec{u}$ và $\\vec{v}$ chung gốc là đường chéo của hình bình hành tạo bởi hai vectơ đó.<br>Về mặt tọa độ: $\\vec{u} + \\vec{v} = (x_u + x_v; y_u + y_v)$.",
+                ctrlId: "ctrl-st2"
+            },
+            { 
+                title: "3. Tích Vô Hướng & Góc", 
+                desc: "Tích vô hướng là một <b>số</b>: $\\vec{a} \\cdot \\vec{b} = x_a x_b + y_a y_b$.<br>Nó cũng được định nghĩa qua góc $\\alpha$: $\\vec{a} \\cdot \\vec{b} = |\\vec{a}| |\\vec{b}| \\cos(\\alpha)$.<br>Nếu tích vô hướng = 0, hai vectơ vuông góc nhau.",
+                ctrlId: "ctrl-st3"
+            }
+        ];
+
+        stations.push({ group: new THREE.Group(), camPos: new THREE.Vector3(0, -30, 40), target: new THREE.Vector3(0,0,0) }); // 0: Overview
+        stations.push(buildStation1());
+        stations.push(buildStation2());
+        stations.push(buildStation3());
+
+        function changeStation(index) {
+            currentStation = index;
+            
+            // UI
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.nav-btn[data-target="${index}"]`).classList.add('active');
+            
+            document.getElementById('station-title').innerHTML = infoData[index].title;
+            document.getElementById('station-desc').innerHTML = infoData[index].desc;
+
+            // Hide/Show controls & 3D Groups
+            document.getElementById('controls-panel').classList.add('hidden');
+            ['ctrl-st1', 'ctrl-st2', 'ctrl-st3'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            
+            stations.forEach((st, i) => st.group.visible = (i === index));
+
+            if(infoData[index].ctrlId) {
+                document.getElementById('controls-panel').classList.remove('hidden');
+                document.getElementById(infoData[index].ctrlId).classList.remove('hidden');
+            }
+
+            // Init states visually
+            if(index === 1) updateSt1();
+            if(index === 2) updateSt2();
+            if(index === 3) updateSt3();
+
+            // Camera Fly
+            const st = stations[index];
+            new TWEEN.Tween(camera.position)
+                .to({ x: st.camPos.x, y: st.camPos.y, z: st.camPos.z }, 1200)
+                .easing(TWEEN.Easing.Cubic.Out)
+                .start();
+                
+            new TWEEN.Tween(controls.target)
+                .to({ x: st.target.x, y: st.target.y, z: st.target.z }, 1200)
+                .easing(TWEEN.Easing.Cubic.Out)
+                .start();
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => changeStation(parseInt(e.target.dataset.target)));
+        });
+
+        
+        // --- STATION 1 LOGIC ---
+        function updateSt1() {
+            state.st1.x = parseFloat(document.getElementById('slider-st1-x').value);
+            state.st1.y = parseFloat(document.getElementById('slider-st1-y').value);
+            
+            document.getElementById('val-st1-x').innerText = state.st1.x;
+            document.getElementById('val-st1-y').innerText = state.st1.y;
+
+            updateVector(state.st1.arrow, state.st1.x, state.st1.y);
+
+            const len = Math.sqrt(state.st1.x**2 + state.st1.y**2);
+            document.getElementById('val-st1-len').innerText = len.toFixed(2);
+
+            // Update dashed line coordinates: (x,y) -> (x,0) -> (0,0) -> (0,y) -> (x,y)
+            const pts = [
+                new THREE.Vector3(state.st1.x, state.st1.y, 0),
+                new THREE.Vector3(state.st1.x, 0, 0),
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Vector3(0, state.st1.y, 0),
+                new THREE.Vector3(state.st1.x, state.st1.y, 0)
+            ];
+            state.st1.dashLine.geometry.setFromPoints(pts);
+            state.st1.dashLine.computeLineDistances();
+
+            // Update Label pos
+            state.st1.labelA.pos.set(state.st1.x, state.st1.y + 1, 0);
+            state.st1.labelA.element.innerHTML = `a(${state.st1.x}, ${state.st1.y})`;
+        }
+        document.getElementById('slider-st1-x').addEventListener('input', updateSt1);
+        document.getElementById('slider-st1-y').addEventListener('input', updateSt1);
+
+
+        // --- STATION 2 LOGIC ---
+        function updateSt2() {
+            state.st2.ux = parseFloat(document.getElementById('slider-st2-ux').value);
+            state.st2.uy = parseFloat(document.getElementById('slider-st2-uy').value);
+            state.st2.vx = parseFloat(document.getElementById('slider-st2-vx').value);
+            state.st2.vy = parseFloat(document.getElementById('slider-st2-vy').value);
+            
+            document.getElementById('val-st2-ux').innerText = state.st2.ux;
+            document.getElementById('val-st2-uy').innerText = state.st2.uy;
+            document.getElementById('val-st2-vx').innerText = state.st2.vx;
+            document.getElementById('val-st2-vy').innerText = state.st2.vy;
+
+            updateVector(state.st2.arrowU, state.st2.ux, state.st2.uy);
+            updateVector(state.st2.arrowV, state.st2.vx, state.st2.vy);
+            
+            const sx = state.st2.ux + state.st2.vx;
+            const sy = state.st2.uy + state.st2.vy;
+            updateVector(state.st2.arrowSum, sx, sy);
+            document.getElementById('val-st2-sum').innerText = `(${sx}; ${sy})`;
+
+            // Parallelogram dashed lines
+            const pts = [
+                new THREE.Vector3(state.st2.ux, state.st2.uy, 0),
+                new THREE.Vector3(sx, sy, 0),
+                new THREE.Vector3(state.st2.vx, state.st2.vy, 0)
+            ];
+            state.st2.dashedLines.geometry.setFromPoints(pts);
+            state.st2.dashedLines.computeLineDistances();
+
+            // Labels
+            state.st2.labelU.pos.set(state.st2.ux/2, state.st2.uy/2, 0);
+            state.st2.labelV.pos.set(state.st2.vx/2, state.st2.vy/2, 0);
+            state.st2.labelSum.pos.set(sx/2, sy/2, 0);
+        }
+        ['slider-st2-ux', 'slider-st2-uy', 'slider-st2-vx', 'slider-st2-vy'].forEach(id => {
+            document.getElementById(id).addEventListener('input', updateSt2);
+        });
+
+
+        // --- STATION 3 LOGIC ---
+        function updateSt3() {
+            state.st3.ax = parseFloat(document.getElementById('slider-st3-ax').value);
+            // ay is 0 for simplicity of visual rotation
+            state.st3.bx = parseFloat(document.getElementById('slider-st3-bx').value);
+            state.st3.by = parseFloat(document.getElementById('slider-st3-by').value);
+            
+            document.getElementById('val-st3-ax').innerText = state.st3.ax;
+            document.getElementById('val-st3-bx').innerText = state.st3.bx;
+            document.getElementById('val-st3-by').innerText = state.st3.by;
+
+            updateVector(state.st3.arrowA, state.st3.ax, state.st3.ay);
+            updateVector(state.st3.arrowB, state.st3.bx, state.st3.by);
+
+            const vecA = new THREE.Vector2(state.st3.ax, state.st3.ay);
+            const vecB = new THREE.Vector2(state.st3.bx, state.st3.by);
+            
+            const dot = vecA.x * vecB.x + vecA.y * vecB.y;
+            document.getElementById('val-st3-dot').innerText = dot;
+
+            let angleStr = "0°";
+            const lenA = vecA.length();
+            const lenB = vecB.length();
+            
+            // Draw arc
+            const pts = [];
+            if (lenA > 0 && lenB > 0) {
+                const cosAlpha = dot / (lenA * lenB);
+                // Clamp cos to [-1, 1] avoiding float errors
+                const alphaRad = Math.acos(Math.max(-1, Math.min(1, cosAlpha))); 
+                angleStr = (THREE.MathUtils.radToDeg(alphaRad)).toFixed(2) + "°";
+                
+                // Construct arc visually
+                const angleB = Math.atan2(vecB.y, vecB.x);
+                const angleA = Math.atan2(vecA.y, vecA.x); // Usually 0
+                
+                let startAngle = angleA;
+                let endAngle = angleB;
+                // Ensure smallest arc
+                if(endAngle < 0) endAngle += Math.PI * 2;
+                
+                const segments = 20;
+                const radius = Math.min(lenA, lenB) * 0.4; // arc size based on vector length
+                for(let i=0; i<=segments; i++) {
+                    const theta = startAngle + (alphaRad * (i/segments)) * Math.sign(vecB.y || 1); // rough direction fix
+                    pts.push(new THREE.Vector3(Math.cos(theta)*radius, Math.sin(theta)*radius, 0));
+                }
+                state.st3.labelAngle.pos.set(Math.cos(alphaRad/2)*radius*1.5, Math.sin(alphaRad/2)*radius*1.5, 0);
+            }
+            state.st3.arcLine.geometry.setFromPoints(pts);
+            
+            document.getElementById('val-st3-angle').innerText = angleStr;
+            
+            // Visual cues for perpendicular/obtuse
+            if(dot === 0 && lenA > 0 && lenB > 0) {
+                document.getElementById('val-st3-dot').className = "font-math text-green-400 font-bold";
+                document.getElementById('val-st3-dot').innerText += " (Vuông góc)";
+            } else if (dot < 0) {
+                document.getElementById('val-st3-dot').className = "font-math text-red-400 font-bold";
+                document.getElementById('val-st3-dot').innerText += " (Góc tù)";
+            } else {
+                document.getElementById('val-st3-dot').className = "font-math text-white font-bold";
+            }
+
+            state.st3.labelA.pos.set(state.st3.ax/2, -0.5, 0);
+            state.st3.labelB.pos.set(state.st3.bx/2, state.st3.by/2 + 0.5, 0);
+        }
+        ['slider-st3-ax', 'slider-st3-bx', 'slider-st3-by'].forEach(id => {
+            document.getElementById(id).addEventListener('input', updateSt3);
+        });
+
+
+        const quizData = [
+            {
+                q: "Cho $\\vec{u} = (2; -3)$ và $\\vec{v} = (1; 4)$. Tọa độ của vectơ tổng $\\vec{u} + \\vec{v}$ là:",
+                options: ["(3; 1)", "(1; -7)", "(3; 7)", "(2; -12)"],
+                ans: 0
+            },
+            {
+                q: "Độ dài của vectơ $\\vec{a} = (3; 4)$ là bao nhiêu?",
+                options: ["7", "1", "5", "25"],
+                ans: 2
+            },
+            {
+                q: "Hai vectơ $\\vec{a}$ và $\\vec{b}$ được gọi là vuông góc với nhau khi và chỉ khi:",
+                options: ["$\\vec{a} + \\vec{b} = \\vec{0}$", "$\\vec{a} \\cdot \\vec{b} = 1$", "$\\vec{a} \\cdot \\vec{b} = 0$", "$|\\vec{a}| = |\\vec{b}|$"],
+                ans: 2
+            },
+            {
+                q: "Cho hình bình hành ABCD. Phép cộng vectơ nào sau đây đúng (Quy tắc hình bình hành)?",
+                options: ["$\\vec{AB} + \\vec{AC} = \\vec{AD}$", "$\\vec{AB} + \\vec{AD} = \\vec{AC}$", "$\\vec{AB} + \\vec{BC} = \\vec{CA}$", "$\\vec{AC} + \\vec{BD} = \\vec{0}$"],
+                ans: 1
+            },
+            {
+                q: "Tích vô hướng của $\\vec{a} = (1; 2)$ và $\\vec{b} = (-2; 3)$ bằng bao nhiêu?",
+                options: ["4", "8", "-4", "1"],
+                ans: 0 // 1*(-2) + 2*3 = -2 + 6 = 4
+            }
+        ];
+
+        let userAnswers = new Array(quizData.length).fill(null);
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+            quizData.forEach((item, qIndex) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = "mb-6 bg-gray-900 bg-opacity-50 p-4 rounded-xl border border-gray-700";
+                
+                const qTitle = document.createElement('h3');
+                qTitle.className = "text-lg font-bold mb-3 font-math text-purple-200";
+                qTitle.innerHTML = `Câu ${qIndex + 1}: ${item.q}`;
+                qDiv.appendChild(qTitle);
+
+                const optsGrid = document.createElement('div');
+                optsGrid.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
+                
+                item.options.forEach((optText, oIndex) => {
+                    const optBtn = document.createElement('div');
+                    optBtn.className = "quiz-option bg-gray-800 border border-gray-600 rounded-lg p-3 text-center font-math";
+                    optBtn.innerHTML = optText;
+                    optBtn.onclick = () => selectOption(qIndex, oIndex, optsGrid);
+                    optsGrid.appendChild(optBtn);
+                });
+                
+                qDiv.appendChild(optsGrid);
+                container.appendChild(qDiv);
+            });
+        }
+
+        function selectOption(qIndex, oIndex, gridEl) {
+            userAnswers[qIndex] = oIndex;
+            Array.from(gridEl.children).forEach((child, idx) => {
+                child.classList.remove('selected');
+                if (idx === oIndex) child.classList.add('selected');
+            });
+        }
+
+        document.getElementById('btn-open-quiz').addEventListener('click', () => {
+            renderQuiz();
+            userAnswers.fill(null);
+            document.getElementById('quiz-score').innerText = "0";
+            document.getElementById('btn-submit-quiz').style.display = 'block';
+            document.getElementById('quiz-overlay').style.display = 'flex';
+        });
+
+        document.getElementById('btn-close-quiz').addEventListener('click', () => {
+            document.getElementById('quiz-overlay').style.display = 'none';
+        });
+
+        document.getElementById('btn-submit-quiz').addEventListener('click', () => {
+            let score = 0;
+            const qDivs = document.getElementById('quiz-container').children;
+            
+            quizData.forEach((item, qIndex) => {
+                const optsGrid = qDivs[qIndex].children[1];
+                const selectedIdx = userAnswers[qIndex];
+                
+                Array.from(optsGrid.children).forEach((child, idx) => {
+                    child.classList.remove('selected', 'correct', 'wrong');
+                    if (idx === item.ans) {
+                        child.classList.add('correct'); // Highlight correct answer
+                    } else if (idx === selectedIdx) {
+                        child.classList.add('wrong'); // Highlight wrong user selection
+                    }
+                });
+
+                if (selectedIdx === item.ans) score++;
+            });
+            
+            document.getElementById('quiz-score').innerText = score;
+            document.getElementById('btn-submit-quiz').style.display = 'none'; // Hide submit button after submission
+        });
+
+        function updateLabels() {
+            const hw = window.innerWidth / 2;
+            const hh = window.innerHeight / 2;
+            
+            activeLabels.forEach(label => {
+                // Chỉ hiện label của trạm đang active (hoặc overview)
+                if(currentStation !== 0 && !stations[currentStation].group.children.includes(label.element.parentNode)) {
+                   // Logic hơi phức tạp nếu gán lộn xộn, ta cứ project hết, cái nào ẩn group thì Threejs ko render, 
+                   // nhưng DOM label vẫn cần ẩn.
+                }
+
+                const pos = label.pos.clone();
+                pos.project(camera);
+                
+                if (pos.z > 1 || pos.x < -1.2 || pos.x > 1.2 || pos.y < -1.2 || pos.y > 1.2) {
+                    label.element.classList.remove('visible');
+                } else {
+                    // Check if parent group is visible
+                    // Simple hack: if currentStation matches label's station context.
+                    // Instead of full tree traversal, just show all since we hide/show groups.
+                    // Wait, DOM elements are outside canvas. We must toggle .visible based on currentStation.
+                    let shouldShow = true;
+                    if(currentStation === 1 && !label.element.innerHTML.includes("a(")) shouldShow = false;
+                    if(currentStation === 1 && label.element.innerHTML.includes("O(0,0)")) shouldShow = true;
+                    if(currentStation === 2 && !['u', 'v', 'u+v'].includes(label.element.innerHTML)) shouldShow = false;
+                    if(currentStation === 3 && !['a', 'b', 'α'].includes(label.element.innerHTML)) shouldShow = false;
+                    if(currentStation === 0) shouldShow = false; // Hide labels in overview to keep it clean
+
+                    if(shouldShow) {
+                        label.element.classList.add('visible');
+                        label.element.style.left = (pos.x * hw + hw) + 'px';
+                        label.element.style.top = (-(pos.y * hh) + hh) + 'px';
+                    } else {
+                        label.element.classList.remove('visible');
+                    }
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            controls.update();
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start
+        window.onload = () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 800);
+                
+                changeStation(0); 
+                animate();
+            }, 1000);
+        };
+    </script>
+</body>
+</html>

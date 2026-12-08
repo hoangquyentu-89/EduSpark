@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toán 12 - Lab Tiệm Cận Kỹ Thuật Số</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D/2D Graphing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- MathJax for rendering Mathematical Formulas -->
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            /* Nền techy sáng màu */
+            background: 
+                radial-gradient(circle at 50% 10%, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0) 60%),
+                linear-gradient(135deg, #e0f2fe 0%, #bae6fd 50%, #7dd3fc 100%);
+            background-attachment: fixed;
+            color: #1e293b;
+            overflow-x: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Glassmorphism Classes */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 1);
+            border-radius: 1.25rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+        }
+
+        .glass-header {
+            background: linear-gradient(90deg, rgba(37, 99, 235, 0.9), rgba(59, 130, 246, 0.9));
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
+            border-radius: 9999px; /* Pill shape */
+        }
+
+        /* Navigation Buttons */
+        .menu-btn {
+            background: rgba(255, 255, 255, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            color: #334155;
+            transition: all 0.3s ease;
+        }
+        .menu-btn:hover {
+            background: rgba(255, 255, 255, 0.9);
+            transform: translateY(-2px);
+        }
+        .menu-btn.active {
+            background: linear-gradient(90deg, #f97316, #ea580c); /* Orange gradient like image */
+            color: white;
+            border-color: #fb923c;
+            box-shadow: 0 4px 15px rgba(234, 88, 12, 0.4);
+            font-weight: bold;
+        }
+
+        /* Number Inputs/Spinners */
+        .tech-input {
+            background: white;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-weight: bold;
+            color: #2563eb;
+            outline: none;
+        }
+        .tech-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+
+        /* Center Canvas Board */
+        #acrylic-board {
+            background: rgba(255, 255, 255, 0.3);
+            border: 2px solid rgba(255, 255, 255, 0.6);
+            border-radius: 1.5rem;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1), inset 0 0 20px rgba(255,255,255,0.8);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Glowing Podium Base */
+        .podium-base {
+            position: absolute;
+            bottom: -20px;
+            left: 10%;
+            width: 80%;
+            height: 60px;
+            border-radius: 50%;
+            border: 4px solid rgba(56, 189, 248, 0.8);
+            background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.2) 0%, rgba(255,255,255,0) 70%);
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.6), inset 0 0 20px rgba(56, 189, 248, 0.4);
+            transform: rotateX(70deg);
+            z-index: -1;
+        }
+
+        /* Quiz Option */
+        .quiz-option {
+            background: rgba(248, 250, 252, 0.8);
+            border: 2px solid #e2e8f0;
+            transition: all 0.2s;
+        }
+        .quiz-option:hover:not(.locked) {
+            border-color: #94a3b8;
+            background: white;
+            cursor: pointer;
+        }
+        .quiz-option.correct {
+            background: #dcfce7 !important;
+            border-color: #22c55e !important;
+            color: #166534;
+        }
+        .quiz-option.wrong {
+            background: #fee2e2 !important;
+            border-color: #ef4444 !important;
+            color: #991b1b;
+        }
+        
+        .math-display-large {
+            font-size: 1.5rem;
+            color: #1e293b;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="p-2 md:p-4">
+
+    <!-- App Container -->
+    <div class="flex flex-col h-full max-w-[1600px] mx-auto w-full gap-4">
+        
+        <!-- Header -->
+        <header class="flex justify-center shrink-0 mt-2 z-20">
+            <div class="glass-header px-8 py-3 flex items-center gap-4">
+                <i class="fa-solid fa-chart-line text-2xl text-sky-200"></i>
+                <h1 class="text-xl md:text-2xl font-extrabold tracking-wide uppercase drop-shadow-md">
+                    BÀI 3: Đường tiệm cận của đồ thị hàm số
+                </h1>
+                <i class="fa-solid fa-globe text-2xl text-sky-200"></i>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="flex-1 flex flex-col lg:flex-row gap-4 min-h-0 relative z-10">
+            
+            <!-- Left Sidebar (Navigation & Controls) -->
+            <aside class="w-full lg:w-72 flex flex-col gap-4 shrink-0">
+                <!-- Navigation -->
+                <nav class="glass-panel p-3 flex flex-col gap-2">
+                    <button onclick="switchMode('intro')" id="btn-intro" class="menu-btn active rounded-xl px-4 py-3 flex items-center gap-3 text-left font-semibold">
+                        <div class="w-8 h-8 rounded-full bg-white/40 flex items-center justify-center shrink-0"><i class="fa-solid fa-play"></i></div>
+                        <span>1. Khởi động</span>
+                    </button>
+                    <button onclick="switchMode('horizontal')" id="btn-horizontal" class="menu-btn rounded-xl px-4 py-3 flex items-center gap-3 text-left font-semibold">
+                        <div class="w-8 h-8 rounded-full bg-white/40 flex items-center justify-center shrink-0"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Asymptote02.svg/1200px-Asymptote02.svg.png" class="w-5 opacity-60" alt=""></div>
+                        <span>2. Tiệm cận ngang</span>
+                    </button>
+                    <button onclick="switchMode('vertical')" id="btn-vertical" class="menu-btn rounded-xl px-4 py-3 flex items-center gap-3 text-left font-semibold">
+                        <div class="w-8 h-8 rounded-full bg-white/40 flex items-center justify-center shrink-0"><i class="fa-solid fa-up-down"></i></div>
+                        <span>3. Tiệm cận đứng</span>
+                    </button>
+                    <button onclick="switchMode('slant')" id="btn-slant" class="menu-btn rounded-xl px-4 py-3 flex items-center gap-3 text-left font-semibold">
+                        <div class="w-8 h-8 rounded-full bg-white/40 flex items-center justify-center shrink-0"><i class="fa-solid fa-arrow-trend-up"></i></div>
+                        <span>4. Tiệm cận xiên</span>
+                    </button>
+                </nav>
+
+                <!-- Control Panel -->
+                <div class="glass-panel p-4 flex-1 flex flex-col">
+                    <div class="bg-blue-600 text-white font-bold py-1 px-4 rounded-t-lg -mx-4 -mt-4 mb-3 text-sm">
+                        Thay đổi hàm số
+                    </div>
+                    
+                    <div id="control-content" class="flex flex-col gap-3">
+                        <!-- Content injected by JS -->
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Center Stage (3D Canvas) -->
+            <section class="flex-1 flex flex-col items-center justify-center relative min-h-[400px]">
+                
+                <!-- Hiển thị công thức nổi ở trên cùng -->
+                <div class="absolute top-4 glass-panel px-6 py-2 z-20 flex gap-6 items-center shadow-lg">
+                    <div class="math-display-large font-bold text-slate-800" id="main-formula">
+                        <!-- Formula here -->
+                    </div>
+                </div>
+
+                <!-- Chú giải -->
+                <div class="absolute top-4 left-4 glass-panel p-3 z-20 text-sm font-semibold flex flex-col gap-2">
+                    <div class="text-slate-500 mb-1 border-b pb-1">Hiển thị</div>
+                    <div class="flex items-center gap-2 text-blue-700"><div class="w-4 h-1 bg-blue-600 rounded"></div> Đồ thị hàm số</div>
+                    <div id="legend-h" class="flex items-center gap-2 text-green-700"><div class="w-4 h-0.5 border-b-2 border-dashed border-green-600"></div> Tiệm cận ngang</div>
+                    <div id="legend-v" class="flex items-center gap-2 text-red-700"><div class="w-4 h-0.5 border-b-2 border-dashed border-red-600"></div> Tiệm cận đứng</div>
+                    <div id="legend-s" class="flex items-center gap-2 text-orange-700 hidden"><div class="w-4 h-0.5 border-b-2 border-dashed border-orange-600"></div> Tiệm cận xiên</div>
+                </div>
+
+                <!-- Glass Board containing Three.js -->
+                <div id="acrylic-board" class="w-full h-full max-w-3xl max-h-[70vh] z-10 flex items-center justify-center">
+                    <div id="canvas-container" class="w-full h-full"></div>
+                </div>
+
+                <!-- Glowing Podium -->
+                <div class="w-full max-w-3xl relative h-0">
+                    <div class="podium-base"></div>
+                    <div class="absolute -bottom-8 w-full text-center text-sky-600 font-bold text-sm tracking-widest uppercase opacity-70">
+                        <i class="fa-solid fa-computer-mouse mr-1"></i> Kéo chuột để xoay / lăn để thu phóng
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Sidebar (Quiz & Info) -->
+            <aside class="w-full lg:w-80 glass-panel p-5 flex flex-col shrink-0">
+                <div class="flex items-center gap-2 mb-4 bg-amber-100 border border-amber-300 text-amber-800 px-4 py-2 rounded-full font-bold shadow-sm inline-flex w-max">
+                    <i class="fa-regular fa-lightbulb text-amber-500 text-lg"></i>
+                    <span id="quiz-title">CÂU HỎI KHÁI NIỆM</span>
+                </div>
+
+                <div id="quiz-question" class="text-slate-700 font-medium mb-4 leading-relaxed">
+                    <!-- Question text -->
+                </div>
+
+                <div id="quiz-options" class="flex flex-col gap-2 flex-1">
+                    <!-- Options injected by JS -->
+                </div>
+
+                <div id="quiz-feedback" class="mt-4 p-4 rounded-xl hidden flex-col gap-1 shadow-inner border border-transparent">
+                    <div id="feedback-title" class="font-bold flex items-center gap-2"></div>
+                    <div id="feedback-text" class="text-sm"></div>
+                </div>
+            </aside>
+
+        </main>
+    </div>
+
+    <script>
+        // --- Trạng thái và Dữ liệu ---
+        let currentMode = 'intro';
+        
+        // Tham số cho hàm phân thức y = (ax+b)/(cx+d)
+        let paramF = { a: 2, b: 1, c: 1, d: 0 }; 
+        // Tham số cho hàm tiệm cận xiên y = ax+b + c/(x+d)
+        let paramS = { a: 1, b: -1, c: 2, d: 1 };
+
+        // Dữ liệu UI cho các Tab
+        const tabData = {
+            intro: {
+                title: "KHÁI NIỆM",
+                controls: `<p class="text-sm text-slate-600 mb-2">Quan sát đồ thị hàm số <b>y = (2x+1)/x</b>. Thay đổi giá trị để xem đường thẳng giới hạn.</p>`,
+                math: `\\( y = \\frac{2x + 1}{x} \\)`,
+                question: `Với hàm số \\( y = \\frac{2x + 1}{x} \\) như trên hình, đồ thị có những đường tiệm cận nào?`,
+                options: [
+                    "Chỉ có tiệm cận ngang y = 2",
+                    "Chỉ có tiệm cận đứng x = 0",
+                    "Có hai tiệm cận: y = 2 và x = 0",
+                    "Không có tiệm cận"
+                ],
+                correct: 2,
+                feedbackText: "Đồ thị có tiệm cận ngang y = 2 và tiệm cận đứng x = 0."
+            },
+            horizontal: {
+                title: "TIỆM CẬN NGANG",
+                controls: `
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-sm font-semibold">Tử số: ax + b</label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 mb-3">
+                        <div class="flex items-center gap-2 bg-slate-50 p-1.5 rounded border">
+                            <span class="text-slate-500 font-bold">a =</span>
+                            <input type="number" value="3" step="1" class="tech-input w-full" onchange="updateF('a', this.value)">
+                        </div>
+                        <div class="flex items-center gap-2 bg-slate-50 p-1.5 rounded border">
+                            <span class="text-slate-500 font-bold">b =</span>
+                            <input type="number" value="-2" step="1" class="tech-input w-full" onchange="updateF('b', this.value)">
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-sm font-semibold">Mẫu số: cx + d</label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="flex items-center gap-2 bg-slate-50 p-1.5 rounded border">
+                            <span class="text-slate-500 font-bold">c =</span>
+                            <input type="number" value="1" step="1" class="tech-input w-full" onchange="updateF('c', this.value)">
+                        </div>
+                        <div class="flex items-center gap-2 bg-slate-50 p-1.5 rounded border">
+                            <span class="text-slate-500 font-bold">d =</span>
+                            <input type="number" value="1" step="1" class="tech-input w-full" onchange="updateF('d', this.value)">
+                        </div>
+                    </div>
+                `,
+                math: `\\( y = \\frac{ax + b}{cx + d} \\)`,
+                question: `Cho hàm số \\( y = \\frac{3x - 2}{x + 1} \\). Tiệm cận ngang của đồ thị hàm số là đường thẳng nào?`,
+                options: [
+                    "\\( y = 1 \\)",
+                    "\\( y = 3 \\)",
+                    "\\( y = -2 \\)",
+                    "\\( x = -1 \\)"
+                ],
+                correct: 1,
+                feedbackText: "\\( \\lim_{x \\to \\infty} \\frac{3x-2}{x+1} = \\frac{3}{1} = 3 \\). Vậy TCN là y = 3."
+            },
+            vertical: {
+                title: "TIỆM CẬN ĐỨNG",
+                controls: `
+                    <div class="text-sm text-slate-600 mb-3">Tiệm cận đứng liên quan đến nghiệm của mẫu số (cx + d = 0).</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="flex items-center gap-2 bg-slate-50 p-1.5 rounded border">
+                            <span class="text-slate-500 font-bold">c =</span>
+                            <input type="number" value="2" step="1" class="tech-input w-full" onchange="updateF('c', this.value)">
+                        </div>
+                        <div class="flex items-center gap-2 bg-slate-50 p-1.5 rounded border">
+                            <span class="text-slate-500 font-bold">d =</span>
+                            <input type="number" value="-4" step="1" class="tech-input w-full" onchange="updateF('d', this.value)">
+                        </div>
+                    </div>
+                `,
+                math: `\\( y = \\frac{x}{cx + d} \\)`, // Simplified for focus
+                question: `Đường thẳng \\( x = x_0 \\) là tiệm cận đứng của đồ thị hàm số \\( y = f(x) \\) nếu thỏa mãn điều kiện nào sau đây?`,
+                options: [
+                    "\\( \\lim_{x \\to \\infty} f(x) = x_0 \\)",
+                    "\\( \\lim_{x \\to x_0} f(x) = 0 \\)",
+                    "\\( \\lim_{x \\to x_0^+} f(x) = +\\infty \\) hoặc \\(-\\infty\\)",
+                    "\\( f(x_0) = 0 \\)"
+                ],
+                correct: 2,
+                feedbackText: "Chỉ cần 1 trong các giới hạn bên tới x0 bằng vô cực thì x = x0 là TCĐ."
+            },
+            slant: {
+                title: "TIỆM CẬN XIÊN",
+                controls: `
+                    <div class="text-sm text-slate-600 mb-2">Đường tiệm cận xiên có dạng: y = ax + b</div>
+                    <div class="grid grid-cols-2 gap-2 mb-3">
+                        <div class="flex items-center gap-2 bg-slate-50 p-1.5 rounded border">
+                            <span class="text-slate-500 font-bold text-orange-600">a =</span>
+                            <input type="number" value="1" step="0.5" class="tech-input w-full" onchange="updateS('a', this.value)">
+                        </div>
+                        <div class="flex items-center gap-2 bg-slate-50 p-1.5 rounded border">
+                            <span class="text-slate-500 font-bold text-orange-600">b =</span>
+                            <input type="number" value="-1" step="1" class="tech-input w-full" onchange="updateS('b', this.value)">
+                        </div>
+                    </div>
+                    <div class="text-sm text-slate-600 mb-2">Phần dư: c / (x + d)</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="flex items-center gap-2 bg-slate-50 p-1.5 rounded border">
+                            <span class="text-slate-500 font-bold">c =</span>
+                            <input type="number" value="2" step="1" class="tech-input w-full" onchange="updateS('c', this.value)">
+                        </div>
+                        <div class="flex items-center gap-2 bg-slate-50 p-1.5 rounded border">
+                            <span class="text-slate-500 font-bold">d =</span>
+                            <input type="number" value="1" step="1" class="tech-input w-full" onchange="updateS('d', this.value)">
+                        </div>
+                    </div>
+                `,
+                math: `\\( y = ax + b + \\frac{c}{x + d} \\)`,
+                question: `Với hàm số \\( y = x - 1 + \\frac{2}{x+1} \\). Tiệm cận xiên của đồ thị là:`,
+                options: [
+                    "\\( y = x + 1 \\)",
+                    "\\( y = x - 1 \\)",
+                    "\\( y = 2 \\)",
+                    "\\( x = -1 \\)"
+                ],
+                correct: 1,
+                feedbackText: "Khi \\( x \\to \\infty \\), phần dư \\( \\frac{2}{x+1} \\to 0 \\). Đường thẳng y = x - 1 là TCX."
+            }
+        };
+
+        // --- Cập nhật Giao diện (UI) ---
+        function switchMode(mode) {
+            currentMode = mode;
+            const data = tabData[mode];
+
+            // Reset UI style
+            document.querySelectorAll('.menu-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('btn-' + mode).classList.add('active');
+
+            // Reset Legend
+            document.getElementById('legend-h').classList.remove('hidden');
+            document.getElementById('legend-v').classList.remove('hidden');
+            document.getElementById('legend-s').classList.add('hidden');
+            if(mode === 'slant') {
+                document.getElementById('legend-h').classList.add('hidden');
+                document.getElementById('legend-s').classList.remove('hidden');
+            }
+
+            // Set Controls & Data
+            if (mode === 'intro') {
+                paramF = { a: 2, b: 1, c: 1, d: 0 };
+            } else if (mode === 'horizontal') {
+                paramF = { a: 3, b: -2, c: 1, d: 1 };
+            } else if (mode === 'vertical') {
+                paramF = { a: 1, b: 0, c: 2, d: -4 }; // y = x / (2x - 4)
+            } else if (mode === 'slant') {
+                paramS = { a: 1, b: -1, c: 2, d: 1 };
+            }
+
+            // Render Right Panel
+            document.getElementById('control-content').innerHTML = data.controls;
+            document.getElementById('quiz-title').innerText = data.title;
+            document.getElementById('quiz-question').innerHTML = data.question;
+            
+            // Build Options
+            let optsHtml = '';
+            data.options.forEach((opt, idx) => {
+                const char = String.fromCharCode(65 + idx);
+                optsHtml += `
+                    <div class="quiz-option rounded-xl p-3 flex items-center gap-3" onclick="checkAnswer(${idx})">
+                        <div class="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-600 shrink-0">${char}</div>
+                        <div class="math-opt">${opt}</div>
+                    </div>
+                `;
+            });
+            document.getElementById('quiz-options').innerHTML = optsHtml;
+            document.getElementById('quiz-feedback').classList.add('hidden');
+
+            renderMath();
+            drawGraph();
+        }
+
+        function updateF(key, val) {
+            paramF[key] = parseFloat(val) || 0;
+            renderMath();
+            drawGraph();
+        }
+
+        function updateS(key, val) {
+            paramS[key] = parseFloat(val) || 0;
+            renderMath();
+            drawGraph();
+        }
+
+        function renderMath() {
+            let formulaStr = '';
+            if (currentMode === 'intro') {
+                formulaStr = `\\( y = \\frac{2x + 1}{x} \\)`;
+            } else if (currentMode === 'horizontal' || currentMode === 'vertical') {
+                const num = `${paramF.a !== 0 ? paramF.a + 'x' : ''} ${paramF.b > 0 && paramF.a !== 0 ? '+'+paramF.b : (paramF.b === 0 && paramF.a !== 0 ? '' : paramF.b)}`;
+                const den = `${paramF.c !== 0 ? paramF.c + 'x' : ''} ${paramF.d > 0 && paramF.c !== 0 ? '+'+paramF.d : (paramF.d === 0 && paramF.c !== 0 ? '' : paramF.d)}`;
+                formulaStr = `\\( y = \\frac{${num || '0'}}{${den || '1'}} \\)`;
+            } else if (currentMode === 'slant') {
+                const ax = paramS.a !== 0 ? (paramS.a === 1 ? 'x' : (paramS.a === -1 ? '-x' : paramS.a + 'x')) : '';
+                const b = paramS.b > 0 && ax ? '+' + paramS.b : (paramS.b === 0 ? '' : paramS.b);
+                const den = `x ${paramS.d > 0 ? '+'+paramS.d : (paramS.d === 0 ? '' : paramS.d)}`;
+                formulaStr = `\\( y = ${ax} ${b} + \\frac{${paramS.c}}{${den}} \\)`;
+            }
+            
+            document.getElementById('main-formula').innerHTML = formulaStr;
+            if (window.MathJax) MathJax.typesetPromise();
+        }
+
+        function checkAnswer(idx) {
+            const data = tabData[currentMode];
+            const options = document.querySelectorAll('.quiz-option');
+            const feedback = document.getElementById('quiz-feedback');
+            const fTitle = document.getElementById('feedback-title');
+            const fText = document.getElementById('feedback-text');
+
+            // Lock options
+            options.forEach(opt => {
+                opt.classList.add('locked');
+                opt.style.pointerEvents = 'none';
+            });
+
+            feedback.classList.remove('hidden');
+            feedback.classList.add('flex');
+
+            if (idx === data.correct) {
+                options[idx].classList.add('correct');
+                feedback.className = 'mt-4 p-4 rounded-xl flex flex-col gap-1 shadow-inner bg-green-50 border-green-200 text-green-800';
+                fTitle.innerHTML = '<i class="fa-solid fa-circle-check text-green-600"></i> Chính xác!';
+            } else {
+                options[idx].classList.add('wrong');
+                options[data.correct].classList.add('correct'); // Show correct
+                feedback.className = 'mt-4 p-4 rounded-xl flex flex-col gap-1 shadow-inner bg-red-50 border-red-200 text-red-800';
+                fTitle.innerHTML = '<i class="fa-solid fa-circle-xmark text-red-600"></i> Chưa đúng!';
+            }
+            fText.innerHTML = data.feedbackText;
+            if (window.MathJax) MathJax.typesetPromise([fText]);
+        }
+
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        
+        // Thiết lập Camera
+        const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 1000);
+        camera.position.set(0, 0, 18);
+
+        // Nền trong suốt để hiển thị màu glassmorphism của thẻ div
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableRotate = false; // Chỉ pan và zoom (2D mode)
+        controls.enablePan = true;
+        controls.enableZoom = true;
+        controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: null };
+        controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+
+        let graphObjects = [];
+
+        function drawGrid() {
+            // Lưới màu xám nhạt
+            const gridMat = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.3 });
+            // Trục tọa độ đậm hơn
+            const axisMat = new THREE.LineBasicMaterial({ color: 0x334155, linewidth: 2 });
+            
+            const gridGeo = new THREE.BufferGeometry();
+            const gridPoints = [];
+            const size = 30;
+            
+            for (let i = -size; i <= size; i++) {
+                gridPoints.push(new THREE.Vector3(i, -size, -0.1), new THREE.Vector3(i, size, -0.1));
+                gridPoints.push(new THREE.Vector3(-size, i, -0.1), new THREE.Vector3(size, i, -0.1));
+            }
+            gridGeo.setFromPoints(gridPoints);
+            scene.add(new THREE.LineSegments(gridGeo, gridMat));
+
+            const axesGeo = new THREE.BufferGeometry();
+            axesGeo.setFromPoints([
+                new THREE.Vector3(-size, 0, 0), new THREE.Vector3(size, 0, 0),
+                new THREE.Vector3(0, -size, 0), new THREE.Vector3(0, size, 0)
+            ]);
+            scene.add(new THREE.LineSegments(axesGeo, axisMat));
+        }
+
+        function drawFunction(funcString, hexColor, isDashed = false) {
+            let material = isDashed ? 
+                new THREE.LineDashedMaterial({ color: hexColor, dashSize: 0.4, gapSize: 0.2, linewidth: 2 }) : 
+                new THREE.LineBasicMaterial({ color: hexColor, linewidth: 2 });
+
+            const step = 0.05;
+            let points = [];
+            let geo = new THREE.BufferGeometry();
+            const f = new Function('x', `return ${funcString}`);
+
+            for (let x = -20; x <= 20; x += step) {
+                let y = f(x);
+                if (Math.abs(y) > 100) y = Math.sign(y) * 100; // Tránh infinity
+
+                if (points.length > 0 && Math.abs(y - points[points.length - 1].y) > 5) {
+                    geo.setFromPoints(points);
+                    let line = new THREE.Line(geo, material);
+                    if (isDashed) line.computeLineDistances();
+                    scene.add(line);
+                    graphObjects.push(line);
+                    points = [];
+                    geo = new THREE.BufferGeometry();
+                    continue;
+                }
+                points.push(new THREE.Vector3(x, y, 0));
+            }
+            if (points.length > 0) {
+                geo.setFromPoints(points);
+                let line = new THREE.Line(geo, material);
+                if (isDashed) line.computeLineDistances();
+                scene.add(line);
+                graphObjects.push(line);
+            }
+        }
+
+        function drawVLine(xVal, hexColor) {
+            const material = new THREE.LineDashedMaterial({ color: hexColor, dashSize: 0.4, gapSize: 0.2 });
+            const geo = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(xVal, -20, 0), new THREE.Vector3(xVal, 20, 0)
+            ]);
+            let line = new THREE.Line(geo, material);
+            line.computeLineDistances();
+            scene.add(line);
+            graphObjects.push(line);
+        }
+
+        function clearGraph() {
+            graphObjects.forEach(obj => {
+                scene.remove(obj);
+                obj.geometry.dispose();
+                obj.material.dispose();
+            });
+            graphObjects = [];
+        }
+
+        function drawGraph() {
+            clearGraph();
+
+            // Màu sáng theo theme
+            const colorMain = 0x2563eb; // Blue-600
+            const colorH = 0x16a34a; // Green-600
+            const colorV = 0xdc2626; // Red-600
+            const colorS = 0xea580c; // Orange-600
+
+            if (currentMode === 'intro' || currentMode === 'horizontal' || currentMode === 'vertical') {
+                const { a, b, c, d } = paramF;
+                if (c === 0) return;
+                
+                // Đồ thị chính
+                drawFunction(`(${a}*x + ${b}) / (${c}*x + ${d})`, colorMain);
+                // Tiệm cận ngang
+                drawFunction(`${a}/${c}`, colorH, true);
+                // Tiệm cận đứng
+                drawVLine(-d/c, colorV);
+
+            } else if (currentMode === 'slant') {
+                const { a, b, c, d } = paramS;
+                drawFunction(`(${a}*x + ${b} + ${c}/(x + ${d}))`, colorMain);
+                // TC Xiên
+                drawFunction(`(${a}*x + ${b})`, colorS, true);
+                // TC Đứng
+                drawVLine(-d, colorV);
+            }
+        }
+
+        drawGrid();
+        switchMode('intro'); // Init
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        window.onload = animate;
+
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+    </script>
+</body>
+</html>

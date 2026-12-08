@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vật Lí 12 - Bài 8: Mô Hình Động Học Phân Tử Chất Khí (3D Lab)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js 3D Engine & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- MathJax for Physics formulas -->
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at 50% 50%, #0f172a 0%, #020617 100%);
+            color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 0 12px rgba(255, 255, 255, 0.05);
+        }
+
+        .menu-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            transition: all 0.25s ease;
+        }
+        .menu-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateX(4px);
+        }
+        .menu-btn.active {
+            background: linear-gradient(135deg, #06b6d4, #3b82f6);
+            color: white;
+            border-color: #67e8f9;
+            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.4);
+            font-weight: 800;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #06b6d4;
+            cursor: pointer;
+            margin-top: -7px;
+            border: 2px solid #fff;
+            box-shadow: 0 0 10px rgba(6, 182, 212, 0.9);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 2px;
+        }
+
+        .quiz-opt {
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .quiz-opt:hover:not(.locked) {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: #38bdf8;
+        }
+        .quiz-opt.correct {
+            background: rgba(34, 197, 94, 0.25) !important;
+            border-color: #4ade80 !important;
+            color: #bbf7d0;
+        }
+        .quiz-opt.wrong {
+            background: rgba(239, 68, 68, 0.25) !important;
+            border-color: #f87171 !important;
+            color: #fecaca;
+        }
+        .locked { pointer-events: none; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+
+        .sidebar-transition {
+            transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .draggable-chip {
+            cursor: grab;
+            transition: all 0.2s;
+        }
+        .draggable-chip:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+        .drop-slot {
+            transition: all 0.25s;
+            min-height: 42px;
+        }
+        .drop-slot.drag-over {
+            background: rgba(6, 182, 212, 0.25);
+            border-color: #38bdf8;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer" class="absolute top-0 left-0 w-full h-full pointer-events-none overflow-hidden z-10 flex flex-col">
+        
+        <!-- Header -->
+        <header class="w-full flex justify-center pt-3 shrink-0 relative z-20 px-4">
+            <div class="glass-panel px-6 py-2.5 flex items-center gap-3 rounded-full border-t-2 border-t-cyan-400 pointer-events-auto shadow-2xl">
+                <i class="fa-solid fa-atom text-xl text-cyan-400 animate-spin" style="animation-duration: 8s;"></i>
+                <h1 class="text-sm md:text-lg font-extrabold tracking-wider uppercase text-white drop-shadow-md">
+                    Vật Lí 12 • Bài 8: Mô Hình Động Học Phân Tử Chất Khí
+                </h1>
+            </div>
+        </header>
+
+        <!-- Left Sidebar: Stations & Controls -->
+        <aside id="left-sidebar" class="absolute top-16 left-4 bottom-4 w-[330px] max-w-[85vw] sidebar-transition pointer-events-auto flex z-30">
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl p-4 overflow-hidden shadow-2xl relative">
+                
+                <!-- Navigation -->
+                <nav class="flex flex-col gap-1.5 shrink-0 mb-3 border-b border-white/10 pb-3">
+                    <div class="text-[11px] text-cyan-300/90 mb-0.5 uppercase font-extrabold tracking-wider flex items-center justify-between">
+                        <span><i class="fa-solid fa-flask-vial mr-1"></i> Trạm Thí Nghiệm Khí</span>
+                        <span class="text-[10px] text-slate-400">SGK Trang 33-36</span>
+                    </div>
+                    
+                    <button onclick="switchStation('brown')" id="btn-brown" class="menu-btn active rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-microscope text-cyan-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">1. Chuyển động Brown (Khí)</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Kính hiển vi, hạt khói & quỹ đạo dích dắc</div>
+                        </div>
+                    </button>
+
+                    <button onclick="switchStation('pressure')" id="btn-pressure" class="menu-btn rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-gauge-high text-amber-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">2. Va Chạm & Áp Suất Khí</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Piston nén thể tích $V$, nhiệt độ $T$ & $p$</div>
+                        </div>
+                    </button>
+
+                    <button onclick="switchStation('ideal')" id="btn-ideal" class="menu-btn rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-circle-nodes text-emerald-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">3. Khí Thực vs Khí Lí Tưởng</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Chất điểm & va chạm hoàn toàn đàn hồi</div>
+                        </div>
+                    </button>
+                </nav>
+
+                <!-- Dynamic Control Panel -->
+                <div class="flex-1 flex flex-col overflow-y-auto pr-1">
+                    <div class="border-b border-white/15 pb-1.5 mb-2.5 flex items-center justify-between text-cyan-300 font-bold text-xs uppercase tracking-wider">
+                        <span><i class="fa-solid fa-sliders mr-1"></i> Bảng Tham Số Vật Lí</span>
+                        <button onclick="resetCurrentStation()" class="text-[11px] bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded text-slate-200 transition" title="Đặt lại thông số">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>Đặt lại
+                        </button>
+                    </div>
+                    
+                    <div id="controls-container" class="flex flex-col gap-3 text-xs md:text-sm">
+                        <!-- Injected by JS -->
+                    </div>
+
+                    <!-- 3D Legend -->
+                    <div class="mt-auto pt-3">
+                        <div class="text-[11px] text-slate-400 mb-1.5 uppercase font-bold tracking-wider">Bộ phận mô hình 3D</div>
+                        <div id="legend-container" class="bg-black/40 p-2.5 rounded-xl flex flex-col gap-1.5 text-xs border border-white/10">
+                            <!-- Injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Toggle Button Left -->
+            <button onclick="toggleLeft()" id="toggle-left-btn" title="Ẩn/Hiện bảng điều khiển" class="absolute top-1/2 -right-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-r-xl border-l-0 flex items-center justify-center text-white hover:text-cyan-300 transition-colors cursor-pointer shadow-[5px_0_15px_rgba(0,0,0,0.4)] hover:bg-white/10 z-0">
+                <i id="icon-left" class="fa-solid fa-chevron-left"></i>
+            </button>
+        </aside>
+
+        <!-- Right Sidebar: Theory, Quiz, Practice -->
+        <aside id="right-sidebar" class="absolute top-16 right-4 bottom-4 w-[380px] max-w-[90vw] sidebar-transition pointer-events-auto flex z-30">
+            
+            <!-- Toggle Button Right -->
+            <button onclick="toggleRight()" id="toggle-right-btn" title="Ẩn/Hiện lý thuyết & bài tập" class="absolute top-1/2 -left-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-l-xl border-r-0 flex items-center justify-center text-white hover:text-cyan-300 transition-colors cursor-pointer shadow-[-5px_0_15px_rgba(0,0,0,0.4)] hover:bg-white/10 z-0">
+                <i id="icon-right" class="fa-solid fa-chevron-right"></i>
+            </button>
+
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl overflow-hidden shadow-2xl relative z-10">
+                <!-- Sub-Tabs -->
+                <div class="flex border-b border-white/10 bg-black/40 shrink-0">
+                    <button onclick="switchSubTab('theory')" id="sub-theory" class="flex-1 py-2.5 text-xs font-bold text-cyan-400 border-b-2 border-cyan-400 flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-book-open"></i> Lý thuyết SGK
+                    </button>
+                    <button onclick="switchSubTab('quiz')" id="sub-quiz" class="flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-circle-check"></i> Trắc nghiệm
+                    </button>
+                    <button onclick="switchSubTab('practice')" id="sub-practice" class="flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-puzzle-piece"></i> Kéo thả & Điền
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 relative">
+                    <!-- Tab 1: Theory -->
+                    <div id="tab-theory" class="text-xs md:text-sm text-slate-200 leading-relaxed flex flex-col gap-3"></div>
+                    
+                    <!-- Tab 2: Multiple Choice Quiz -->
+                    <div id="tab-quiz" class="hidden flex-col gap-3">
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span id="quiz-progress" class="font-bold text-cyan-300">Câu hỏi 1/2</span>
+                            <button onclick="nextQuizQuestion()" class="px-2.5 py-1 bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-200 rounded-lg border border-cyan-400/30 transition">
+                                Câu kế tiếp <i class="fa-solid fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                        <div class="bg-indigo-950/60 border border-indigo-400/40 text-indigo-100 p-3.5 rounded-xl text-xs md:text-sm shadow-inner">
+                            <div class="flex items-start gap-2.5">
+                                <i class="fa-solid fa-circle-question mt-0.5 text-cyan-400 text-base"></i>
+                                <div id="quiz-question" class="font-semibold leading-relaxed"></div>
+                            </div>
+                        </div>
+                        <div id="quiz-options" class="flex flex-col gap-2"></div>
+                        <div id="quiz-feedback" class="mt-2 p-3.5 rounded-xl hidden flex-col gap-1.5 shadow-lg backdrop-blur-md border border-white/10">
+                            <div id="feedback-title" class="font-bold flex items-center gap-2 text-sm"></div>
+                            <div id="feedback-text" class="text-xs text-slate-200 leading-relaxed"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: Interactive Drag & Drop + Fill in the Blanks -->
+                    <div id="tab-practice" class="hidden flex-col gap-4 text-xs md:text-sm"></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Bottom 3D Hint & Quick Part Inspector -->
+        <div class="mt-auto mb-3 flex flex-col items-center gap-2 pointer-events-none z-20 px-4">
+            <div id="part-inspector" class="glass-panel px-4 py-1.5 rounded-full text-xs text-cyan-200 border border-cyan-400/40 hidden items-center gap-2 pointer-events-auto shadow-lg">
+                <i class="fa-solid fa-magnifying-glass-plus text-cyan-400"></i>
+                <span id="inspector-text">Đang xem: <b>Toàn cảnh</b></span>
+                <button onclick="resetCameraView()" class="ml-2 text-slate-300 hover:text-white underline text-[11px]">Thu nhỏ lại</button>
+            </div>
+            <div class="glass-panel px-5 py-1.5 rounded-full flex items-center gap-3 bg-black/60 shadow-2xl pointer-events-auto border-white/10 text-xs">
+                <i class="fa-solid fa-hand-pointer text-cyan-400 animate-bounce"></i>
+                <span class="text-slate-300 font-medium">Nhấp vào bộ phận 3D để zoom cận cảnh • Kéo chuột để xoay 360° • Lăn chuột để thu phóng</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- SIDEBAR COLLAPSE/EXPAND ---
+        let leftOpen = true;
+        let rightOpen = true;
+
+        function toggleLeft() {
+            leftOpen = !leftOpen;
+            const sidebar = document.getElementById('left-sidebar');
+            const icon = document.getElementById('icon-left');
+            if (leftOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-left';
+            } else {
+                sidebar.style.transform = 'translateX(calc(-100% - 1rem))';
+                icon.className = 'fa-solid fa-chevron-right';
+            }
+        }
+
+        function toggleRight() {
+            rightOpen = !rightOpen;
+            const sidebar = document.getElementById('right-sidebar');
+            const icon = document.getElementById('icon-right');
+            if (rightOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-right';
+            } else {
+                sidebar.style.transform = 'translateX(calc(100% + 1rem))';
+                icon.className = 'fa-solid fa-chevron-left';
+            }
+        }
+
+        function switchSubTab(tab) {
+            const tabs = ['theory', 'quiz', 'practice'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`sub-${t}`);
+                const content = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    btn.className = "flex-1 py-2.5 text-xs font-bold text-cyan-400 border-b-2 border-cyan-400 flex items-center justify-center gap-1.5 transition-colors";
+                    content.style.display = 'flex';
+                } else {
+                    btn.className = "flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors";
+                    content.style.display = 'none';
+                }
+            });
+        }
+
+        // --- LAB STATE ---
+        let currentStation = 'brown';
+        let currentQuizIdx = 0;
+
+        let simState = {
+            brown: {
+                tempK: 300,            // Nhiệt độ chất khí (150K - 600K)
+                showPath: true,        // Vẽ vết quỹ đạo dích dắc của hạt khói
+                showMolecules: true    // Hiển thị các phân tử không khí vô hình
+            },
+            pressure: {
+                tempK: 300,            // Nhiệt độ khí trong bình
+                volumePct: 100,        // % thể tích buồng chứa (40% - 100%) do Piston nén
+                pistonY: 3.5,
+                calcPressure: 1.00     // Áp suất atm
+            },
+            ideal: {
+                isIdealMode: true,     // true: Khí lí tưởng, false: Khí thực
+                tempK: 300,
+                moleculeCount: 45
+            }
+        };
+
+        // --- TEXTBOOK DATA FOR 3 STATIONS (BÀI 8 SGK VẬT LÍ 12) ---
+        const stationData = {
+            brown: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-slate-400 inline-block"></span> Ống kính hiển vi (Hình 8.1)</span>
+                        <button onclick="focusPart('microscope')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem kỹ</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Hạt khói (Chuyển động Brown)</span>
+                        <button onclick="focusPart('smoke')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem kỹ</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span> Phân tử không khí (Vô hình)</span>
+                        <button onclick="focusPart('cell')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Buồng khói</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-cyan-400 font-extrabold text-sm md:text-base uppercase border-b border-cyan-400/30 pb-1.5">I. Chuyển động Brown trong chất khí (Trang 33)</h3>
+                    <div class="bg-cyan-950/40 border-l-4 border-cyan-500 p-3 rounded-r-xl text-xs space-y-1.5">
+                        <div class="font-bold text-cyan-200">Thí nghiệm Hình 8.1: Quan sát hạt khói dưới kính hiển vi</div>
+                        <p>• Dụng cụ: Kính hiển vi, ống thuỷ tinh chứa khói đậy nắp kín, nguồn sáng chiếu bên hông.</p>
+                        <p>• Hiện tượng: Các hạt khói không đứng yên mà chuyển động <b>hỗn loạn, không ngừng theo đường gấp khúc dích dắc (Hình 8.2)</b>.</p>
+                    </div>
+                    <h4 class="font-bold text-amber-300 text-xs uppercase mt-1">Giải thích bản chất vật lí:</h4>
+                    <ul class="list-disc pl-4 space-y-1.5 text-xs text-slate-200">
+                        <li>Không khí được cấu tạo từ các phân tử khí vô cùng nhỏ bé, mắt thường không thấy được, chuyển động hỗn loạn không ngừng.</li>
+                        <li>Các phân tử khí này va đập liên tục và không đồng đều vào hạt khói từ mọi phía, làm hạt khói bị đẩy dạt theo các hướng ngẫu nhiên.</li>
+                        <li>Khi <b>nhiệt độ tăng</b>, các phân tử khí chuyển động càng nhanh $\to$ va chạm vào hạt khói càng dữ dội $\to$ hạt khói chuyển động càng nhanh!</li>
+                    </ul>
+                    <div class="bg-indigo-950/50 border border-indigo-400/30 p-2.5 rounded-xl text-xs mt-1">
+                        <b class="text-indigo-300"><i class="fa-solid fa-circle-info mr-1"></i>Câu hỏi SGK Trang 33:</b> Hạt bụi thấy lơ lửng trong vệt nắng qua cửa sổ có phải chuyển động Brown không?<br>
+                        <span class="text-slate-300 italic">Trả lời: <b>Không!</b> Đó là các hạt bụi lớn nhìn thấy bằng mắt thường, chuyển động chủ yếu do <b>dòng đối lưu của không khí</b>, không phải do va chạm phân tử Brown.</span>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Trong thí nghiệm quan sát hạt khói qua kính hiển vi (Hình 8.1 SGK), nguyên nhân chính làm hạt khói chuyển động hỗn loạn dích dắc là gì?",
+                        opts: [
+                            "Do hạt khói tự nó có năng lượng chuyển động.",
+                            "Do các phân tử không khí chuyển động hỗn loạn va đập không cân bằng vào hạt khói từ các phía.",
+                            "Do ánh sáng chiếu vào làm hạt khói bị nung nóng không đều.",
+                            "Do lực hút của Trái Đất liên tục thay đổi chiều."
+                        ],
+                        ans: 1,
+                        exp: "Theo SGK trang 33-34: Hạt khói chuyển động hỗn loạn là do <b>các phân tử không khí</b> chuyển động hỗn loạn không ngừng va chạm không cân bằng vào các phía của hạt khói."
+                    },
+                    {
+                        q: "Khi ta tăng nhiệt độ của khối khí chứa hạt khói thì hiện tượng quan sát được sẽ như thế nào?",
+                        opts: [
+                            "Hạt khói chuyển động chậm lại rồi đứng yên.",
+                            "Hạt khói lắng hết xuống đáy ống thuỷ tinh.",
+                            "Hạt khói chuyển động hỗn loạn nhanh hơn vì vận tốc phân tử khí tăng lên.",
+                            "Hạt khói vỡ tan thành các nguyên tử."
+                        ],
+                        ans: 2,
+                        exp: "Nhiệt độ chất khí càng cao thì tốc độ chuyển động hỗn loạn của các phân tử khí càng nhanh, va chạm vào hạt khói càng mạnh khiến hạt khói chuyển động nhanh hơn."
+                    }
+                ]
+            },
+            pressure: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Piston nén thể tích $V$</span>
+                        <button onclick="focusPart('piston')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem kỹ</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Đồng hồ áp kế ($p$)</span>
+                        <button onclick="focusPart('gauge')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem kỹ</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-cyan-400 inline-block"></span> Vệt va chạm thành bình</span>
+                        <button onclick="focusPart('chamber')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Lòng xilanh</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-amber-400 font-extrabold text-sm md:text-base uppercase border-b border-amber-400/30 pb-1.5">II. Mô Hình Động Học Phân Tử & Áp Suất Khí (Tr. 34-36)</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-cyan-300">1. Ba nội dung cốt lõi của Mô hình động học phân tử:</b>
+                            <ul class="list-disc pl-4 mt-1 space-y-1">
+                                <li>Chất khí gồm các phân tử có kích thước <b>rất nhỏ so với khoảng cách giữa chúng</b>. Lực liên kết ở thể khí rất yếu.</li>
+                                <li>Các phân tử chuyển động <b>hỗn loạn, không ngừng</b>. Nhiệt độ càng cao thì tốc độ chuyển động càng nhanh.</li>
+                                <li>Các phân tử va chạm với nhau và <b>va chạm với thành bình</b>.</li>
+                            </ul>
+                        </div>
+                        <div class="bg-rose-950/40 p-2.5 rounded-xl border border-rose-500/40">
+                            <b class="text-rose-300">2. Nguồn gốc của Áp suất chất khí (Hình 8.3):</b>
+                            <p class="mt-1">Khi các phân tử khí chuyển động hỗn loạn va chạm vào thành bình, chúng tác dụng lực lên thành bình. <b>Lực tác dụng của vô số phân tử lên một đơn vị diện tích thành bình tạo nên áp suất của chất khí</b>.</p>
+                        </div>
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-amber-300">3. Vận dụng SGK Trang 36:</b>
+                            <p class="mt-1">Khi giảm thể tích bình chứa ($V$ giảm) ở nhiệt độ không đổi: mật độ phân tử trong một đơn vị thể tích tăng lên $\to$ số lần va chạm vào thành bình trong một đơn vị thời gian tăng $\to$ <b>Áp suất $p$ tăng lên</b>.</p>
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Theo mô hình động học phân tử chất khí, áp suất mà chất khí tác dụng lên thành bình chứa có nguyên nhân từ đâu?",
+                        opts: [
+                            "Do trọng lực của khối khí đè nặng lên đáy bình.",
+                            "Do các phân tử khí hút nhau tạo lực nén.",
+                            "Do các phân tử khí chuyển động hỗn loạn liên tục va chạm vào thành bình và truyền xung lượng cho thành bình.",
+                            "Do sự dãn nở nhiệt của thành bình làm co lại."
+                        ],
+                        ans: 2,
+                        exp: "SGK trang 34: Khi chuyển động hỗn loạn, các phân tử khí va chạm vào thành bình và tác dụng lực lên thành bình, gây nên áp suất chất khí."
+                    },
+                    {
+                        q: "Một khối lượng khí xác định được giữ ở nhiệt độ không đổi ($T = \\text{hằng số}$). Nếu ta dùng Piston nén giảm thể tích $V$ của khối khí thì áp suất $p$ thay đổi thế nào?",
+                        opts: [
+                            "Áp suất giảm vì khí bị chật chội.",
+                            "Áp suất không đổi vì nhiệt độ không đổi.",
+                            "Áp suất tăng vì mật độ phân tử tăng làm tần số va chạm lên thành bình tăng.",
+                            "Áp suất giảm về 0."
+                        ],
+                        ans: 2,
+                        exp: "Theo mục Vận dụng SGK trang 36: Khi giảm thể tích, mật độ phân tử tăng khiến số va chạm của phân tử lên một đơn vị diện tích thành bình trong 1 giây tăng $\\to$ áp suất $p$ tăng."
+                    }
+                ]
+            },
+            ideal: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span> Khí lí tưởng (Chất điểm, chỉ va chạm đàn hồi)</span>
+                        <button onclick="setIdealMode(true)" class="text-[11px] text-cyan-300 hover:underline">Bật</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-purple-400 inline-block"></span> Khí thực (Có kích thước, có lực hút/đẩy)</span>
+                        <button onclick="setIdealMode(false)" class="text-[11px] text-cyan-300 hover:underline">Bật</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Vectơ vận tốc phân tử</span>
+                        <button onclick="focusPart('idealChamber')" class="text-[11px] text-cyan-300 hover:underline"><i class="fa-solid fa-eye"></i> Xem buồng</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-emerald-400 font-extrabold text-sm md:text-base uppercase border-b border-emerald-400/30 pb-1.5">III. Khí Lí Tưởng (Trang 36 SGK)</h3>
+                    <p class="text-xs">Để tìm hiểu tính chất chất khí, người ta dùng mô hình đơn giản hơn khí thực gọi là <b>Khí lí tưởng</b> với 2 giả thuyết then chốt:</p>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-500/40">
+                            <b class="text-emerald-300">1. Coi phân tử là chất điểm:</b>
+                            <p class="mt-1">Kích thước của các phân tử được coi là vô cùng nhỏ so với khoảng cách giữa chúng (bỏ qua thể tích riêng của phân tử). Khi chưa va chạm, <b>lực tương tác giữa chúng coi như bằng 0</b>.</p>
+                        </div>
+                        <div class="bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-500/40">
+                            <b class="text-emerald-300">2. Va chạm hoàn toàn đàn hồi:</b>
+                            <p class="mt-1">Các phân tử chỉ tương tác khi va chạm với nhau và va chạm với thành bình. Mọi va chạm này là <b>va chạm hoàn toàn đàn hồi</b> (bảo toàn toàn bộ động năng và động lượng, không sinh nhiệt).</p>
+                        </div>
+                        <div class="bg-indigo-950/50 p-2.5 rounded-xl border border-indigo-400/30 text-slate-200">
+                            <b class="text-indigo-300"><i class="fa-solid fa-check-double mr-1"></i>Điều kiện để khí thực gần đúng với khí lí tưởng:</b><br>
+                            Ở <b>nhiệt độ cao</b> và <b>áp suất thấp</b>, các phân tử ở cách rất xa nhau và chuyển động rất nhanh, chất khí thực xử sự xấp xỉ như một khí lí tưởng.
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Trong mô hình khí lí tưởng, các phân tử khí được coi là gì và tương tác với nhau như thế nào khi chưa va chạm?",
+                        opts: [
+                            "Được coi là các quả cầu có bán kính lớn, hút nhau rất mạnh.",
+                            "Được coi là các chất điểm và không tương tác với nhau khi chưa va chạm.",
+                            "Được coi là các điện tích chuyển động đẩy nhau liên tục.",
+                            "Được coi là đứng yên trong không gian."
+                        ],
+                        ans: 1,
+                        exp: "SGK trang 36: Trong khí lí tưởng, các phân tử khí được coi là <b>các chất điểm</b> và <b>không tương tác với nhau khi chưa va chạm</b>."
+                    },
+                    {
+                        q: "Va chạm giữa các phân tử khí lí tưởng với nhau và với thành bình có tính chất vật lí gì đặc biệt?",
+                        opts: [
+                            "Là va chạm mềm, dính chặt vào nhau.",
+                            "Là va chạm tiêu hao 50% động năng thành nhiệt lượng.",
+                            "Là va chạm hoàn toàn đàn hồi.",
+                            "Là va chạm gây nổ nguyên tử."
+                        ],
+                        ans: 2,
+                        exp: "SGK trang 36 mục 2: Các phân tử tương tác khi va chạm với nhau và với thành bình. Các va chạm này là <b>va chạm hoàn toàn đàn hồi</b>."
+                    }
+                ]
+            }
+        };
+
+        // --- THREE.JS SCENE SETUP ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 5, 17);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 3;
+        controls.maxDistance = 35;
+        controls.target.set(0, 2.5, 0);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight.position.set(10, 16, 12);
+        scene.add(dirLight);
+
+        const pointLight = new THREE.PointLight(0x06b6d4, 0.9, 25);
+        pointLight.position.set(-6, 8, 6);
+        scene.add(pointLight);
+
+        // Lab Table Platform
+        const gridHelper = new THREE.GridHelper(26, 26, 0x06b6d4, 0x334155);
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.25;
+        scene.add(gridHelper);
+
+        const basePlatformGeo = new THREE.CylinderGeometry(8.5, 9, 0.4, 48);
+        const basePlatformMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.6 });
+        const basePlatform = new THREE.Mesh(basePlatformGeo, basePlatformMat);
+        basePlatform.position.y = -0.2;
+        scene.add(basePlatform);
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let clickableMeshes = [];
+        let activeObjects = [];
+
+        let camTargetPos = null;
+        let ctrlTargetPos = null;
+
+        // Label Sprite Generator
+        function createLabelSprite(text, bgColor = 'rgba(15, 23, 42, 0.85)', textColor = '#ffffff', borderColor = '#06b6d4') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 6;
+            const r = 24;
+            ctx.beginPath();
+            ctx.moveTo(10 + r, 10);
+            ctx.lineTo(502 - r, 10);
+            ctx.quadraticCurveTo(502, 10, 502, 10 + r);
+            ctx.lineTo(502, 118 - r);
+            ctx.quadraticCurveTo(502, 118, 502 - r, 118);
+            ctx.lineTo(10 + r, 118);
+            ctx.quadraticCurveTo(10, 118, 10, 118 - r);
+            ctx.lineTo(10, 10 + r);
+            ctx.quadraticCurveTo(10, 10, 10 + r, 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 36px Nunito, sans-serif';
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 256, 64);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(3.8, 0.95, 1);
+            return { sprite, canvas, ctx, texture, borderColor, bgColor, textColor };
+        }
+
+        function updateLabelSprite(labelObj, newText, borderColor = null) {
+            const { canvas, ctx, texture, bgColor, textColor } = labelObj;
+            const bCol = borderColor || labelObj.borderColor;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = bCol;
+            ctx.lineWidth = 6;
+            const r = 24;
+            ctx.beginPath();
+            ctx.moveTo(10 + r, 10);
+            ctx.lineTo(502 - r, 10);
+            ctx.quadraticCurveTo(502, 10, 502, 10 + r);
+            ctx.lineTo(502, 118 - r);
+            ctx.quadraticCurveTo(502, 118, 502 - r, 118);
+            ctx.lineTo(10 + r, 118);
+            ctx.quadraticCurveTo(10, 118, 10, 118 - r);
+            ctx.lineTo(10, 10 + r);
+            ctx.quadraticCurveTo(10, 10, 10 + r, 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 36px Nunito, sans-serif';
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(newText, 256, 64);
+            texture.needsUpdate = true;
+        }
+
+        function clearSceneObjects() {
+            activeObjects.forEach(obj => scene.remove(obj));
+            activeObjects = [];
+            clickableMeshes = [];
+        }
+
+        // --- 3D BUILDER: TRẠM 1 - CHUYỂN ĐỘNG BROWN (HÌNH 8.1 & 8.2) ---
+        let st1Refs = {};
+
+        function buildStation1Brown() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+
+            // 1. Microscope Body (Hình 8.1 SGK)
+            const scopeGroup = new THREE.Group();
+            scopeGroup.position.set(-3.2, 0, 0);
+
+            // Microscope stand & barrel
+            const standGeo = new THREE.CylinderGeometry(0.3, 0.5, 4.5, 16);
+            const metalMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.3 });
+            const stand = new THREE.Mesh(standGeo, metalMat);
+            stand.position.set(-1.0, 2.5, 0);
+            stand.rotation.z = -0.2;
+            scopeGroup.add(stand);
+
+            const barrelGeo = new THREE.CylinderGeometry(0.4, 0.3, 3.8, 24);
+            const barrelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.9, roughness: 0.2 });
+            const barrel = new THREE.Mesh(barrelGeo, barrelMat);
+            barrel.position.set(0, 4.2, 0);
+            barrel.userData = { partId: 'microscope', partName: 'Ống kính hiển vi quan sát (Hình 8.1)' };
+            scopeGroup.add(barrel);
+            clickableMeshes.push(barrel);
+
+            // Smoke glass cell on stage
+            const stagePlatGeo = new THREE.BoxGeometry(2.4, 0.2, 2.4);
+            const stagePlat = new THREE.Mesh(stagePlatGeo, metalMat);
+            stagePlat.position.set(0, 1.2, 0);
+            scopeGroup.add(stagePlat);
+
+            const cellGeo = new THREE.CylinderGeometry(0.75, 0.75, 1.0, 24);
+            const cellMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, roughness: 0.1 });
+            const cell = new THREE.Mesh(cellGeo, cellMat);
+            cell.position.set(0, 1.8, 0);
+            cell.userData = { partId: 'cell', partName: 'Buồng thuỷ tinh chứa khói đậy kín' };
+            scopeGroup.add(cell);
+            clickableMeshes.push(cell);
+
+            // Light beam illuminating smoke from the side
+            const lightConeGeo = new THREE.ConeGeometry(0.8, 2.5, 24, 1, true);
+            lightConeGeo.rotateZ(-Math.PI / 2);
+            const lightBeamMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+            const lightBeam = new THREE.Mesh(lightConeGeo, lightBeamMat);
+            lightBeam.position.set(-2.0, 1.8, 0);
+            scopeGroup.add(lightBeam);
+
+            const scopeLabel = createLabelSprite('Kính Hiển Vi (Hình 8.1)', 'rgba(15,23,42,0.9)', '#38bdf8', '#0284c7');
+            scopeLabel.sprite.position.set(0, 6.5, 0);
+            scopeGroup.add(scopeLabel.sprite);
+
+            group.add(scopeGroup);
+
+            // 2. Microscopic Field View (Phóng đại góc nhìn bên phải buồng kính)
+            const zoomGroup = new THREE.Group();
+            zoomGroup.position.set(2.4, 2.8, 0);
+
+            // Circular lens glass frame
+            const lensRingGeo = new THREE.TorusGeometry(3.0, 0.18, 16, 64);
+            const lensRingMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.8, roughness: 0.2 });
+            const lensRing = new THREE.Mesh(lensRingGeo, lensRingMat);
+            zoomGroup.add(lensRing);
+
+            const lensGlassGeo = new THREE.CircleGeometry(3.0, 48);
+            const lensGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x082f49, transparent: true, opacity: 0.65, roughness: 0.1 });
+            const lensGlass = new THREE.Mesh(lensGlassGeo, lensGlassMat);
+            lensGlass.position.z = -0.05;
+            zoomGroup.add(lensGlass);
+
+            // Smoke particle (Hạt khói lớn chuyển động Brown)
+            const smokeGeo = new THREE.SphereGeometry(0.28, 24, 24);
+            const smokeMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, emissive: 0xf59e0b, emissiveIntensity: 0.4 });
+            const smokeParticle = new THREE.Mesh(smokeGeo, smokeMat);
+            smokeParticle.position.set(0, 0, 0.1);
+            smokeParticle.userData = { partId: 'smoke', partName: 'Hạt khói lớn chuyển động Brown ngẫu nhiên' };
+            zoomGroup.add(smokeParticle);
+            clickableMeshes.push(smokeParticle);
+
+            // Unseen Air molecules (Các phân tử không khí nhỏ li ti xung quanh đập vào)
+            const airMolecules = [];
+            const molGeo = new THREE.SphereGeometry(0.08, 12, 12);
+            for (let i = 0; i < 48; i++) {
+                const molMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+                const m = new THREE.Mesh(molGeo, molMat);
+                m.position.set((Math.random() - 0.5) * 5.0, (Math.random() - 0.5) * 5.0, (Math.random() - 0.5) * 0.4);
+                m.userData = { vel: new THREE.Vector3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 0).normalize() };
+                zoomGroup.add(m);
+                airMolecules.push(m);
+            }
+
+            // Trajectory path (Vết quỹ đạo dích dắc của hạt khói - Hình 8.2 SGK)
+            const pathPoints = [new THREE.Vector3(0, 0, 0.05)];
+            const pathGeo = new THREE.BufferGeometry().setFromPoints(pathPoints);
+            const pathMat = new THREE.LineBasicMaterial({ color: 0xfde047, linewidth: 2.5 });
+            const pathLine = new THREE.Line(pathGeo, pathMat);
+            zoomGroup.add(pathLine);
+
+            const zoomLabel = createLabelSprite('Quỹ đạo dích dắc (Hình 8.2)', 'rgba(15,23,42,0.9)', '#fde047', '#eab308');
+            zoomLabel.sprite.position.set(0, 3.6, 0);
+            zoomGroup.add(zoomLabel.sprite);
+
+            group.add(zoomGroup);
+            scene.add(group);
+            activeObjects.push(group);
+
+            st1Refs = {
+                smokeParticle,
+                smokeTarget: new THREE.Vector3(0, 0, 0.1),
+                pathPoints,
+                pathLine,
+                airMolecules,
+                zoomLabel
+            };
+        }
+
+        // --- 3D BUILDER: TRẠM 2 - MÔ HÌNH ĐỘNG HỌC & ÁP SUẤT PISTON (HÌNH 8.3 & MỤC II) ---
+        let st2Refs = {};
+
+        function buildStation2Pressure() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+
+            // Transparent Cylinder Chamber
+            const chamberHeight = 5.4;
+            const chamberRadius = 2.2;
+            const cylGeo = new THREE.CylinderGeometry(chamberRadius, chamberRadius, chamberHeight, 36, 1, true);
+            const cylMat = new THREE.MeshPhysicalMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.22,
+                roughness: 0.05,
+                side: THREE.DoubleSide
+            });
+            const cylinder = new THREE.Mesh(cylGeo, cylMat);
+            cylinder.position.y = chamberHeight / 2 + 0.2;
+            cylinder.userData = { partId: 'chamber', partName: 'Xi lanh trong suốt chứa khí' };
+            group.add(cylinder);
+            clickableMeshes.push(cylinder);
+
+            // Chamber Bottom Base
+            const baseCapGeo = new THREE.CylinderGeometry(chamberRadius + 0.25, chamberRadius + 0.25, 0.4, 36);
+            const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.3 });
+            const baseCap = new THREE.Mesh(baseCapGeo, metalMat);
+            baseCap.position.y = 0.2;
+            group.add(baseCap);
+
+            // Movable Piston Head & Rod
+            const pistonGroup = new THREE.Group();
+            const pHeadGeo = new THREE.CylinderGeometry(chamberRadius - 0.03, chamberRadius - 0.03, 0.4, 36);
+            const pHeadMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.7, roughness: 0.25 });
+            const pHead = new THREE.Mesh(pHeadGeo, pHeadMat);
+            pHead.position.y = 0;
+            pHead.userData = { partId: 'piston', partName: 'Piston nén khí thay đổi thể tích V' };
+            pistonGroup.add(pHead);
+            clickableMeshes.push(pHead);
+
+            const pRodGeo = new THREE.CylinderGeometry(0.35, 0.35, 3.5, 20);
+            const pRod = new THREE.Mesh(pRodGeo, metalMat);
+            pRod.position.y = 1.8;
+            pistonGroup.add(pRod);
+
+            pistonGroup.position.y = 5.2; // Max volume
+            group.add(pistonGroup);
+
+            // Pressure Gauge Dial (Đồng hồ áp kế Hình 8.3)
+            const gaugeGroup = new THREE.Group();
+            gaugeGroup.position.set(3.4, 3.2, 0);
+
+            const dialBodyGeo = new THREE.CylinderGeometry(1.4, 1.4, 0.35, 32);
+            dialBodyGeo.rotateX(Math.PI / 2);
+            const dialBody = new THREE.Mesh(dialBodyGeo, metalMat);
+            dialBody.userData = { partId: 'gauge', partName: 'Đồng hồ áp kế đo áp suất va chạm' };
+            gaugeGroup.add(dialBody);
+            clickableMeshes.push(dialBody);
+
+            const dialFaceGeo = new THREE.CircleGeometry(1.25, 32);
+            const dialFaceMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+            const dialFace = new THREE.Mesh(dialFaceGeo, dialFaceMat);
+            dialFace.position.z = 0.19;
+            gaugeGroup.add(dialFace);
+
+            // Connecting pipe from chamber to gauge
+            const pipeGeo = new THREE.CylinderGeometry(0.14, 0.14, 1.4, 16);
+            pipeGeo.rotateZ(Math.PI / 2);
+            const pipe = new THREE.Mesh(pipeGeo, metalMat);
+            pipe.position.set(-1.0, 0, 0);
+            gaugeGroup.add(pipe);
+
+            // Gauge needle
+            const needleGeo = new THREE.ConeGeometry(0.08, 1.0, 12);
+            needleGeo.translate(0, 0.5, 0);
+            const needleMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+            const needle = new THREE.Mesh(needleGeo, needleMat);
+            needle.position.z = 0.22;
+            gaugeGroup.add(needle);
+
+            const gaugeLabel = createLabelSprite('1.00 atm', 'rgba(15,23,42,0.9)', '#f87171', '#ef4444');
+            gaugeLabel.sprite.position.set(0, 2.0, 0);
+            gaugeGroup.add(gaugeLabel.sprite);
+
+            group.add(gaugeGroup);
+
+            // Gas Molecules inside Chamber bouncing off piston and cylinder walls
+            const gasMolecules = [];
+            const pCount = 55;
+            const molGeo = new THREE.SphereGeometry(0.12, 16, 16);
+            for (let i = 0; i < pCount; i++) {
+                const molMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.4 });
+                const m = new THREE.Mesh(molGeo, molMat);
+                m.position.set(
+                    (Math.random() - 0.5) * 3.4,
+                    0.5 + Math.random() * 4.2,
+                    (Math.random() - 0.5) * 3.4
+                );
+                m.userData = { vel: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize() };
+                group.add(m);
+                gasMolecules.push(m);
+            }
+
+            // Impact rings flash on chamber walls
+            const impactFlashes = [];
+            for (let i = 0; i < 12; i++) {
+                const ringGeo = new THREE.RingGeometry(0.05, 0.22, 16);
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0, side: THREE.DoubleSide });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                group.add(ring);
+                impactFlashes.push({ mesh: ring, life: 0 });
+            }
+
+            scene.add(group);
+            activeObjects.push(group);
+
+            st2Refs = {
+                cylinder,
+                pistonGroup,
+                gaugeGroup,
+                needle,
+                gaugeLabel,
+                gasMolecules,
+                impactFlashes,
+                chamberRadius: 2.1
+            };
+            updateStation2Visuals();
+        }
+
+        function updateStation2Visuals() {
+            if (currentStation !== 'pressure' || !st2Refs.pistonGroup) return;
+            const pct = simState.pressure.volumePct / 100;
+            const tK = simState.pressure.tempK;
+
+            // Piston Y ranges from 2.2 (compressed) to 5.2 (full volume)
+            const targetY = 1.8 + pct * 3.4;
+            st2Refs.pistonGroup.position.y = targetY;
+
+            // Ideal Gas Law relation p ~ T / V (normalized at 300K, 100% V = 1.00 atm)
+            const p = (tK / 300) / pct;
+            simState.pressure.calcPressure = p;
+
+            // Rotate gauge needle: 1 atm = 0 rad, 4 atm = -Math.PI * 0.75
+            const angle = (p - 1.0) * (Math.PI * 0.35);
+            st2Refs.needle.rotation.z = -angle;
+
+            updateLabelSprite(st2Refs.gaugeLabel, `p = ${p.toFixed(2)} atm`, p > 2.5 ? '#f87171' : '#38bdf8');
+
+            const pLive = document.getElementById('live-pressure');
+            if (pLive) pLive.innerText = p.toFixed(2) + ' atm';
+        }
+
+        // --- 3D BUILDER: TRẠM 3 - KHÍ LÍ TƯỞNG VS KHÍ THỰC (MỤC III SGK) ---
+        let st3Refs = {};
+
+        function buildStation3Ideal() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+            const isIdeal = simState.ideal.isIdealMode;
+
+            // Glass Container Box
+            const boxGeo = new THREE.BoxGeometry(6.4, 5.0, 5.0);
+            const boxMat = new THREE.MeshPhysicalMaterial({
+                color: isIdeal ? 0x06b6d4 : 0xa855f7,
+                transparent: true,
+                opacity: 0.18,
+                roughness: 0.1
+            });
+            const boxMesh = new THREE.Mesh(boxGeo, boxMat);
+            boxMesh.position.y = 2.8;
+            boxMesh.userData = { partId: 'idealChamber', partName: isIdeal ? 'Buồng Khí Lí Tưởng (Chất điểm)' : 'Buồng Khí Thực' };
+            group.add(boxMesh);
+            clickableMeshes.push(boxMesh);
+
+            const edges = new THREE.LineSegments(
+                new THREE.EdgesGeometry(boxGeo),
+                new THREE.LineBasicMaterial({ color: isIdeal ? 0x38bdf8 : 0xc084fc, transparent: true, opacity: 0.6 })
+            );
+            edges.position.y = 2.8;
+            group.add(edges);
+
+            // Molecules with velocity vectors
+            const count = simState.ideal.moleculeCount;
+            const molecules = [];
+            const rSize = isIdeal ? 0.09 : 0.28; // Ideal = point-mass, Real = finite size
+            const molGeo = new THREE.SphereGeometry(rSize, 16, 16);
+
+            for (let i = 0; i < count; i++) {
+                const molMat = new THREE.MeshStandardMaterial({
+                    color: isIdeal ? 0x34d399 : 0xf43f5e,
+                    metalness: 0.4,
+                    roughness: 0.2
+                });
+                const m = new THREE.Mesh(molGeo, molMat);
+                m.position.set(
+                    (Math.random() - 0.5) * 5.6,
+                    2.8 + (Math.random() - 0.5) * 4.2,
+                    (Math.random() - 0.5) * 4.2
+                );
+                const vel = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+                m.userData = { vel };
+
+                // Tiny arrow velocity vector
+                const arrow = new THREE.ArrowHelper(vel, new THREE.Vector3(0,0,0), 0.7, isIdeal ? 0xa7f3d0 : 0xfecdd3, 0.2, 0.15);
+                m.add(arrow);
+
+                group.add(m);
+                molecules.push(m);
+            }
+
+            const chamberLabel = createLabelSprite(
+                isIdeal ? 'MÔ HÌNH KHÍ LÍ TƯỞNG' : 'MÔ HÌNH KHÍ THỰC',
+                'rgba(15,23,42,0.9)',
+                isIdeal ? '#34d399' : '#f43f5e',
+                isIdeal ? '#10b981' : '#e11d48'
+            );
+            chamberLabel.sprite.position.set(0, 6.2, 0);
+            group.add(chamberLabel.sprite);
+
+            scene.add(group);
+            activeObjects.push(group);
+
+            st3Refs = { boxMesh, molecules, chamberLabel };
+        }
+
+        // --- UI CONTROLS HTML GENERATOR ---
+        function getControlsHTML(station) {
+            if (station === 'brown') {
+                const s = simState.brown;
+                return `
+                    <div class="bg-black/35 p-3 rounded-xl border border-white/10 flex flex-col gap-2.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-cyan-300 font-bold">Nhiệt độ khí ($T$):</span>
+                            <span id="ui-brown-temp" class="font-extrabold text-white bg-cyan-500/20 px-2 py-0.5 rounded">${s.tempK} K</span>
+                        </div>
+                        <input type="range" min="150" max="600" step="10" value="${s.tempK}" oninput="changeBrownTemp(this.value)">
+                        <div class="flex justify-between text-[11px] text-slate-400">
+                            <span>150 K (Lạnh)</span>
+                            <span>300 K (Nhiệt độ phòng)</span>
+                            <span>600 K (Nóng)</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-white/10 space-y-2 text-xs">
+                        <div class="text-[11px] uppercase text-cyan-300 font-bold flex items-center justify-between">
+                            <span>Tốc độ trung bình phân tử ($O_2$):</span>
+                            <b id="live-v-avg" class="text-white text-sm">${(Math.sqrt(s.tempK / 300) * 400).toFixed(0)} m/s</b>
+                        </div>
+                        <div class="text-slate-300 italic text-[11px] border-t border-white/10 pt-1.5">
+                            Theo SGK trang 34: Ở $0^\\circ\\text{C}$ ($273\\text{ K}$), tốc độ trung bình phân tử khí oxygen là khoảng $400\\text{ m/s}$. Tốc độ này tỉ lệ thuận với $\\sqrt{T}$.
+                        </div>
+                    </div>
+
+                    <button onclick="clearBrownPath()" class="w-full py-2 px-3 bg-amber-500/20 hover:bg-amber-500/40 text-amber-200 border border-amber-400/30 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-eraser"></i> Xóa vẽ lại quỹ đạo dích dắc
+                    </button>
+                `;
+            } else if (station === 'pressure') {
+                const s = simState.pressure;
+                return `
+                    <div class="bg-black/35 p-3 rounded-xl border border-white/10 flex flex-col gap-2.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-amber-300 font-bold">Thể tích Piston ($V$):</span>
+                            <span id="ui-volume-pct" class="font-extrabold text-white">${s.volumePct}%</span>
+                        </div>
+                        <input type="range" min="40" max="100" step="2" value="${s.volumePct}" oninput="changePistonVolume(this.value)">
+                        
+                        <div class="flex justify-between items-center mt-1">
+                            <span class="text-cyan-300 font-bold">Nhiệt độ khí ($T$):</span>
+                            <span id="ui-press-temp" class="font-extrabold text-white">${s.tempK} K</span>
+                        </div>
+                        <input type="range" min="150" max="600" step="10" value="${s.tempK}" oninput="changePressureTemp(this.value)">
+                    </div>
+
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-white/10 space-y-1.5 text-xs">
+                        <div class="flex justify-between items-center text-sm font-bold">
+                            <span class="text-rose-300">Áp suất đo được ($p$):</span>
+                            <b id="live-pressure" class="text-rose-400 text-base">${s.calcPressure.toFixed(2)} atm</b>
+                        </div>
+                        <div class="text-slate-300 text-[11px] border-t border-white/10 pt-1">
+                            *Quan sát các đốm sáng màu cam bùng lên trên thành xilanh: Mỗi đốm sáng là một va chạm truyền áp lực!
+                        </div>
+                    </div>
+                `;
+            } else {
+                const s = simState.ideal;
+                return `
+                    <div class="grid grid-cols-2 gap-2 bg-black/40 p-1.5 rounded-xl border border-white/10 text-xs font-bold">
+                        <button onclick="setIdealMode(true)" class="py-2 rounded-lg transition ${s.isIdealMode ? 'bg-cyan-500 text-slate-950 font-black shadow' : 'text-slate-300 hover:bg-white/10'}">Khí Lí Tưởng</button>
+                        <button onclick="setIdealMode(false)" class="py-2 rounded-lg transition ${!s.isIdealMode ? 'bg-purple-600 text-white font-black shadow' : 'text-slate-300 hover:bg-white/10'}">Khí Thực</button>
+                    </div>
+
+                    <div class="bg-black/35 p-3 rounded-xl border border-white/10 flex flex-col gap-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-cyan-300 font-bold">Nhiệt độ chất khí ($T$):</span>
+                            <span id="ui-ideal-temp" class="font-extrabold text-white">${s.tempK} K</span>
+                        </div>
+                        <input type="range" min="150" max="600" step="15" value="${s.tempK}" oninput="changeIdealTemp(this.value)">
+                    </div>
+
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-white/10 text-xs text-slate-200 leading-relaxed">
+                        ${s.isIdealMode ? 
+                            '<b class="text-emerald-300">Đặc điểm Khí Lí Tưởng:</b> Phân tử được coi là <b>chất điểm</b> (chấm nhỏ), lực hút tầm xa bằng 0, va chạm bảo toàn 100% động năng.' : 
+                            '<b class="text-purple-300">Đặc điểm Khí Thực:</b> Phân tử có <b>kích thước hữu hạn</b> (quả cầu lớn hơn), có lực hút và lực đẩy liên kết khi ở khoảng cách gần.'}
+                    </div>
+                `;
+            }
+        }
+
+        // --- INTERACTIVE PRACTICE TAB (DRAG & DROP BẢNG 8.1 & ĐIỀN KHUYẾT) ---
+        function renderPracticeTab() {
+            const container = document.getElementById('tab-practice');
+            container.innerHTML = `
+                <!-- Part 1: Drag & Drop Table 8.1 SGK Trang 34 -->
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-white/10">
+                    <div class="font-extrabold text-cyan-300 text-xs uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-hand-back-fist mr-1"></i> Thử thách 1: Hoàn thành Bảng 8.1 (SGK Trang 34)
+                    </div>
+                    <p class="text-[11px] text-slate-300 mb-2.5">Kéo thẻ thực nghiệm màu xanh thả vào đúng đặc điểm mô hình động học tương ứng:</p>
+                    
+                    <div id="drag-source" class="flex flex-wrap gap-1.5 mb-3 min-h-[36px] p-2 bg-black/40 rounded-lg border border-white/10">
+                        <div draggable="true" ondragstart="onDragChip(event)" id="chip-compress" data-target="slot-size" class="draggable-chip bg-cyan-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-md text-xs shadow">Dễ bị nén, khối lượng riêng nhỏ</div>
+                        <div draggable="true" ondragstart="onDragChip(event)" id="chip-balloon" data-target="slot-pressure" class="draggable-chip bg-cyan-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-md text-xs shadow">Áp suất khí làm căng quả bóng bay</div>
+                    </div>
+
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">1. Phân tử khí chuyển động hỗn loạn, không ngừng:</div>
+                            <div class="p-1.5 bg-black/30 text-emerald-300 rounded font-semibold text-[11px]"><i class="fa-solid fa-check mr-1"></i>Chuyển động Brown trong không khí (Hình 8.1)</div>
+                        </div>
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">2. Kích thước phân tử rất nhỏ so với khoảng cách giữa chúng:</div>
+                            <div id="slot-size" ondragover="onAllowDrop(event)" ondragleave="onLeaveDrop(event)" ondrop="onDropChip(event)" class="drop-slot border-2 border-dashed border-slate-500 rounded-lg flex items-center justify-center text-slate-400 text-[11px]">Thả thẻ vào đây</div>
+                        </div>
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">3. Khi chuyển động, phân tử va chạm với nhau và với thành bình:</div>
+                            <div id="slot-pressure" ondragover="onAllowDrop(event)" ondragleave="onLeaveDrop(event)" ondrop="onDropChip(event)" class="drop-slot border-2 border-dashed border-slate-500 rounded-lg flex items-center justify-center text-slate-400 text-[11px]">Thả thẻ vào đây</div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 mt-3">
+                        <button onclick="checkDragPractice()" class="flex-1 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold py-1.5 rounded-lg text-xs transition">Kiểm tra Bảng 8.1</button>
+                        <button onclick="renderPracticeTab()" class="px-3 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs transition">Làm lại</button>
+                    </div>
+                    <div id="drag-result" class="mt-2 text-xs font-bold hidden"></div>
+                </div>
+
+                <!-- Part 2: Fill in the blanks -->
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-white/10">
+                    <div class="font-extrabold text-emerald-300 text-xs uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-pen-to-square mr-1"></i> Thử thách 2: Điền từ khái niệm Khí Lí Tưởng (SGK Trang 36)
+                    </div>
+                    <div class="text-xs leading-7 text-slate-200 bg-black/40 p-3 rounded-lg border border-white/10">
+                        • Trong mô hình khí lí tưởng, các phân tử khí được coi là các 
+                        <input id="fill-1" type="text" placeholder="(1)..." class="w-24 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none">.<br>
+                        • Khi chưa va chạm, lực tương tác giữa các phân tử khí coi như bằng 
+                        <input id="fill-2" type="text" placeholder="(2)..." class="w-16 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none">.<br>
+                        • Mọi va chạm giữa các phân tử với nhau và với thành bình là va chạm hoàn toàn 
+                        <input id="fill-3" type="text" placeholder="(3)..." class="w-24 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none">.
+                    </div>
+                    <div class="text-[11px] text-slate-400 italic mt-1.5">*Gợi ý: (1) chất điểm, (2) không (hoặc 0), (3) đàn hồi</div>
+                    <button onclick="checkFillPractice()" class="w-full mt-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-1.5 rounded-lg text-xs transition">Chấm điểm Điền từ</button>
+                    <div id="fill-result" class="mt-2 text-xs font-bold hidden"></div>
+                </div>
+            `;
+            if (window.MathJax) MathJax.typesetPromise([container]);
+        }
+
+        function onDragChip(ev) {
+            ev.dataTransfer.setData('text/plain', ev.target.id);
+        }
+        function onAllowDrop(ev) {
+            ev.preventDefault();
+            ev.currentTarget.classList.add('drag-over');
+        }
+        function onLeaveDrop(ev) {
+            ev.currentTarget.classList.remove('drag-over');
+        }
+        function onDropChip(ev) {
+            ev.preventDefault();
+            const slot = ev.currentTarget;
+            slot.classList.remove('drag-over');
+            const chipId = ev.dataTransfer.getData('text/plain');
+            const chip = document.getElementById(chipId);
+            if (chip && slot.children.length === 0) {
+                slot.innerHTML = '';
+                slot.appendChild(chip);
+                slot.classList.remove('border-dashed');
+                slot.classList.add('border-solid', 'border-cyan-400/60');
+            }
+        }
+        function checkDragPractice() {
+            const chips = ['chip-compress', 'chip-balloon'];
+            let rightCount = 0;
+            chips.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.parentElement && el.parentElement.id === el.getAttribute('data-target')) {
+                    rightCount++;
+                }
+            });
+            const res = document.getElementById('drag-result');
+            res.classList.remove('hidden');
+            if (rightCount === 2) {
+                res.className = 'mt-2 text-xs font-bold text-emerald-400';
+                res.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> Xuất sắc! Bạn đã hoàn thành chính xác 100% Bảng 8.1 SGK!';
+            } else {
+                res.className = 'mt-2 text-xs font-bold text-rose-400';
+                res.innerHTML = `<i class="fa-solid fa-circle-xmark mr-1"></i> Đúng ${rightCount}/2 ô. Hãy nhấn "Làm lại" để thử lại nhé!`;
+            }
+        }
+        function checkFillPractice() {
+            const v1 = document.getElementById('fill-1').value.trim().toLowerCase();
+            const v2 = document.getElementById('fill-2').value.trim().toLowerCase();
+            const v3 = document.getElementById('fill-3').value.trim().toLowerCase();
+
+            let score = 0;
+            if (v1 === 'chất điểm' || v1 === 'chat diem') score++;
+            if (v2 === '0' || v2 === 'không' || v2 === 'khong') score++;
+            if (v3 === 'đàn hồi' || v3 === 'dan hoi') score++;
+
+            const res = document.getElementById('fill-result');
+            res.classList.remove('hidden');
+            if (score === 3) {
+                res.className = 'mt-2 text-xs font-bold text-emerald-400';
+                res.innerHTML = '<i class="fa-solid fa-trophy mr-1"></i> Rất giỏi! Bạn đã nắm vững 2 giả thuyết then chốt của Khí Lí Tưởng.';
+            } else {
+                res.className = 'mt-2 text-xs font-bold text-amber-300';
+                res.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> Điền đúng ${score}/3 chỗ. Xem lại gợi ý ngay phía trên nhé!`;
+            }
+        }
+
+        // --- STATION SWITCHING & CONTROLS ---
+        function switchStation(station) {
+            currentStation = station;
+            currentQuizIdx = 0;
+
+            document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-${station}`).classList.add('active');
+
+            const data = stationData[station];
+            document.getElementById('controls-container').innerHTML = getControlsHTML(station);
+            document.getElementById('legend-container').innerHTML = data.legend;
+            document.getElementById('tab-theory').innerHTML = data.theory;
+
+            renderQuizQuestion();
+            renderPracticeTab();
+            resetCameraView();
+
+            if (station === 'brown') buildStation1Brown();
+            else if (station === 'pressure') buildStation2Pressure();
+            else if (station === 'ideal') buildStation3Ideal();
+
+            if (window.MathJax) MathJax.typesetPromise();
+        }
+
+        function resetCurrentStation() {
+            if (currentStation === 'brown') {
+                simState.brown.tempK = 300;
+            } else if (currentStation === 'pressure') {
+                simState.pressure = { tempK: 300, volumePct: 100, pistonY: 5.2, calcPressure: 1.00 };
+            } else {
+                simState.ideal = { isIdealMode: true, tempK: 300, moleculeCount: 45 };
+            }
+            switchStation(currentStation);
+        }
+
+        // Station 1 Controls
+        function changeBrownTemp(val) {
+            const v = parseFloat(val);
+            simState.brown.tempK = v;
+            document.getElementById('ui-brown-temp').innerText = v + ' K';
+            const vAvg = (Math.sqrt(v / 300) * 400).toFixed(0);
+            const elV = document.getElementById('live-v-avg');
+            if (elV) elV.innerText = vAvg + ' m/s';
+        }
+
+        function clearBrownPath() {
+            if (st1Refs.pathPoints && st1Refs.pathLine) {
+                st1Refs.pathPoints = [st1Refs.smokeParticle.position.clone()];
+                st1Refs.pathLine.geometry.setFromPoints(st1Refs.pathPoints);
+            }
+        }
+
+        // Station 2 Controls
+        function changePistonVolume(val) {
+            simState.pressure.volumePct = parseFloat(val);
+            document.getElementById('ui-volume-pct').innerText = val + '%';
+            updateStation2Visuals();
+        }
+
+        function changePressureTemp(val) {
+            simState.pressure.tempK = parseFloat(val);
+            document.getElementById('ui-press-temp').innerText = val + ' K';
+            updateStation2Visuals();
+        }
+
+        // Station 3 Controls
+        function setIdealMode(isIdeal) {
+            simState.ideal.isIdealMode = isIdeal;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('ideal');
+            buildStation3Ideal();
+        }
+
+        function changeIdealTemp(val) {
+            simState.ideal.tempK = parseFloat(val);
+            document.getElementById('ui-ideal-temp').innerText = val + ' K';
+        }
+
+        // --- QUIZ FUNCTIONS ---
+        function renderQuizQuestion() {
+            const qList = stationData[currentStation].quizzes;
+            const qData = qList[currentQuizIdx];
+
+            document.getElementById('quiz-progress').innerText = `Câu hỏi ${currentQuizIdx + 1}/${qList.length}`;
+            document.getElementById('quiz-question').innerHTML = qData.q;
+
+            let optsHtml = '';
+            qData.opts.forEach((opt, idx) => {
+                const letter = String.fromCharCode(65 + idx);
+                optsHtml += `
+                    <div class="quiz-opt rounded-xl p-2.5 flex items-center gap-2.5 bg-white/5" onclick="checkQuizAnswer(${idx})">
+                        <div class="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center font-bold text-slate-200 shrink-0 text-xs">${letter}</div>
+                        <div class="text-xs leading-snug">${opt}</div>
+                    </div>
+                `;
+            });
+            document.getElementById('quiz-options').innerHTML = optsHtml;
+            document.getElementById('quiz-feedback').classList.add('hidden');
+            if (window.MathJax) MathJax.typesetPromise([document.getElementById('tab-quiz')]);
+        }
+
+        function nextQuizQuestion() {
+            const qList = stationData[currentStation].quizzes;
+            currentQuizIdx = (currentQuizIdx + 1) % qList.length;
+            renderQuizQuestion();
+        }
+
+        function checkQuizAnswer(selectedIdx) {
+            const qData = stationData[currentStation].quizzes[currentQuizIdx];
+            const options = document.querySelectorAll('.quiz-opt');
+            const feedback = document.getElementById('quiz-feedback');
+
+            options.forEach(opt => opt.classList.add('locked'));
+            feedback.classList.remove('hidden');
+            feedback.classList.add('flex');
+
+            if (selectedIdx === qData.ans) {
+                options[selectedIdx].classList.add('correct');
+                feedback.className = 'mt-2 p-3.5 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-emerald-950/70 border-emerald-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i> <span class="text-emerald-300">Chính xác!</span>';
+            } else {
+                options[selectedIdx].classList.add('wrong');
+                options[qData.ans].classList.add('correct');
+                feedback.className = 'mt-2 p-3.5 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-rose-950/70 border-rose-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-400"></i> <span class="text-rose-300">Chưa chính xác!</span>';
+            }
+            document.getElementById('feedback-text').innerHTML = qData.exp;
+            if (window.MathJax) MathJax.typesetPromise([feedback]);
+        }
+
+        // --- CAMERA FOCUS & RAYCASTER PART INSPECTION ---
+        function focusPart(partId, customName = null) {
+            const inspector = document.getElementById('part-inspector');
+            const textEl = document.getElementById('inspector-text');
+            inspector.classList.remove('hidden');
+            inspector.classList.add('flex');
+
+            if (partId === 'microscope') {
+                camTargetPos = new THREE.Vector3(-3.2, 4.5, 6.0);
+                ctrlTargetPos = new THREE.Vector3(-3.2, 3.0, 0);
+                textEl.innerHTML = `Đang soi: <b>Ống kính hiển vi (Hình 8.1)</b>`;
+            } else if (partId === 'smoke') {
+                camTargetPos = new THREE.Vector3(2.4, 2.8, 4.2);
+                ctrlTargetPos = new THREE.Vector3(2.4, 2.8, 0);
+                textEl.innerHTML = `Đang soi: <b>Hạt khói chuyển động Brown (Hình 8.2)</b>`;
+            } else if (partId === 'cell') {
+                camTargetPos = new THREE.Vector3(-3.2, 2.2, 4.5);
+                ctrlTargetPos = new THREE.Vector3(-3.2, 1.8, 0);
+                textEl.innerHTML = `Đang soi: <b>Buồng khói thí nghiệm</b>`;
+            } else if (partId === 'piston') {
+                camTargetPos = new THREE.Vector3(0, 4.5, 6.5);
+                ctrlTargetPos = new THREE.Vector3(0, 3.5, 0);
+                textEl.innerHTML = `Đang soi: <b>Piston nén thể tích khí V</b>`;
+            } else if (partId === 'gauge') {
+                camTargetPos = new THREE.Vector3(3.4, 3.2, 4.5);
+                ctrlTargetPos = new THREE.Vector3(3.4, 3.2, 0);
+                textEl.innerHTML = `Đang soi: <b>Đồng hồ áp kế đo áp suất</b>`;
+            } else if (partId === 'chamber') {
+                camTargetPos = new THREE.Vector3(0, 2.8, 6.5);
+                ctrlTargetPos = new THREE.Vector3(0, 2.5, 0);
+                textEl.innerHTML = `Đang soi: <b>Buồng xilanh chứa phân tử khí</b>`;
+            } else {
+                camTargetPos = new THREE.Vector3(0, 3.5, 7.5);
+                ctrlTargetPos = new THREE.Vector3(0, 2.8, 0);
+                textEl.innerHTML = `Đang soi: <b>${customName || 'Buồng phân tử khí'}</b>`;
+            }
+        }
+
+        function resetCameraView() {
+            camTargetPos = new THREE.Vector3(0, 5, 17);
+            ctrlTargetPos = new THREE.Vector3(0, 2.5, 0);
+            const inspector = document.getElementById('part-inspector');
+            inspector.classList.add('hidden');
+            inspector.classList.remove('flex');
+        }
+
+        // Raycaster click
+        let pointerDownPos = { x: 0, y: 0 };
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist > 6) return;
+
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(clickableMeshes, true);
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                if (hit.userData && hit.userData.partId) {
+                    focusPart(hit.userData.partId, hit.userData.partName);
+                }
+            }
+        });
+
+        // --- ANIMATION & REAL-TIME PHYSICS LOOP ---
+        let brownStepTimer = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Smooth camera lerp
+            if (camTargetPos && ctrlTargetPos) {
+                camera.position.lerp(camTargetPos, 0.08);
+                controls.target.lerp(ctrlTargetPos, 0.08);
+                if (camera.position.distanceTo(camTargetPos) < 0.08) {
+                    camTargetPos = null;
+                    ctrlTargetPos = null;
+                }
+            }
+
+            // Station 1: Brownian Motion of Smoke Particle & Air Molecules
+            if (currentStation === 'brown' && st1Refs.smokeParticle) {
+                const tK = simState.brown.tempK;
+                const molSpeed = Math.sqrt(tK / 300) * 0.045;
+
+                // Move air molecules
+                st1Refs.airMolecules.forEach(m => {
+                    m.position.addScaledVector(m.userData.vel, molSpeed);
+                    if (Math.abs(m.position.x) > 2.5) m.userData.vel.x *= -1;
+                    if (Math.abs(m.position.y) > 2.5) m.userData.vel.y *= -1;
+                });
+
+                // Random kicks to smoke particle
+                brownStepTimer++;
+                const kickInterval = Math.max(3, Math.round(18 / Math.sqrt(tK / 150)));
+                if (brownStepTimer >= kickInterval) {
+                    brownStepTimer = 0;
+                    const stepSize = (tK / 300) * 0.35;
+                    const dx = (Math.random() - 0.5) * stepSize;
+                    const dy = (Math.random() - 0.5) * stepSize;
+                    
+                    st1Refs.smokeTarget.x += dx;
+                    st1Refs.smokeTarget.y += dy;
+                    // Keep within lens
+                    if (st1Refs.smokeTarget.length() > 2.2) {
+                        st1Refs.smokeTarget.setLength(2.1);
+                    }
+
+                    // Append to trajectory path
+                    st1Refs.pathPoints.push(st1Refs.smokeTarget.clone());
+                    if (st1Refs.pathPoints.length > 120) st1Refs.pathPoints.shift();
+                    st1Refs.pathLine.geometry.setFromPoints(st1Refs.pathPoints);
+                }
+                st1Refs.smokeParticle.position.lerp(st1Refs.smokeTarget, 0.25);
+            }
+
+            // Station 2: Piston Gas Chamber with Pressure Collisions
+            if (currentStation === 'pressure' && st2Refs.gasMolecules) {
+                const tK = simState.pressure.tempK;
+                const pY = st2Refs.pistonGroup.position.y;
+                const speed = Math.sqrt(tK / 300) * 0.035;
+                const rMax = st2Refs.chamberRadius;
+
+                st2Refs.gasMolecules.forEach(m => {
+                    m.position.addScaledVector(m.userData.vel, speed);
+
+                    // Bounce off bottom and piston top
+                    if (m.position.y < 0.4) {
+                        m.position.y = 0.4;
+                        m.userData.vel.y *= -1;
+                    }
+                    if (m.position.y > pY - 0.2) {
+                        m.position.y = pY - 0.2;
+                        m.userData.vel.y *= -1;
+                        triggerImpactFlash(m.position);
+                    }
+
+                    // Bounce off cylindrical wall
+                    const rDist = Math.hypot(m.position.x, m.position.z);
+                    if (rDist > rMax - 0.12) {
+                        const norm = new THREE.Vector2(m.position.x, m.position.z).normalize();
+                        m.position.x = norm.x * (rMax - 0.12);
+                        m.position.z = norm.y * (rMax - 0.12);
+                        m.userData.vel.x *= -1;
+                        m.userData.vel.z *= -1;
+                        triggerImpactFlash(m.position);
+                    }
+                });
+
+                // Update impact flash rings
+                st2Refs.impactFlashes.forEach(f => {
+                    if (f.life > 0) {
+                        f.life -= 0.08;
+                        f.mesh.material.opacity = f.life;
+                        f.mesh.scale.setScalar(1 + (1 - f.life) * 1.5);
+                    }
+                });
+            }
+
+            // Station 3: Ideal vs Real Gas Box
+            if (currentStation === 'ideal' && st3Refs.molecules) {
+                const tK = simState.ideal.tempK;
+                const speed = Math.sqrt(tK / 300) * 0.038;
+                st3Refs.molecules.forEach(m => {
+                    m.position.addScaledVector(m.userData.vel, speed);
+                    if (Math.abs(m.position.x) > 2.9) m.userData.vel.x *= -1;
+                    if (m.position.y < 0.6 || m.position.y > 5.0) m.userData.vel.y *= -1;
+                    if (Math.abs(m.position.z) > 2.2) m.userData.vel.z *= -1;
+                });
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function triggerImpactFlash(pos) {
+            if (!st2Refs.impactFlashes) return;
+            const flash = st2Refs.impactFlashes.find(f => f.life <= 0);
+            if (flash) {
+                flash.mesh.position.copy(pos);
+                flash.mesh.lookAt(0, pos.y, 0);
+                flash.life = 0.85;
+                flash.mesh.material.opacity = 0.85;
+            }
+        }
+
+        window.onload = () => {
+            switchStation('brown');
+            animate();
+        };
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

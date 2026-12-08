@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phòng thí nghiệm H₂O 3D – Bài 4</title>
+<style>
+:root{--bg:#071525;--panel:#0d2034;--panel2:#102a43;--ink:#eef7ff;--muted:#9db4c9;--line:#24425d;--cyan:#58d8ff;--blue:#69a8ff;--ice:#bfeaff;--red:#ef6262;--white:#f7fbff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#173c5b,#071525 55%);color:var(--ink);font-family:Inter,Segoe UI,Arial,sans-serif}
+.app{max-width:1250px;margin:auto;padding:22px}
+.head{display:flex;justify-content:space-between;gap:18px;align-items:end;margin-bottom:16px}.eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);font-weight:800}.head h1{font-size:clamp(25px,4vw,40px);margin:7px 0 5px;letter-spacing:-.04em}.head p{margin:0;color:var(--muted);line-height:1.5}.badge{padding:8px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:12px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,.7fr);gap:15px}
+.panel{background:rgba(13,32,52,.9);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.viewer{position:relative;min-height:560px}.viewer canvas{display:block;width:100%;height:560px;touch-action:none;cursor:grab}.viewer canvas:active{cursor:grabbing}
+.overlay{position:absolute;top:15px;left:15px;right:15px;display:flex;justify-content:space-between;pointer-events:none}.pill{background:#071525cc;border:1px solid #34536d;border-radius:999px;padding:8px 11px;font-size:11px;color:var(--muted);backdrop-filter:blur(8px)}
+.controls{position:absolute;left:15px;right:15px;bottom:15px;display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid #31516d;background:#0b1c2d;color:var(--ink);border-radius:11px;padding:10px 13px;font-weight:750;cursor:pointer}.btn:hover{border-color:var(--cyan)}.btn.active{background:#123c59;border-color:var(--cyan);color:#d9f8ff}
+.side{padding:18px}.side h2{margin:0 0 6px;font-size:21px}.side .sub{margin:0 0 16px;color:var(--muted);line-height:1.5;font-size:13px}
+.stat{padding:13px 0;border-top:1px solid var(--line)}.stat strong{display:block;font-size:12px;color:#d9e9f6;margin-bottom:5px}.stat span{font-size:13px;color:var(--muted);line-height:1.5}
+.legend{display:grid;gap:8px;margin-top:15px}.lg{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted)}.dot{width:14px;height:14px;border-radius:50%;display:inline-block}.o{background:#ef6262}.h{background:#f7fbff;border:1px solid #8ea5ba}.hb{height:2px;width:24px;background:repeating-linear-gradient(90deg,#70cfff 0 4px,transparent 4px 7px)}
+.phase{margin-top:15px;padding:13px;border-radius:14px;background:#091a2b;border:1px solid #23415b}.phase strong{display:block;font-size:12px;color:var(--cyan);margin-bottom:6px}.phase p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.bottom{margin-top:15px;display:grid;grid-template-columns:1fr 1fr;gap:15px}.card{padding:18px}.card h3{margin:0 0 8px}.card p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+.quiz{display:grid;gap:8px;margin-top:12px}.opt{border:1px solid var(--line);background:#0a1a2a;color:var(--ink);border-radius:10px;padding:11px;text-align:left;cursor:pointer}.opt.correct{border-color:#45d6ad;background:#0d342d}.opt.wrong{border-color:#ef7777;background:#3b2025}
+.feedback{min-height:20px;margin-top:9px;color:var(--muted);font-size:12px}
+@media(max-width:850px){.grid,.bottom{grid-template-columns:1fr}.viewer,.viewer canvas{min-height:430px;height:430px}.head{align-items:start;flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="head">
+    <div>
+      <div class="eyebrow">Sinh học 10 · Bài 4 · Mô hình 3D</div>
+      <h1>Phòng thí nghiệm phân tử <span style="color:var(--cyan)">H₂O</span></h1>
+      <p>Khám phá cấu trúc phân tử nước và sự sắp xếp của các phân tử trong nước đá – nước lỏng.</p>
+    </div>
+    <div class="badge">KÉO ĐỂ XOAY · CUỘN ĐỂ ZOOM</div>
+  </div>
+
+  <div class="grid">
+    <section class="panel viewer">
+      <div class="overlay"><span class="pill" id="modePill">PHÂN TỬ H₂O</span><span class="pill" id="statePill">NƯỚC LỎNG</span></div>
+      <canvas id="c"></canvas>
+      <div class="controls">
+        <button class="btn active" id="liquid">💧 Nước lỏng</button>
+        <button class="btn" id="ice">❄️ Nước đá</button>
+        <button class="btn" id="single">🔬 1 phân tử</button>
+        <button class="btn" id="bonds">Liên kết hydrogen: BẬT</button>
+        <button class="btn" id="reset">↺ Đặt lại</button>
+      </div>
+    </section>
+
+    <aside class="panel side">
+      <h2 id="title">Nước ở trạng thái lỏng</h2>
+      <p class="sub" id="desc">Các phân tử nước ở gần nhau nhưng chuyển động, các liên kết hydrogen liên tục hình thành và phá vỡ.</p>
+      <div class="stat"><strong>Phân tử nước</strong><span>H₂O gồm 2 nguyên tử hydrogen liên kết cộng hoá trị với 1 nguyên tử oxygen.</span></div>
+      <div class="stat"><strong>Liên kết hydrogen</strong><span>Được biểu diễn bằng các đường nét đứt màu xanh giữa các phân tử nước.</span></div>
+      <div class="stat"><strong>Điểm quan sát</strong><span>Hãy so sánh khoảng cách và cách sắp xếp các phân tử khi chuyển giữa hai trạng thái.</span></div>
+      <div class="legend">
+        <div class="lg"><i class="dot o"></i> Oxygen (O)</div>
+        <div class="lg"><i class="dot h"></i> Hydrogen (H)</div>
+        <div class="lg"><i class="hb"></i> Liên kết hydrogen</div>
+      </div>
+      <div class="phase"><strong>💡 NHIỆM VỤ QUAN SÁT</strong><p id="task">Chuyển qua lại giữa nước lỏng và nước đá. Em nhận xét gì về khoảng cách và sự sắp xếp của các phân tử?</p></div>
+    </aside>
+  </div>
+
+  <div class="bottom">
+    <section class="panel card">
+      <h3>🧠 Câu hỏi tương tác</h3>
+      <p>Trong mô hình, đường nét đứt màu xanh giữa các phân tử nước biểu diễn điều gì?</p>
+      <div class="quiz" id="quiz">
+        <button class="opt" data-ok="0">Liên kết cộng hoá trị O–H</button>
+        <button class="opt" data-ok="1">Liên kết hydrogen giữa các phân tử</button>
+        <button class="opt" data-ok="0">Liên kết ion</button>
+      </div>
+      <div class="feedback" id="fb" aria-live="polite"></div>
+    </section>
+    <section class="panel card">
+      <h3>🎯 So sánh nhanh</h3>
+      <p><b>Nước đá:</b> các phân tử được sắp xếp có trật tự hơn, tạo mạng liên kết hydrogen tương đối ổn định.</p>
+      <p style="margin-top:8px"><b>Nước lỏng:</b> các phân tử chuyển động và mạng liên kết hydrogen linh động hơn.</p>
+      <div class="phase"><strong>CÓ THỂ ĐƯA VÀO APP CHÍNH</strong><p>Video → mô hình H₂O → chuyển pha → câu hỏi → mô hình carbon ở trạm tiếp theo.</p></div>
+    </section>
+  </div>
+</div>
+
+<script>
+(()=>{
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+let state='liquid',single=false,showHB=true,rx=-.2,ry=.35,zoom=1,drag=false,lx=0,ly=0,t=0;
+const particles=[];
+for(let i=0;i<30;i++)particles.push({x:(Math.random()-.5)*6.4,y:(Math.random()-.5)*4.8,z:(Math.random()-.5)*4.5,a:Math.random()*6.28,s:Math.random()*2});
+
+function resize(){const r=canvas.getBoundingClientRect(),d=devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));}
+function rot(p){let [x,y,z]=p,cy=Math.cos(ry),sy=Math.sin(ry),cx=Math.cos(rx),sx=Math.sin(rx);let X=x*cy-z*sy,Z=x*sy+z*cy,Y=y*cx-Z*sx;Z=y*sx+Z*cx;return [X,Y,Z]}
+function proj(p){let [x,y,z]=rot(p),d=7/(7+z),sc=Math.min(canvas.width,canvas.height)*.085*zoom;return {x:canvas.width/2+x*sc*d,y:canvas.height/2+y*sc*d,z,r:d}}
+function mol(x,y,z,ang,scale=1){return [{el:'O',p:[x,y,z],r:15*scale},{el:'H',p:[x-.48*scale,y+.33*scale,z+.05*scale],r:8*scale},{el:'H',p:[x+.43*scale,y+.38*scale,z+.02*scale],r:8*scale}]}
+function drawMol(m){let pts=m.map(a=>({...a,s:proj(a.p)}));ctx.lineWidth=5*devicePixelRatio;ctx.strokeStyle='rgba(190,215,235,.75)';for(let i=1;i<pts.length;i++){ctx.beginPath();ctx.moveTo(pts[0].s.x,pts[0].s.y);ctx.lineTo(pts[i].s.x,pts[i].s.y);ctx.stroke()}pts.sort((a,b)=>a.s.z-b.s.z);for(const a of pts){let r=a.r*a.s.r*devicePixelRatio;ctx.beginPath();ctx.arc(a.s.x,a.s.y,r,0,Math.PI*2);let g=ctx.createRadialGradient(a.s.x-r*.35,a.s.y-r*.4,1,a.s.x,a.s.y,r);g.addColorStop(0,'#fff');g.addColorStop(.28,a.el==='O'?'#ff7777':'#f7fbff');g.addColorStop(1,a.el==='O'?'#c93e49':'#aabed0');ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='rgba(255,255,255,.55)';ctx.stroke()}return pts}
+function frame(){
+ t+=.012;resize();ctx.clearRect(0,0,canvas.width,canvas.height);
+ let arr=[];
+ if(single){arr=[mol(0,0,0,0,1.6)];}
+ else if(state==='ice'){
+   for(let i=0;i<20;i++){let row=Math.floor(i/5),col=i%5;let x=(col-2)*1.28+(row%2)*.62,y=(row-1.5)*1.18,z=((col+row)%2)*.35;arr.push(mol(x,y,z,0,.55))}
+ }else{
+   for(let i=0;i<particles.length;i++){let q=particles[i];let x=q.x+Math.sin(t+q.a)*.08,y=q.y+Math.cos(t*1.2+q.a)*.07,z=q.z+Math.sin(t*.8+q.s)*.06;arr.push(mol(x,y,z,q.a,.52))}
+ }
+ let flat=arr.map((m,i)=>({m,idx:i,p:proj(m[0].p)})).sort((a,b)=>a.p.z-b.p.z);
+ for(const a of flat)drawMol(a.m);
+ if(showHB&&!single){
+   ctx.save();ctx.setLineDash([7*devicePixelRatio,8*devicePixelRatio]);ctx.lineWidth=1.5*devicePixelRatio;ctx.strokeStyle='rgba(88,216,255,.55)';
+   for(let i=0;i<flat.length;i++)for(let j=i+1;j<flat.length;j++){let A=flat[i].m[0].p,B=flat[j].m[0].p;let dx=A[0]-B[0],dy=A[1]-B[1],dz=A[2]-B[2],dd=Math.hypot(dx,dy,dz);let max=state==='ice'?1.9:1.45;if(dd<max){let a=proj(A),b=proj(B);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}
+   ctx.restore();
+ }
+ requestAnimationFrame(frame);
+}
+function setState(s){state=s;document.getElementById('statePill').textContent=s==='ice'?'NƯỚC ĐÁ':'NƯỚC LỎNG';document.getElementById('title').textContent=s==='ice'?'Nước đá':'Nước ở trạng thái lỏng';document.getElementById('desc').textContent=s==='ice'?'Các phân tử được sắp xếp có trật tự hơn, tạo mạng liên kết hydrogen tương đối ổn định.':'Các phân tử ở gần nhau nhưng chuyển động; liên kết hydrogen linh động hơn.';document.getElementById('task').textContent=s==='ice'?'Quan sát mạng liên kết và khoảng cách giữa các phân tử. Sau đó chuyển sang nước lỏng và so sánh.':'Hãy chuyển sang nước đá. Em nhận xét gì về sự sắp xếp của các phân tử?';document.getElementById('liquid').classList.toggle('active',s==='liquid');document.getElementById('ice').classList.toggle('active',s==='ice')}
+document.getElementById('liquid').onclick=()=>{single=false;setState('liquid')};document.getElementById('ice').onclick=()=>{single=false;setState('ice')};document.getElementById('single').onclick=()=>{single=true;document.getElementById('modePill').textContent='MỘT PHÂN TỬ H₂O'};document.getElementById('bonds').onclick=e=>{showHB=!showHB;e.currentTarget.textContent='Liên kết hydrogen: '+(showHB?'BẬT':'TẮT')};document.getElementById('reset').onclick=()=>{rx=-.2;ry=.35;zoom=1;single=false;document.getElementById('modePill').textContent='PHÂN TỬ H₂O';setState('liquid')};
+canvas.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag)return;ry+=(e.clientX-lx)*.008;rx+=(e.clientY-ly)*.008;lx=e.clientX;ly=e.clientY});canvas.addEventListener('pointerup',()=>drag=false);canvas.addEventListener('pointercancel',()=>drag=false);canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.55,Math.min(1.7,zoom*(e.deltaY>0?.92:1.08)))},{passive:false});
+document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{document.querySelectorAll('.opt').forEach(x=>x.classList.remove('correct','wrong'));let ok=b.dataset.ok==='1';b.classList.add(ok?'correct':'wrong');document.getElementById('fb').textContent=ok?'Chính xác! Em đã phân biệt được liên kết cộng hoá trị và liên kết hydrogen.':'Chưa đúng. Hãy quan sát đường nối giữa hai phân tử, không phải hai nguyên tử trong cùng phân tử.'});
+setState('liquid');frame();
+})();
+</script>
+</body>
+</html>

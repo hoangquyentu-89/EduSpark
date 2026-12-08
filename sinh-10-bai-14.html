@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Phòng Thí Nghiệm Tế Bào 3D - Phân Giải & Tổng Hợp</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background-color: #050505; color: white; }
+        #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        
+        /* UI Layer Overlay */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; }
+        .pointer-events-auto { pointer-events: auto; }
+        
+        /* Glassmorphism styling */
+        .glass-panel { background: rgba(10, 15, 30, 0.7); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5); }
+        .glass-btn { transition: all 0.3s ease; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .glass-btn:hover { background: rgba(59, 130, 246, 0.4); border-color: rgba(96, 165, 250, 0.8); transform: translateY(-2px); }
+        .glass-btn.active { background: rgba(37, 99, 235, 0.6); border-color: rgba(147, 197, 253, 0.9); box-shadow: 0 0 15px rgba(59, 130, 246, 0.5); }
+        
+        /* 3D Labels */
+        #labels-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .label-3d { position: absolute; transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.8); border: 1px solid rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; text-align: center; white-space: nowrap; transition: opacity 0.3s; opacity: 0; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+        .label-3d.visible { opacity: 1; }
+        
+        /* Custom Scrollbar for Nav */
+        .scroll-nav::-webkit-scrollbar { height: 4px; }
+        .scroll-nav::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
+        .scroll-nav::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 4px; }
+        
+        /* Loading Screen */
+        #loader { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #050505; z-index: 99; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 1s; }
+        .spinner { width: 50px; height: 50px; border: 3px solid rgba(59, 130, 246, 0.3); border-radius: 50%; border-top-color: #3b82f6; animation: spin 1s ease-in-out infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* Scanner line effect for Lab */
+        .scanline { width: 100%; height: 100px; background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(59,130,246,0.1) 50%, rgba(0,0,0,0) 100%); position: absolute; top: -100px; animation: scan 8s linear infinite; pointer-events: none; z-index: 2; }
+        @keyframes scan { 0% { top: -100px; } 100% { top: 100%; } }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loader">
+        <div class="spinner mb-4"></div>
+        <h2 class="text-xl font-semibold text-blue-400 tracking-wider">ĐANG KHỞI TẠO PHÒNG THÍ NGHIỆM 3D...</h2>
+        <p class="text-gray-400 mt-2 text-sm">Xây dựng mô hình tế bào, ti thể, lục lạp...</p>
+    </div>
+
+    <!-- WebGL Canvas -->
+    <div id="webgl-container"></div>
+    <div class="scanline"></div>
+    
+    <!-- 3D HTML Labels -->
+    <div id="labels-container"></div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer" class="p-4 md:p-6 pb-8">
+        
+        <!-- Top Section: Info & Controls -->
+        <div class="flex flex-col md:flex-row justify-between items-start gap-4 pointer-events-none">
+            
+            <!-- Left Info Panel -->
+            <div class="glass-panel p-5 w-full md:w-96 pointer-events-auto">
+                <div class="flex justify-between items-center mb-2 border-b border-gray-700 pb-2">
+                    <h1 class="text-xl md:text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-green-400">Sinh 10 - Bài 14</h1>
+                    <span class="bg-blue-900 text-blue-200 text-xs px-2 py-1 rounded-full border border-blue-700">VR Lab</span>
+                </div>
+                <h2 id="station-title" class="text-lg font-bold text-white mb-2">Trạm 1: Tổng quan Tế bào</h2>
+                <div id="station-desc" class="text-sm text-gray-300 leading-relaxed min-h-[80px]">
+                    Khám phá toàn cảnh bức tranh phân giải và tổng hợp các chất.
+                </div>
+                
+                <div class="mt-4 pt-4 border-t border-gray-700 flex gap-2">
+                    <button id="btn-tour" class="glass-btn w-full py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-none shadow-lg hover:from-indigo-500 hover:to-blue-500">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>
+                        Bắt đầu Hành trình
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Legend / Controls -->
+            <div class="glass-panel p-4 w-full md:w-auto pointer-events-auto hidden md:block">
+                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Chú giải phân tử</h3>
+                <div class="grid grid-cols-2 gap-3 text-sm">
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-blue-500 shadow-[0_0_8px_#3b82f6]"></div>Carbon (C)</div>
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]"></div>Oxy (O2)</div>
+                    <div class="flex items-center gap-2"><div class="w-0 h-0 border-l-[6px] border-r-[6px] border-b-[10px] border-transparent border-b-yellow-400 drop-shadow-[0_0_5px_#facc15]"></div>ATP (Năng lượng)</div>
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 bg-orange-400 rounded-sm shadow-[0_0_5px_#fb923c]"></div>NADH/FADH2</div>
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 bg-purple-500 rounded-sm shadow-[0_0_5px_#a855f7]"></div>NADPH</div>
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-gray-500"></div>CO2</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="w-full pointer-events-auto overflow-x-auto scroll-nav pb-2">
+            <div class="glass-panel p-2 flex gap-2 w-max mx-auto rounded-xl">
+                <button class="nav-btn glass-btn px-4 py-2 rounded-lg text-sm font-medium active" data-target="0">0. Toàn cảnh</button>
+                <button class="nav-btn glass-btn px-4 py-2 rounded-lg text-sm font-medium" data-target="1">1. Đường phân (Tế bào chất)</button>
+                <button class="nav-btn glass-btn px-4 py-2 rounded-lg text-sm font-medium" data-target="2">2. Ti thể (Krebs & Hô hấp)</button>
+                <button class="nav-btn glass-btn px-4 py-2 rounded-lg text-sm font-medium" data-target="3">3. Lên men (Kị khí)</button>
+                <button class="nav-btn glass-btn px-4 py-2 rounded-lg text-sm font-medium" data-target="4">4. Lục lạp (Quang hợp)</button>
+                <button class="nav-btn glass-btn px-4 py-2 rounded-lg text-sm font-medium" data-target="5">5. Vòng lặp Năng lượng</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CORE SETUP ---
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050505, 0.015); // Hiệu ứng sương mù tạo chiều sâu vi mô
+
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Tối ưu hiệu năng
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxDistance = 100;
+
+        // --- 2. LIGHTING ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 20, 10);
+        scene.add(dirLight);
+
+        const bluePoint = new THREE.PointLight(0x3b82f6, 1, 50);
+        bluePoint.position.set(-15, 5, 0);
+        scene.add(bluePoint);
+
+        const redPoint = new THREE.PointLight(0xef4444, 1, 50);
+        redPoint.position.set(15, 5, -10);
+        scene.add(redPoint);
+        
+        const greenPoint = new THREE.PointLight(0x22c55e, 1, 50);
+        greenPoint.position.set(0, 5, 20);
+        scene.add(greenPoint);
+
+        // --- 3. DATA & MATERIALS ---
+        const activeLabels = [];
+        const updateFunctions = []; // Chứa các hàm update animation mỗi frame
+
+        const colors = {
+            carbon: 0x3b82f6,
+            atp: 0xfacc15,
+            nadh: 0xfb923c,
+            nadph: 0xa855f7,
+            membrane: 0x334155,
+            mitochondria: 0x7c2d12,
+            chloroplast: 0x14532d
+        };
+
+        const matCarbon = new THREE.MeshPhysicalMaterial({ color: colors.carbon, roughness: 0.2, metalness: 0.1, clearcoat: 1.0 });
+        const matATP = new THREE.MeshStandardMaterial({ color: colors.atp, emissive: 0xb45309, roughness: 0.4 });
+        const matNADH = new THREE.MeshStandardMaterial({ color: colors.nadh, emissive: 0x9a3412, roughness: 0.5 });
+        const matNADPH = new THREE.MeshStandardMaterial({ color: colors.nadph, emissive: 0x6b21a8, roughness: 0.5 });
+
+        // --- 4. UTILITY FUNCTIONS ---
+        
+        // Tạo nhãn 3D HTML
+        function createLabel(text, position, parent = scene) {
+            const el = document.createElement('div');
+            el.className = 'label-3d';
+            el.innerHTML = text;
+            document.getElementById('labels-container').appendChild(el);
+            
+            const obj = { element: el, pos: position.clone(), parent: parent };
+            activeLabels.push(obj);
+            return obj;
+        }
+
+        // Tạo chuỗi Carbon
+        function buildCarbonChain(num, spacing = 0.8) {
+            const group = new THREE.Group();
+            const geo = new THREE.SphereGeometry(0.35, 32, 32);
+            const w = (num - 1) * spacing;
+            for(let i = 0; i < num; i++) {
+                const sphere = new THREE.Mesh(geo, matCarbon);
+                sphere.position.x = (i * spacing) - (w / 2);
+                group.add(sphere);
+            }
+            return group;
+        }
+
+        // Tạo phân tử ATP (Hình tứ diện phát sáng)
+        function buildATP() {
+            const mesh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.4), matATP);
+            mesh.userData.isATP = true; // Đánh dấu để xoay trong update loop
+            return mesh;
+        }
+
+        // Vẽ mũi tên điều hướng/quy trình
+        function drawCurveArrow(pointsArr, color = 0x64748b, thickness = 0.1) {
+            const curve = new THREE.CatmullRomCurve3(pointsArr);
+            const tubeGeo = new THREE.TubeGeometry(curve, 20, thickness, 8, false);
+            const tubeMat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.6 });
+            const tube = new THREE.Mesh(tubeGeo, tubeMat);
+            
+            // Đầu mũi tên
+            const end = pointsArr[pointsArr.length - 1];
+            const preEnd = pointsArr[pointsArr.length - 2];
+            const dir = new THREE.Vector3().subVectors(end, preEnd).normalize();
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(thickness * 3, thickness * 8, 16), tubeMat);
+            cone.position.copy(end);
+            cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+            
+            const group = new THREE.Group();
+            group.add(tube, cone);
+            return group;
+        }
+
+
+        // --- HỆ THỐNG TRẠM (STATIONS) ---
+        const stations = [];
+
+        // TRẠM 1: ĐƯỜNG PHÂN (Tế bào chất) - Dựa trên Hình 14.2
+        function buildGlycolysisStation(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+            
+            // Nền trạm (Tế bào chất giả lập)
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 0.2, 32), new THREE.MeshBasicMaterial({color: 0x1e293b, transparent: true, opacity: 0.3}));
+            group.add(base);
+            createLabel("<span class='text-blue-300 text-lg'>ĐƯỜNG PHÂN</span><br>Tế bào chất", pos.clone().add(new THREE.Vector3(0, 8, 0)));
+
+            // Trục chính phân giải
+            const glucose = buildCarbonChain(6); glucose.position.set(0, 6, 0); group.add(glucose);
+            createLabel("Glucose (6C)", pos.clone().add(new THREE.Vector3(0, 6.5, 0)));
+
+            // 2 nhánh G3P
+            const g3p1 = buildCarbonChain(3); g3p1.position.set(-3, 3, 0); group.add(g3p1);
+            const g3p2 = buildCarbonChain(3); g3p2.position.set(3, 3, 0); group.add(g3p2);
+            createLabel("G3P (3C)", pos.clone().add(new THREE.Vector3(-3, 2.2, 0)));
+            createLabel("G3P (3C)", pos.clone().add(new THREE.Vector3(3, 2.2, 0)));
+
+            // Mũi tên Giai đoạn tiêu tốn ATP
+            group.add(drawCurveArrow([new THREE.Vector3(0, 5.5, 0), new THREE.Vector3(-2, 4.5, 0), new THREE.Vector3(-3, 3.5, 0)]));
+            group.add(drawCurveArrow([new THREE.Vector3(0, 5.5, 0), new THREE.Vector3(2, 4.5, 0), new THREE.Vector3(3, 3.5, 0)]));
+            createLabel("<span class='text-red-400'>-2 ATP</span>", pos.clone().add(new THREE.Vector3(0, 4.5, 0)));
+
+            // Pyruvate
+            const pyr1 = buildCarbonChain(3); pyr1.position.set(-3, -1, 0); group.add(pyr1);
+            const pyr2 = buildCarbonChain(3); pyr2.position.set(3, -1, 0); group.add(pyr2);
+            createLabel("Pyruvate (3C)", pos.clone().add(new THREE.Vector3(-3, -1.8, 0)));
+            createLabel("Pyruvate (3C)", pos.clone().add(new THREE.Vector3(3, -1.8, 0)));
+
+            // Mũi tên tạo ATP, NADH
+            group.add(drawCurveArrow([new THREE.Vector3(-3, 2.5, 0), new THREE.Vector3(-3, 0, 0)]));
+            group.add(drawCurveArrow([new THREE.Vector3(3, 2.5, 0), new THREE.Vector3(3, 0, 0)]));
+            
+            const atp1 = buildATP(); atp1.position.set(-4.5, 1, 0); group.add(atp1);
+            const atp2 = buildATP(); atp2.position.set(4.5, 1, 0); group.add(atp2);
+            createLabel("<span class='text-yellow-400'>+2 ATP</span><br><span class='text-orange-400'>+1 NADH</span>", pos.clone().add(new THREE.Vector3(-5, 1, 0)));
+            createLabel("<span class='text-yellow-400'>+2 ATP</span><br><span class='text-orange-400'>+1 NADH</span>", pos.clone().add(new THREE.Vector3(5, 1, 0)));
+
+            // Animation liên tục nhẹ nhàng
+            updateFunctions.push((time) => {
+                glucose.position.y = 6 + Math.sin(time*2)*0.2;
+                atp1.rotation.y = time; atp1.rotation.x = time*0.5;
+                atp2.rotation.y = -time; atp2.rotation.x = -time*0.5;
+            });
+
+            scene.add(group);
+            return { obj: group, pos: pos, targetCam: pos.clone().add(new THREE.Vector3(0, 3, 15)) };
+        }
+
+        // TRẠM 2: TI THỂ (Krebs & Chuỗi truyền E) - Dựa trên Hình 14.3 & 14.1
+        function buildMitoStation(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Base Ti thể (Hình bầu dục thay thế Capsule để tương thích version cũ)
+            const mitoGeo = new THREE.SphereGeometry(6, 32, 32);
+            const mitoMat = new THREE.MeshPhysicalMaterial({ color: colors.mitochondria, transparent: true, opacity: 0.6, transmission: 0.5 });
+            const mito = new THREE.Mesh(mitoGeo, mitoMat);
+            mito.scale.set(1, 1.4, 1);
+            mito.rotation.z = Math.PI / 2;
+            group.add(mito);
+            createLabel("<span class='text-orange-300 text-lg'>TI THỂ</span><br>Chất nền & Màng trong", pos.clone().add(new THREE.Vector3(0, 6, 0)));
+
+            // Chu trình Krebs (Trái ti thể)
+            const krebsCenter = new THREE.Vector3(-3, 0, 0);
+            const krebsRing = new THREE.Mesh(new THREE.TorusGeometry(3, 0.05, 16, 64), new THREE.MeshBasicMaterial({color: 0x9ca3af}));
+            krebsRing.position.copy(krebsCenter);
+            group.add(krebsRing);
+            createLabel("Chu trình Krebs", pos.clone().add(new THREE.Vector3(-3, 0, 2)));
+
+            // Các hạt trong Krebs
+            const c6 = buildCarbonChain(6, 0.5); c6.position.set(-0.5, 2, 0); group.add(c6); createLabel("6C", pos.clone().add(new THREE.Vector3(-0.5, 2.5, 0)));
+            const c5 = buildCarbonChain(5, 0.5); c5.position.set(-5, 2, 0); group.add(c5); createLabel("5C", pos.clone().add(new THREE.Vector3(-5, 2.5, 0)));
+            const c4 = buildCarbonChain(4, 0.5); c4.position.set(-3, -2.5, 0); group.add(c4); createLabel("4C", pos.clone().add(new THREE.Vector3(-3, -3.2, 0)));
+            
+            // Đầu vào Acetyl-CoA
+            const acetyl = buildCarbonChain(2, 0.5); acetyl.position.set(-1, 5, 0); group.add(acetyl);
+            createLabel("Acetyl-CoA (2C)", pos.clone().add(new THREE.Vector3(-1, 5.5, 0)));
+            group.add(drawCurveArrow([new THREE.Vector3(-1, 4.5, 0), new THREE.Vector3(-0.5, 2.5, 0)]));
+
+            // Chuỗi truyền Electron (Phải ti thể - Màng)
+            const etcCenter = new THREE.Vector3(4, 0, 0);
+            const membraneGeo = new THREE.CylinderGeometry(2, 2, 0.5, 32);
+            const membrane = new THREE.Mesh(membraneGeo, new THREE.MeshStandardMaterial({color: 0xfde047, roughnes: 0.2}));
+            membrane.rotation.x = Math.PI/2;
+            membrane.position.copy(etcCenter);
+            group.add(membrane);
+            createLabel("Chuỗi truyền electron", pos.clone().add(new THREE.Vector3(4, -3, 0)));
+
+            // Sản phẩm khổng lồ
+            const atpMassive = buildATP(); atpMassive.scale.set(3,3,3); atpMassive.position.set(8, 2, 0); group.add(atpMassive);
+            createLabel("<span class='text-yellow-400 text-xl font-bold'>26-28 ATP</span>", pos.clone().add(new THREE.Vector3(8, 4, 0)));
+
+            // Nối Krebs -> ETC bằng NADH/FADH2
+            group.add(drawCurveArrow([new THREE.Vector3(-1, 0, 0), new THREE.Vector3(3, 0, 0)], colors.nadh, 0.15));
+            createLabel("<span class='text-orange-400'>NADH / FADH2</span>", pos.clone().add(new THREE.Vector3(1, 0.5, 0)));
+
+            updateFunctions.push((time) => {
+                krebsRing.rotation.z = -time * 0.5; // Xoay vòng Krebs
+                atpMassive.rotation.y = time;
+                atpMassive.rotation.x = time * 0.3;
+                acetyl.position.y = 5 + Math.sin(time*3)*0.1;
+            });
+
+            scene.add(group);
+            return { obj: group, pos: pos, targetCam: pos.clone().add(new THREE.Vector3(0, 0, 20)) };
+        }
+
+
+        // TRẠM 3: LÊN MEN - Dựa trên Hình 14.4
+        function buildFermentationStation(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            const base = new THREE.Mesh(new THREE.BoxGeometry(16, 0.2, 8), new THREE.MeshBasicMaterial({color: 0x1e293b, transparent: true, opacity: 0.3}));
+            base.position.y = -2; group.add(base);
+            createLabel("<span class='text-gray-300 text-lg'>LÊN MEN KỊ KHÍ</span>", pos.clone().add(new THREE.Vector3(0, 6, 0)));
+
+            // Pyruvate chung
+            const pyr = buildCarbonChain(3); pyr.position.set(0, 4, 0); group.add(pyr);
+            createLabel("Pyruvate (3C)", pos.clone().add(new THREE.Vector3(0, 4.8, 0)));
+
+            // Nhánh Lactate (Trái)
+            const lactate = buildCarbonChain(3); lactate.position.set(-5, 0, 0); group.add(lactate);
+            group.add(drawCurveArrow([new THREE.Vector3(-0.5, 3.5, 0), new THREE.Vector3(-4.5, 0.5, 0)]));
+            createLabel("Lên men Lactate<br>(Cơ người, Vi khuẩn lactic)", pos.clone().add(new THREE.Vector3(-5, -1.5, 0)));
+            createLabel("Lactate (3C)", pos.clone().add(new THREE.Vector3(-5, 1, 0)));
+
+            // Nhánh Ethanol (Phải)
+            const ethanol = buildCarbonChain(2); ethanol.position.set(5, 0, 0); group.add(ethanol);
+            group.add(drawCurveArrow([new THREE.Vector3(0.5, 3.5, 0), new THREE.Vector3(4.5, 0.5, 0)]));
+            createLabel("Lên men Ethanol<br>(Nấm men)", pos.clone().add(new THREE.Vector3(5, -1.5, 0)));
+            createLabel("Ethanol (2C)", pos.clone().add(new THREE.Vector3(5, 1, 0)));
+            createLabel("Thoát CO2", pos.clone().add(new THREE.Vector3(3, 2, 0))); // CO2 bay ra
+
+            // NADH -> NAD+ tái tạo vòng lặp
+            group.add(drawCurveArrow([new THREE.Vector3(-2, 1, 0), new THREE.Vector3(-2, 3, 0)], colors.nadh));
+            createLabel("Tái tạo NAD+", pos.clone().add(new THREE.Vector3(-2, 2, 0)));
+
+            updateFunctions.push((time) => {
+                pyr.rotation.x = Math.sin(time)*0.2;
+                lactate.rotation.x = Math.cos(time)*0.2;
+                ethanol.rotation.x = Math.sin(time)*0.2;
+            });
+
+            scene.add(group);
+            return { obj: group, pos: pos, targetCam: pos.clone().add(new THREE.Vector3(0, 2, 16)) };
+        }
+
+        // TRẠM 4: LỤC LẠP (Quang hợp) - Dựa trên Hình 14.5 & 14.6
+        function buildChloroplastStation(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Vỏ Lục lạp (Hình bầu dục thay thế Capsule)
+            const chloroGeo = new THREE.SphereGeometry(7, 32, 32);
+            const chloroMat = new THREE.MeshPhysicalMaterial({ color: colors.chloroplast, transparent: true, opacity: 0.5, transmission: 0.5 });
+            const chloro = new THREE.Mesh(chloroGeo, chloroMat);
+            chloro.scale.set(1, 1.4, 1);
+            chloro.rotation.z = Math.PI / 2;
+            group.add(chloro);
+            createLabel("<span class='text-green-400 text-lg font-bold'>LỤC LẠP</span><br>Pha sáng & Pha tối", pos.clone().add(new THREE.Vector3(0, 7, 0)));
+
+            // Thylakoid (Pha sáng - Trái)
+            const grana = new THREE.Group();
+            for(let i=0; i<4; i++){
+                const disk = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.4, 32), new THREE.MeshStandardMaterial({color: 0x4ade80}));
+                disk.position.y = i * 0.5;
+                grana.add(disk);
+            }
+            grana.position.set(-4, -1, 0);
+            group.add(grana);
+            createLabel("Thylakoid (Pha sáng)", pos.clone().add(new THREE.Vector3(-4, -2.5, 0)));
+
+            // Tia sáng mặt trời
+            const lightBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 1.5, 6, 16), new THREE.MeshBasicMaterial({color: 0xfef08a, transparent: true, opacity: 0.6, side: THREE.DoubleSide}));
+            lightBeam.position.set(-5.5, 3.5, 0); lightBeam.rotation.z = -Math.PI/6;
+            group.add(lightBeam);
+            createLabel("☀️ Ánh sáng", pos.clone().add(new THREE.Vector3(-6, 6, 0)));
+
+            // Đầu vào H2O -> Đầu ra O2
+            createLabel("H2O vào", pos.clone().add(new THREE.Vector3(-8, 0, 0)));
+            group.add(drawCurveArrow([new THREE.Vector3(-7, -0.5, 0), new THREE.Vector3(-5.5, -0.5, 0)], 0x3b82f6));
+            createLabel("O2 ra", pos.clone().add(new THREE.Vector3(-1.5, 0, 0)));
+            group.add(drawCurveArrow([new THREE.Vector3(-2.5, -0.5, 0), new THREE.Vector3(-1, -0.5, 0)], 0xef4444));
+
+            // Calvin Cycle (Pha tối - Phải)
+            const calvinRing = new THREE.Mesh(new THREE.TorusGeometry(2, 0.1, 16, 64), new THREE.MeshStandardMaterial({color: 0xeab308}));
+            calvinRing.position.set(3, 0, 0);
+            group.add(calvinRing);
+            createLabel("Chu trình Calvin<br>(Chất nền Stroma)", pos.clone().add(new THREE.Vector3(3, -3, 0)));
+
+            // Nối Pha Sáng -> Pha Tối (ATP, NADPH)
+            group.add(drawCurveArrow([new THREE.Vector3(-3, 1.5, 0), new THREE.Vector3(2, 1.5, 0)], colors.atp, 0.1));
+            createLabel("ATP, NADPH", pos.clone().add(new THREE.Vector3(0, 2, 0)));
+            
+            // Nối Pha Tối -> Pha Sáng (ADP, NADP+)
+            group.add(drawCurveArrow([new THREE.Vector3(2, -1.5, 0), new THREE.Vector3(-3, -1.5, 0)], 0x64748b, 0.1));
+            createLabel("ADP, NADP+", pos.clone().add(new THREE.Vector3(0, -2, 0)));
+
+            // Đầu vào CO2 -> Đầu ra Glucose
+            createLabel("CO2", pos.clone().add(new THREE.Vector3(1.5, 3, 0)));
+            group.add(drawCurveArrow([new THREE.Vector3(1.5, 2.5, 0), new THREE.Vector3(3, 1.8, 0)]));
+            
+            const glucoseOut = buildCarbonChain(6); glucoseOut.position.set(7, 0, 0); group.add(glucoseOut);
+            group.add(drawCurveArrow([new THREE.Vector3(4.5, 0, 0), new THREE.Vector3(6, 0, 0)]));
+            createLabel("Đường (C6H12O6)", pos.clone().add(new THREE.Vector3(7, -1, 0)));
+
+            updateFunctions.push((time) => {
+                calvinRing.rotation.z = time * 0.8;
+                lightBeam.material.opacity = 0.4 + Math.sin(time*5)*0.2; // Nhấp nháy ánh sáng
+            });
+
+            scene.add(group);
+            return { obj: group, pos: pos, targetCam: pos.clone().add(new THREE.Vector3(0, 0, 22)) };
+        }
+
+
+        // TRẠM 5: MỐI QUAN HỆ (Vòng lặp) - Dựa trên Hình 14.6
+        function buildRelationshipStation(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            const r = 5;
+            const torus = new THREE.Mesh(new THREE.TorusGeometry(r, 0.1, 16, 64), new THREE.MeshBasicMaterial({color: 0x475569}));
+            group.add(torus);
+
+            const boxMat = new THREE.MeshStandardMaterial({color: 0x1e293b, roughness: 0.1, metalness: 0.8});
+            const topBox = new THREE.Mesh(new THREE.BoxGeometry(6, 2, 0.5), boxMat); topBox.position.y = r; group.add(topBox);
+            createLabel("<span class='text-blue-300'>CÁC CHẤT PHỨC TẠP</span><br>(Protein, Tinh bột...)", pos.clone().add(new THREE.Vector3(0, r, 0.5)));
+
+            const botBox = new THREE.Mesh(new THREE.BoxGeometry(6, 2, 0.5), boxMat); botBox.position.y = -r; group.add(botBox);
+            createLabel("<span class='text-green-300'>CÁC CHẤT ĐƠN GIẢN</span><br>(Axít amin, Glucose...)", pos.clone().add(new THREE.Vector3(0, -r, 0.5)));
+
+            // Left (Tổng hợp)
+            const leftG = new THREE.Group(); leftG.position.set(-r, 0, 0); group.add(leftG);
+            createLabel("<span class='font-bold text-xl'>TỔNG HỢP</span><br>(Đồng hóa)", pos.clone().add(new THREE.Vector3(-r, 0, 0.5)));
+            const atpIn = buildATP(); atpIn.position.set(-r-2, -2, 0); group.add(atpIn);
+            group.add(drawCurveArrow([new THREE.Vector3(-r-2, -1.5, 0), new THREE.Vector3(-r-0.5, -0.5, 0)], colors.atp));
+            createLabel("⚡ Năng lượng VÀO", pos.clone().add(new THREE.Vector3(-r-3, -2.5, 0)));
+
+            // Right (Phân giải)
+            const rightG = new THREE.Group(); rightG.position.set(r, 0, 0); group.add(rightG);
+            createLabel("<span class='font-bold text-xl'>PHÂN GIẢI</span><br>(Dị hóa)", pos.clone().add(new THREE.Vector3(r, 0, 0.5)));
+            const atpOut = buildATP(); atpOut.position.set(r+2, 2, 0); group.add(atpOut);
+            group.add(drawCurveArrow([new THREE.Vector3(r+0.5, 0.5, 0), new THREE.Vector3(r+2, 1.5, 0)], colors.atp));
+            createLabel("⚡ Năng lượng RA", pos.clone().add(new THREE.Vector3(r+3, 2.5, 0)));
+
+            updateFunctions.push((time) => {
+                group.rotation.y = Math.sin(time*0.5) * 0.2;
+                atpIn.rotation.x = time; atpIn.rotation.y = time;
+                atpOut.rotation.x = -time; atpOut.rotation.y = -time;
+            });
+
+            scene.add(group);
+            return { obj: group, pos: pos, targetCam: pos.clone().add(new THREE.Vector3(0, 0, 20)) };
+        }
+
+        // --- KHỞI TẠO KHÔNG GIAN ---
+        stations.push(buildGlycolysisStation(new THREE.Vector3(-30, 0, -10))); // Trạm 1
+        stations.push(buildMitoStation(new THREE.Vector3(0, 0, -30)));       // Trạm 2
+        stations.push(buildFermentationStation(new THREE.Vector3(-30, 0, 20))); // Trạm 3
+        stations.push(buildChloroplastStation(new THREE.Vector3(30, 0, -10)));  // Trạm 4
+        stations.push(buildRelationshipStation(new THREE.Vector3(0, 25, 0)));   // Trạm 5
+        
+        // Trạm 0: Toàn cảnh
+        const overviewTarget = new THREE.Vector3(0, 10, 60);
+
+        // Nối các trạm bằng các đường line phát sáng (khung xương tế bào)
+        const cellNetwork = new THREE.Group();
+        const lineMat = new THREE.LineBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.1 });
+        stations.forEach(st => {
+            const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), st.pos]);
+            cellNetwork.add(new THREE.Line(geom, lineMat));
+        });
+        scene.add(cellNetwork);
+
+        // --- HỆ THỐNG ĐIỀU HƯỚNG CAMERA (TWEEN) ---
+        let isTouring = false;
+        
+        function moveCamera(targetPos, lookAtPos, duration = 2000) {
+            new TWEEN.Tween(camera.position)
+                .to({ x: targetPos.x, y: targetPos.y, z: targetPos.z }, duration)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+                
+            new TWEEN.Tween(controls.target)
+                .to({ x: lookAtPos.x, y: lookAtPos.y, z: lookAtPos.z }, duration)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+        }
+
+        const infoData = [
+            { title: "Toàn cảnh Tế bào", desc: "Mô hình tổng quan sự trao đổi chất. Bên trái là tế bào chất, bên phải là các bào quan như Ti thể và Lục lạp. Sự phân giải và tổng hợp luôn song hành." },
+            { title: "1. Đường phân (Glycolysis)", desc: "Xảy ra tại <b>Tế bào chất</b>.<br>1 phân tử <b>Glucose (6C)</b> bị bẻ gãy thành 2 phân tử <b>Pyruvate (3C)</b>.<br>Quá trình này tiêu tốn 2 ATP ban đầu, nhưng sinh ra 4 ATP. Lãi thuần: <b>2 ATP + 2 NADH</b>." },
+            { title: "2. Ti thể (Hô hấp hiếu khí)", desc: "Xảy ra tại <b>Ti thể</b> khi có Oxy.<br>- <b>Chu trình Krebs:</b> Pyruvate -> Acetyl-CoA, phân giải hoàn toàn tạo CO2, NADH, FADH2.<br>- <b>Chuỗi truyền electron:</b> Trên màng trong ti thể, dùng e- từ NADH/FADH2 để bơm H+, tổng hợp lượng lớn năng lượng (<b>26-28 ATP</b>)." },
+            { title: "3. Lên men (Kị khí)", desc: "Khi tế bào thiếu O2, Pyruvate không vào ti thể mà chuyển thành:<br>- <b>Lactate</b> (gây mỏi cơ ở người).<br>- <b>Ethanol + CO2</b> (trong nấm men làm bánh, ủ rượu).<br>Mục đích: Tái tạo NAD+ để tiếp tục duy trì đường phân." },
+            { title: "4. Lục lạp (Quang hợp)", desc: "Xảy ra tại <b>Lục lạp</b> của thực vật.<br>- <b>Pha sáng (Màng Thylakoid):</b> Hấp thụ ánh sáng, phân li H2O tạo O2, ATP và NADPH.<br>- <b>Pha tối (Chu trình Calvin - Chất nền):</b> Dùng ATP, NADPH để cố định CO2 thành <b>Glucose (Đường)</b>." },
+            { title: "5. Mối quan hệ Tổng hợp - Phân giải", desc: "Hai quá trình trái ngược nhưng thống nhất.<br>- <b>Tổng hợp (Đồng hóa):</b> Xây dựng chất phức tạp, <i>tích lũy năng lượng</i>.<br>- <b>Phân giải (Dị hóa):</b> Bẻ gãy chất phức tạp, <i>giải phóng năng lượng (ATP)</i> cung cấp cho tổng hợp và hoạt động sống." }
+        ];
+
+        function changeStation(index) {
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.nav-btn[data-target="${index}"]`).classList.add('active');
+            
+            document.getElementById('station-title').innerHTML = infoData[index].title;
+            document.getElementById('station-desc').innerHTML = infoData[index].desc;
+
+            if(index === 0) {
+                moveCamera(overviewTarget, new THREE.Vector3(0,0,0));
+            } else {
+                const st = stations[index - 1];
+                moveCamera(st.targetCam, st.pos);
+            }
+        }
+
+        // Sự kiện Click Menu
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                isTouring = false;
+                document.getElementById('btn-tour').innerHTML = '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg> Bắt đầu Hành trình';
+                changeStation(parseInt(e.target.dataset.target));
+            });
+        });
+
+        // Nút Auto Tour
+        let tourTimeout;
+        document.getElementById('btn-tour').addEventListener('click', () => {
+            isTouring = !isTouring;
+            const btn = document.getElementById('btn-tour');
+            if(isTouring) {
+                btn.innerHTML = '🛑 Dừng Hành trình';
+                btn.classList.replace('from-indigo-600', 'from-red-600');
+                btn.classList.replace('to-blue-600', 'to-orange-600');
+                startTour(1); // Bắt đầu từ trạm 1
+            } else {
+                btn.innerHTML = '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg> Bắt đầu Hành trình';
+                btn.classList.replace('from-red-600', 'from-indigo-600');
+                btn.classList.replace('to-orange-600', 'to-blue-600');
+                clearTimeout(tourTimeout);
+            }
+        });
+
+        function startTour(step) {
+            if(!isTouring) return;
+            changeStation(step);
+            tourTimeout = setTimeout(() => {
+                let nextStep = step + 1;
+                if(nextStep > 5) nextStep = 0; // Quay lại toàn cảnh
+                startTour(nextStep);
+            }, 8000); // 8 giây mỗi trạm
+        }
+
+
+        // Cập nhật vị trí Label 2D bám theo 3D
+        function updateLabels() {
+            const hw = window.innerWidth / 2;
+            const hh = window.innerHeight / 2;
+            
+            activeLabels.forEach(label => {
+                const pos = label.pos.clone();
+                // Nếu label có parent (nằm trong Group), tính toán world position
+                if(label.parent && label.parent !== scene) {
+                    pos.add(label.parent.position); 
+                }
+                
+                pos.project(camera);
+                
+                // Kiểm tra xem label có nằm trong vùng nhìn của camera không
+                if (pos.z > 1 || pos.x < -1.2 || pos.x > 1.2 || pos.y < -1.2 || pos.y > 1.2) {
+                    label.element.classList.remove('visible');
+                } else {
+                    label.element.classList.add('visible');
+                    label.element.style.left = (pos.x * hw + hw) + 'px';
+                    label.element.style.top = (-(pos.y * hh) + hh) + 'px';
+                    
+                    // Khoảng cách từ camera đến object để scale text (tùy chọn)
+                    const dist = camera.position.distanceTo(label.parent ? label.pos.clone().add(label.parent.position) : label.pos);
+                    const scale = Math.max(0.3, 1 - (dist / 100));
+                    label.element.style.transform = `translate(-50%, -50%) scale(${scale})`;
+                }
+            });
+        }
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            controls.update();
+
+            const time = clock.getElapsedTime();
+            
+            // Chạy tất cả logic animation của từng trạm
+            updateFunctions.forEach(fn => fn(time));
+
+            // Hiệu ứng hạt nền (sức sống tế bào)
+            cellNetwork.rotation.y = time * 0.05;
+
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        // Xử lý Responsive
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Khởi động
+        window.onload = () => {
+            // Tắt màn hình loading
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 1000);
+                
+                // Đặt camera ban đầu
+                camera.position.copy(overviewTarget);
+                camera.lookAt(0,0,0);
+                
+                animate();
+            }, 1500); // Đợi load xong để tạo hiệu ứng mượt
+        };
+
+    </script>
+</body>
+</html>

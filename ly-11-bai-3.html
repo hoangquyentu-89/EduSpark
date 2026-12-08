@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8" data-x="1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phòng Lab 3D: Vận tốc, gia tốc trong dao động điều hòa</title>
+<style>
+:root{--bg:#f4f1ea;--fg:#1c1b1a;--card:#fff;--ac:#b7791f;--ok:#2f855a;--no:#c53030;--bd:#d9d3c5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161d;--fg:#ece8df;--card:#1f2330;--ac:#e8b04a;--ok:#48bb78;--no:#fc8181;--bd:#363b4d}}
+:root[data-theme="dark"]{--bg:#14161d;--fg:#ece8df;--card:#1f2330;--ac:#e8b04a;--ok:#48bb78;--no:#fc8181;--bd:#363b4d}
+html,body{height:100%;margin:0;background:#0b1020;color:var(--fg);font:15px/1.5 system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;padding:8px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#hud>*{pointer-events:auto}
+#sc{align-self:flex-start;background:#000a;color:#fff;border-radius:99px;padding:4px 12px;font-weight:600}
+#nav{display:flex;gap:6px;overflow-x:auto}
+#nav button{flex:none;border:1px solid #fff4;background:#000a;color:#fff;border-radius:99px;padding:6px 12px;font-size:13px}
+#nav button.d{border-color:#f6c85f;color:#f6c85f}
+#hint{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;color:#fffb;font-size:13px;pointer-events:none}
+#p{position:fixed;left:0;right:0;bottom:0;max-height:56%;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 30px #0008;display:none}
+#p h2{margin:0 28px 8px 0;font-size:19px}
+#x{position:absolute;top:10px;right:12px;border:0;background:none;color:var(--fg);font-size:26px}
+.k{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:10px 12px;margin:8px 0}
+.k li{margin:3px 0}
+.b{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:12px 0}
+.b h3{margin:0 0 8px;font-size:15px}
+.o{display:block;width:100%;text-align:left;margin:5px 0;padding:9px 11px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.o.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 22%,var(--bg))}
+.o.no{border-color:var(--no);background:color-mix(in srgb,var(--no) 22%,var(--bg))}
+.btn{background:var(--ac);color:#111;border:0;border-radius:8px;padding:8px 16px;font-weight:700;margin-top:6px}
+.sl{min-height:38px;border:2px dashed var(--bd);border-radius:8px;padding:4px;margin:3px 0 8px}
+.sl.ok{border-color:var(--ok)}.sl.no{border-color:var(--no)}
+.ch{display:inline-block;margin:3px;padding:7px 10px;border-radius:8px;background:var(--ac);color:#111;font-size:14px}
+.ch.sel{outline:3px solid var(--fg)}
+#pool{padding:6px;border-radius:8px;background:var(--bg);min-height:34px}
+input.f{width:110px;padding:5px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+textarea{width:100%;box-sizing:border-box;min-height:90px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.fb{margin-top:6px;font-weight:600}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="sc"></div><div id="nav"></div></div>
+<div id="hint">Kéo để nhìn quanh · chạm vào mô hình để vào trạm, rồi thay số và xem hình 3D đổi theo</div>
+<div id="p"><button id="x" aria-label="Đóng">×</button><div id="pc"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const nz=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase().replace(/[^a-z0-9]/g,'');
+/*GEN*/
+const D=Math.PI/180,PI=Math.PI;
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[ri(0,a.length-1)];
+const rel=(v,a,p=.012)=>Number.isFinite(v)&&Math.abs(v-a)<=Math.max(.02,Math.abs(a)*p);
+function pn(s){s=String(s).trim().replace(/,/g,'.').replace(/\s+/g,'').replace(/pi/gi,'π').replace(/π/g,'(Math.PI)').replace(/√(\d+(\.\d+)?)/g,'Math.sqrt($1)').replace(/√\(/g,'Math.sqrt(').replace(/(\d|\))(?=\(|Math)/g,'$1*');if(!s||!/^[\d.+\-*/()]*$/.test(s.replace(/Math\.(PI|sqrt)/g,'')))return NaN;try{const v=Function('return '+s)();return typeof v=='number'?v:NaN}catch(e){return NaN}}
+const G={
+vmax(){const A=ri(2,12),T=pick([0.2,0.4,0.5,0.8,1,1.25,2]),w=2*PI/T,ans=w*A;return{ans,q:`Vật dao động điều hòa với biên độ <b>A = ${A} cm</b>, chu kì <b>T = ${T} s</b>. Tính tốc độ cực đại (cm/s).`,h:'ω = 2π/T ; v_max = ωA',chk:v=>rel(v,ans),ex:`ω = 2π/${T} ≈ ${w.toFixed(3)} rad/s ⇒ v_max = ωA ≈ ${ans.toFixed(2)} cm/s`}},
+amax(){const k=pick([2,4,5,10]),A=ri(2,12),ans=(k*PI)**2*A/100;return{ans,q:`Vật dao động điều hòa có <b>ω = ${k}π rad/s</b>, biên độ <b>A = ${A} cm</b>. Tính gia tốc cực đại (m/s²).`,h:'a_max = ω²A (đổi cm → m)',chk:v=>rel(v,ans),ex:`a_max = (${k}π)² · ${A/100} ≈ ${ans.toFixed(3)} m/s²`}},
+afromx(){const w=pick([2,4,5,10,20]),A=ri(5,12),x=pick([-1,1])*ri(1,A),ans=-w*w*x;return{ans,q:`Dao động điều hòa có <b>ω = ${w} rad/s</b>. Tại li độ <b>x = ${x} cm</b>, tính gia tốc a (cm/s², có dấu).`,h:'a = −ω²x',chk:v=>rel(v,ans,.001),ex:`a = −${w}² · (${x}) = ${ans} cm/s²`}},
+vfromx(){const[A,x,r]=pick([[5,3,4],[10,6,8],[13,5,12],[25,7,24],[5,4,3],[10,8,6],[17,8,15],[26,10,24]]),w=pick([2,4,5,10,20]),ans=w*r;return{ans,q:`Vật dao động điều hòa với <b>A = ${A} cm</b>, <b>ω = ${w} rad/s</b>. Khi li độ <b>x = ${x} cm</b>, tính tốc độ |v| (cm/s).`,h:'|v| = ω√(A² − x²)',chk:v=>rel(v,ans,.002),ex:`|v| = ${w}·√(${A}² − ${x}²) = ${w}·${r} = ${ans} cm/s`}},
+sgk(){const k=pick([2,4,5,10]),c=pick([[1,4],[1,2],[3,4],[1,1]]),A=pick([4,5,8,10]),t=+(c[0]/c[1]/k).toFixed(4),f=pick(['x','v','a']),p=c[0]*PI/c[1],w=k*PI,ans=f=='x'?A*Math.cos(p):f=='v'?-w*A*Math.sin(p):-w*w*A*Math.cos(p),un={x:'cm',v:'cm/s',a:'cm/s²'}[f],nm={x:'li độ x',v:'vận tốc v',a:'gia tốc a'}[f];return{ans,q:`Vật dao động điều hòa theo phương trình <b>x = ${A}cos(${k}πt)</b> (cm). Tại <b>t = ${t} s</b>, tính ${nm} (${un}, có dấu).`,h:'x = A cos(ωt) ; v = −ωA sin(ωt) ; a = −ω²A cos(ωt)',chk:v=>rel(v,ans,.015),ex:`Pha ωt = ${k}π·${t} = ${(k*t).toFixed(4)}π ⇒ ${f} ≈ ${ans.toFixed(3)} ${un}`}},
+tf(){const k=pick([2,4,5,10,20]),A=ri(2,10),ph=pick(['0','π/3','−π/4','π/2']),ask=pick(['T','f']),ans=ask=='T'?2/k:k/2;return{ans,q:`Vật dao động điều hòa theo phương trình <b>x = ${A}cos(${k}πt + ${ph})</b> (cm, s). Tính ${ask=='T'?'chu kì T (s)':'tần số f (Hz)'}.`,h:'T = 2π/ω ; f = 1/T',chk:v=>rel(v,ans,.01),ex:`ω = ${k}π ⇒ T = 2π/ω = ${(2/k).toFixed(3)} s ; f = ${(k/2).toFixed(2)} Hz`}}};
+/*ENDGEN*/
+const ST_=[0,1,0,1,0].map(m=>({A:5,w:10,ph:0,t:0,auto:1,xm:m,x:3,dir:1}));
+const kin=st=>{if(st.xm&&!st.auto){const A=st.A,x=Math.max(-A,Math.min(A,st.x));return{x,v:st.dir*st.w*Math.sqrt(Math.max(0,A*A-x*x)),a:-st.w*st.w*x,ph:null}}const p=st.w*st.t+st.ph*D;return{x:st.A*Math.cos(p),v:-st.w*st.A*Math.sin(p),a:-st.w*st.w*st.A*Math.cos(p),ph:p}};
+const f2=v=>(+v).toFixed(2),f1=v=>(+v).toFixed(1);
+const OUT=[
+st=>{const k=kin(st),p=k.ph;return `x = A·cos(ωt + φ) = <b>${f2(k.x)} cm</b><br>v = −ωA·sin(ωt + φ) = <b>${f2(k.v)} cm/s</b><br>Pha ωt + φ = ${f2(p)} rad (${f1(p/D)}°)<br>v_max = ωA = ${f2(st.w*st.A)} cm/s · |v|/v_max = ${f1(Math.abs(k.v)/(st.w*st.A)*100)}%<br>${Math.abs(k.v)<1e-6?'Vật ở biên: v = 0.':Math.abs(k.x)<1e-6?'Vật ở VTCB: |v| cực đại.':'v sớm pha π/2 so với x.'}`},
+st=>{const k=kin(st);return `x = ${f2(k.x)} cm<br>a = −ω²x = −${st.w}² × (${f2(k.x)}) = <b>${f2(k.a)} cm/s²</b><br>|v| = ω√(A² − x²) = ${f2(Math.abs(k.v))} cm/s<br>a_max = ω²A = ${f2(st.w*st.w*st.A)} cm/s²<br>${Math.abs(k.x)<1e-6?'Tại VTCB: a = 0.':Math.abs(Math.abs(k.x)-st.A)<1e-6?'Tại biên: |a| cực đại.':'Gia tốc luôn hướng về VTCB ('+(k.x>0?'chiều âm':'chiều dương')+').'}`},
+st=>{const k=kin(st),p=k.ph;return `φ = ${st.ph}° · ω = ${st.w} rad/s · t = ${f2(st.t)} s<br>Pha của x: ωt + φ = ${f1(p/D)}°<br>Pha của v: ωt + φ + 90° = ${f1(p/D+90)}° (v <b>sớm pha π/2</b> so với x)<br>Pha của a: ωt + φ + 180° = ${f1(p/D+180)}° (a <b>ngược pha</b> với x)<br>x = ${f2(k.x)} · v = ${f2(k.v)} · a = ${f2(k.a)} (cm, cm/s, cm/s²)`},
+st=>{const k=kin(st),A=st.A,w=st.w;return `|v| = ω√(A² − x²) = ${w}·√(${A}² − ${f2(k.x)}²)<br>= ${w}·√${f2(A*A-k.x*k.x)} = <b>${f2(Math.abs(k.v))} cm/s</b><br>Kiểm tra: x²/A² + v²/(ωA)² = ${(k.x*k.x/(A*A)+k.v*k.v/(w*w*A*A)).toFixed(4)} (= 1)`},
+st=>{const k=kin(st),T=2*PI/st.w,vm=st.w*st.A,am=st.w*st.w*st.A;return `ω = ${f2(st.w)} rad/s (${f2(st.w/PI)}π) · T = 2π/ω = <b>${T.toFixed(4)} s</b> · f = <b>${(1/T).toFixed(3)} Hz</b><br>v_max = ωA = <b>${f2(vm)} cm/s</b> · a_max = ω²A = <b>${f2(am)} cm/s²</b><br>Tại t = ${st.t} s: pha = ${k.ph.toFixed(4)} rad = ${(k.ph/PI).toFixed(3)}π<br>x = ${f2(k.x)} cm · v = ${f2(k.v)} cm/s · a = ${f2(k.a)} cm/s²`}];
+const S=[
+{n:"Vận tốc",c:0x4ade80,lec:["Từ x = A·cos(ωt + φ), vận tốc: <b>v = −ωA·sin(ωt + φ)</b>.","v biến thiên tuần hoàn dạng hàm sin cùng chu kì T với li độ; v <b>sớm pha π/2</b> so với x.","Độ lớn: |v| = ω√(A² − x²), tức v = ±ω√(A² − x²).","Tại VTCB: v = ±ωA (cực đại). Tại biên: v = 0."],
+ ex:[{t:'lab',in:[{k:'A',l:'Biên độ A (cm)',min:1,max:10,step:.5},{k:'w',l:'Tần số góc ω (rad/s)',min:1,max:40},{k:'t',l:'Thời điểm t (s)',min:0,max:3,step:.005},{k:'ph',l:'Pha ban đầu φ (độ)',min:-180,max:180,step:5}],out:0},{t:'gen',g:'vmax',title:'Tốc độ cực đại'},{t:'mcq',q:"Chọn câu đúng khi nói về vận tốc và gia tốc trong dao động điều hòa:",o:["Ở VTCB, vận tốc cực đại, gia tốc cực đại","Ở biên, vận tốc bằng 0, gia tốc bằng 0","Ở biên, vận tốc bằng 0, gia tốc cực đại","Ở VTCB, vận tốc bằng 0, gia tốc cực đại"],a:2}]},
+{n:"Gia tốc",c:0xf87171,lec:["<b>a = −ω²A·cos(ωt + φ) = −ω²x</b>.","a <b>ngược pha</b> với li độ; vectơ gia tốc luôn hướng về VTCB, độ lớn tỉ lệ với |x|.","Tại VTCB: a = 0. Tại biên: a = ±ω²A (độ lớn cực đại)."],
+ ex:[{t:'lab',in:[{k:'A',l:'Biên độ A (cm)',min:1,max:10,step:.5},{k:'w',l:'Tần số góc ω (rad/s)',min:1,max:40},{k:'x',l:'Li độ x (cm)',min:-10,max:10,step:.1}],out:1},{t:'gen',g:'afromx',title:'Gia tốc tại li độ x'},{t:'gen',g:'amax',title:'Gia tốc cực đại'},{t:'mcq',q:"Gia tốc của vật dao động điều hòa bằng không khi:",o:["Vật ở vị trí có li độ cực đại","Vận tốc của vật đạt cực tiểu","Vật ở vị trí có li độ bằng không","Vật ở vị trí có pha dao động cực đại"],a:2}]},
+{n:"Đồ thị & độ lệch pha",c:0x60a5fa,lec:["Đồ thị v–t và a–t là các đường hình sin (xét φ = 0), giống đồ thị li độ.","<b>v sớm pha π/2</b> so với x; <b>a ngược pha</b> với x (lệch π); a sớm pha π/2 so với v.","ω = 2π/T = 2πf: T càng nhỏ thì ω càng lớn."],
+ ex:[{t:'lab',in:[{k:'ph',l:'Pha ban đầu φ (độ)',min:-180,max:180,step:5},{k:'w',l:'Tần số góc ω (rad/s)',min:1,max:40},{k:'t',l:'Thời điểm t (s)',min:0,max:3,step:.005}],out:2},{t:'match',q:"Ghép đại lượng với độ lệch pha so với li độ:",p:[["Vận tốc v","Sớm pha π/2"],["Gia tốc a","Ngược pha (lệch π)"],["Gia tốc a so với v","Sớm pha π/2"]]},{t:'mcq',q:"Tìm phát biểu SAI khi nói về dao động điều hòa:",o:["Gia tốc sớm pha π so với li độ","Vận tốc và gia tốc luôn ngược pha nhau","Vận tốc luôn trễ pha π/2 so với gia tốc","Vận tốc luôn sớm pha π/2 so với li độ"],a:1}]},
+{n:"Hệ thức độc lập",c:0xfbbf24,lec:["Từ cos(ωt + φ) = x/A suy ra <b>|v| = ω√(A² − x²)</b>.","Tương đương: x²/A² + v²/(ωA)² = 1 – đường elip trong mặt phẳng (x, v).","x = ±A ⇒ v = 0 ; x = 0 ⇒ |v| = ωA."],
+ ex:[{t:'lab',in:[{k:'A',l:'Biên độ A (cm)',min:1,max:10,step:.5},{k:'w',l:'Tần số góc ω (rad/s)',min:1,max:40},{k:'x',l:'Li độ x (cm)',min:-10,max:10,step:.1}],out:3},{t:'gen',g:'vfromx',title:'Tốc độ tại li độ x'},{t:'mcq',q:"Khi vật dao động điều hòa ở vị trí biên thì:",o:["|v| cực đại, a = 0","v = 0, |a| cực đại","v = 0, a = 0","|v| cực đại, |a| cực đại"],a:1}]},
+{n:"Tổng hợp & vận dụng",c:0xc084fc,lec:["Ví dụ SGK: x = 0,05cos10πt (m) ⇒ A = 0,05 m; T = 2π/ω = 0,2 s; f = 5 Hz.","v_max = ωA = 0,5π m/s; a_max = ω²A = 5π² m/s².","Tại t = 0,075 s: pha = 3π/4, x = 0,05cos(3π/4) ≈ −0,035 m.","Biên: v = 0, |a| cực đại. VTCB: a = 0, |v| cực đại."],
+ ex:[{t:'lab',in:[{k:'A',l:'Biên độ A (cm)',min:1,max:10,step:.5},{k:'w',l:'Tần số góc ω (rad/s)',min:1,max:40,step:.1},{k:'t',l:'Thời điểm t (s)',min:0,max:3,step:.005}],out:4,pre:[{l:'Nạp ví dụ SGK',v:{A:5,w:31.4159,t:.075,ph:0}}]},{t:'gen',g:'sgk',title:'Tính x, v, a tại thời điểm t'},{t:'gen',g:'tf',title:'Chu kì và tần số'},{t:'match',q:"Ghép vị trí với đặc điểm:",p:[["Vị trí biên","v = 0, |a| cực đại (ω²A)"],["Vị trí cân bằng","|v| cực đại (ωA), a = 0"],["Vị trí bất kì","a = −ω²x, |v| = ω√(A² − x²)"]]}]}];
+let pts=0,done=new Set(),blocks={};
+const $=id=>document.getElementById(id),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+function hud(){$('sc').textContent=`⭐ ${pts} điểm · Trạm ${done.size}/${S.length}`;[...$('nav').children].forEach((b,i)=>b.className=done.has(i)?'d':'')}
+S.forEach((s,i)=>{const b=el('button','',`${done.has(i)?'✓ ':''}${i+1}. ${s.n}`);b.onclick=()=>{flyTo(i);openSt(i)};$('nav').append(b)});
+function award(si,k){if(blocks[si+'_'+k])return;blocks[si+'_'+k]=1;pts+=10;const s=S[si];if(s.ex.every((_,j)=>blocks[si+'_'+j])){done.add(si);paint(si);if(done.size==S.length)setTimeout(()=>alert('🏆 Chúc mừng! Bạn đã hoàn thành cả 5 trạm với '+pts+' điểm!'),400)}hud()}
+function openSt(i){const s=S[i],pc=$('pc');pc.innerHTML='';pc.append(el('h2','',`Trạm ${i+1}: ${s.n}`),el('div','',`<small>🏛️ Mô hình 3D: <b>${SUB[i]}</b></small>`));
+const k=el('details','k','<summary><b>📚 Kiến thức</b> (chạm để thu gọn)</summary><ul style="margin:6px 0 0;padding-left:18px">'+s.lec.map(x=>`<li>${x}</li>`).join('')+'</ul>');k.open=true;pc.append(k);
+s.ex.forEach((e,j)=>{const b=el('div','b');pc.append(b);R[e.t](b,e,i,j)});$('p').style.display='block';$('p').scrollTop=0}
+const R={
+mcq(b,e,si,j){b.append(el('h3','','📝 '+e.q));let d=0;e.o.forEach((o,n)=>{const x=el('button','o','ABCD'[n]+'. '+o);x.onclick=()=>{if(d)return;if(n==e.a){d=1;x.classList.add('ok');award(si,j)}else x.classList.add('no')};b.append(x)})},
+fill(b,e,si,j){b.append(el('h3','','✍️ Điền vào chỗ trống'));const ins=[];e.s.forEach(t=>{const p=el('p'),[a,c]=t.split('___');p.append(a);const i=el('input','f');ins.push(i);p.append(i,c);b.append(p)});const f=el('div','fb'),g=el('button','btn','Kiểm tra');g.onclick=()=>{let n=0;ins.forEach((i,x)=>{const ok=e.a[x].includes(nz(i.value));i.style.borderColor=ok?'var(--ok)':'var(--no)';n+=ok});f.textContent=`Đúng ${n}/${ins.length}`;if(n==ins.length)award(si,j)};b.append(g,f)},
+essay(b,e,si,j){b.append(el('h3','','🖋️ Tự luận: '+e.q));const t=el('textarea');t.placeholder='Viết câu trả lời của em…';const f=el('div','fb'),g=el('button','btn','Chấm bài');g.onclick=()=>{const v=nz(t.value);const n=e.k.filter(g=>g.some(w=>v.includes(w))).length;f.innerHTML=`Em nêu được ${n}/${e.k.length} ý chính. `+(n>=(e.th||4)?'✅ Tốt!':'Hãy bổ sung thêm.')+`<br><small>Gợi ý đáp án: ${e.m}</small>`;if(n>=(e.th||4))award(si,j)};b.append(t,g,f)},
+match(b,e,si,j){b.append(el('h3','','🧩 '+e.q));let sel=null;const pool=el('div');pool.id='pool';const sls=[];
+const put=(sl,c)=>{const o=sl.firstChild;if(o)pool.append(o);if(c)sl.append(c);sl.className='sl'};
+e.p.forEach(([l,r])=>{const w=el('div','',`<b>${l}</b>`);const sl=el('div','sl');sl.dataset.k=r;sls.push(sl);
+sl.ondragover=ev=>ev.preventDefault();sl.ondrop=ev=>{ev.preventDefault();put(sl,sel);sel=null};
+sl.onclick=()=>{if(sel){put(sl,sel);sel.classList.remove('sel');sel=null}else if(sl.firstChild)pool.append(sl.firstChild)};w.append(sl);b.append(w)});
+[...e.p].map(p=>p[1]).sort(()=>Math.random()-.5).forEach(r=>{const c=el('span','ch',r);c.draggable=true;c.dataset.k=r;c.ondragstart=()=>{sel=c};c.onclick=ev=>{ev.stopPropagation();if(sel)sel.classList.remove('sel');sel=c;c.classList.add('sel')};pool.append(c)});
+const f=el('div','fb'),g=el('button','btn','Kiểm tra');g.onclick=()=>{let n=0;sls.forEach(s=>{const ok=s.firstChild&&s.firstChild.dataset.k==s.dataset.k;s.className='sl '+(ok?'ok':'no');n+=!!ok});f.textContent=`Đúng ${n}/${sls.length}`;if(n==sls.length)award(si,j)};b.append(pool,g,f)}};
+R.lab=function(b,e,si,j){const st=ST_[si],key=si+'_'+j;b.append(el('h3','','🔬 Phòng thực hành: thay số, xem hình 3D đổi theo'));const box=el('div'),out=el('div','k'),f=el('div','fb'),seen=new Set(),ctr=[];
+const show=()=>{out.innerHTML=OUT[e.out](st)};
+e.in.forEach(d=>{const w=el('div','',`<label>${d.l}: </label>`),r=el('input'),n=el('input','f');r.type='range';r.min=d.min;r.max=d.max;r.step=d.step||1;r.value=st[d.k];n.type='number';n.step='any';n.value=+(+st[d.k]).toFixed(3);
+ const set=v=>{if(v===''||isNaN(+v))return;st[d.k]=+v;st.auto=0;if(st.xm)st.x=Math.max(-st.A,Math.min(st.A,st.x));r.value=st[d.k];n.value=+(+st[d.k]).toFixed(3);seen.add(e.in.map(q=>st[q.k]).join('|'));show();if(seen.size>=3&&!blocks[key]){f.textContent='✅ Tuyệt! Em đã thử nhiều giá trị.';award(si,j)}};
+ r.oninput=()=>set(r.value);n.oninput=()=>set(n.value);r.style.width='55%';ctr.push([d,r,n]);w.append(r,n);box.append(w)});
+st.refresh=()=>{ctr.forEach(([d,r,n])=>{if(document.activeElement!==n){const v=+(+st[d.k]).toFixed(3);r.value=v;n.value=v}});show()};
+const au=el('button','btn','▶ Cho dao động tự chạy');au.onclick=()=>{st.auto=1};box.append(au);
+if(st.xm){const dr=el('button','btn','↔ Đổi chiều chuyển động');dr.style.marginLeft='8px';dr.onclick=()=>{st.auto=0;st.dir=-st.dir;show()};box.append(dr)}
+(e.pre||[]).forEach(p=>{const bt=el('button','btn',p.l);bt.style.marginLeft='8px';bt.onclick=()=>{Object.assign(st,p.v,{auto:0});st.refresh();seen.add('pre')};box.append(bt)});
+show();b.append(box,out,f)};
+R.gen=function(b,e,si,j){const gn=G[e.g],key=si+'_'+j;let cur;b.append(el('h3','','🎲 Bài tập thay số: '+e.title));const q=el('div','k'),i=el('input','f'),f=el('div','fb'),ok=el('button','btn','Kiểm tra'),nw=el('button','btn','🎲 Đề mới');i.style.width='100%';i.style.boxSizing='border-box';i.placeholder='Nhập đáp án…';nw.style.marginLeft='8px';
+const mk=()=>{cur=gn();q.innerHTML=cur.q+'<br><small>💡 '+cur.h+'</small>';i.value='';f.textContent='';i.style.borderColor=''};
+ok.onclick=()=>{const v=pn(i.value);if(!Number.isFinite(v)){f.textContent='Hãy nhập một số (có thể dùng π, √, phân số).';return}if(cur.chk(v)){i.style.borderColor='var(--ok)';f.innerHTML='✅ Chính xác! '+cur.ex;if(!cur.done){cur.done=1;if(!blocks[key])award(si,j);else{pts+=2;hud()}}}else{i.style.borderColor='var(--no)';f.innerHTML='❌ Chưa đúng, thử lại nhé.'}};
+nw.onclick=mk;mk();b.append(q,i,ok,nw,f)};
+$('x').onclick=()=>{$('p').style.display='none';tp=0;ST_.forEach(q=>q.refresh=null)};
+// ---- 3D ----
+const cv=$('c'),rd=new THREE.WebGLRenderer({canvas:cv,antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x050b18);sc.fog=new THREE.Fog(0x050b18,9,28);
+const cam=new THREE.PerspectiveCamera(70,1,.1,60);cam.position.set(0,1.6,0);cam.rotation.order='YXZ';
+sc.add(new THREE.AmbientLight(0x8890b0,.9));const pl=new THREE.PointLight(0xffffff,1.2,30);pl.position.set(0,5,0);sc.add(pl);
+const fl=new THREE.Mesh(new THREE.CircleGeometry(14,48),new THREE.MeshStandardMaterial({color:0x0a1a2a,roughness:.8}));fl.rotation.x=-Math.PI/2;sc.add(fl);
+sc.add(new THREE.GridHelper(28,28,0x1c6f7a,0x123040));const pa=new Float32Array(900);for(let k=0;k<900;k++)pa[k]=(Math.random()-.5)*(k%3==1?10:24);const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pa,3));const pts3=new THREE.Points(pg,new THREE.PointsMaterial({color:0x5eead4,size:.07}));pts3.position.y=3;sc.add(pts3);
+const M=(c,e=.5)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:e,roughness:.4});
+const objs=[],SUB=["Con lắc lò xo: mũi tên vận tốc v","Con lắc lò xo: mũi tên gia tốc a","Đồ thị x–t, v–t, a–t","Elip x–v: x²/A² + v²/(ωA)² = 1","Thanh đo |x|, |v|, |a| so với cực đại"];
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const bx=(g,w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o);return o};
+function TB(g,col,r=.02){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1,6),M(col,.9));m.frustumCulled=false;g.add(m);m.set=(a,b)=>{const d=V(b[0]-a[0],b[1]-a[1],0),L=d.length();m.visible=L>.001;if(!m.visible)return;m.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,0);m.scale.set(1,L,1);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize())};return m}
+function DL(g,col,n){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));const l=new THREE.Line(geo,new THREE.LineBasicMaterial({color:col}));l.frustumCulled=false;g.add(l);l.set=pts=>{const a=geo.attributes.position.array;pts.forEach((p,k)=>{a[k*3]=p[0];a[k*3+1]=p[1];a[k*3+2]=p[2]||0});geo.setDrawRange(0,pts.length);geo.attributes.position.needsUpdate=true};return l}
+function TX(g,w=.8,h=.2){const k=document.createElement('canvas');k.width=320;k.height=80;const x=k.getContext('2d'),t=new THREE.CanvasTexture(k),s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));s.scale.set(w,h,1);s.renderOrder=5;g.add(s);let last='';s.set=(str,col='#fff',bg=0)=>{if(str+col+bg===last)return;last=str+col+bg;x.clearRect(0,0,320,80);if(bg){x.fillStyle='#000b';x.fillRect(0,0,320,80)}x.fillStyle=col;x.font='bold 40px system-ui';x.textAlign='center';x.fillText(str,160,56,310);t.needsUpdate=true};return s}
+function AR(g,col){const t=TB(g,col,.03),c=new THREE.Mesh(new THREE.ConeGeometry(.08,.2,8),M(col,1));g.add(c);return{set(x0,y,dx){const L=Math.abs(dx),ok=L>.1;t.visible=c.visible=ok;if(!ok)return;t.set([x0,y],[x0+dx-Math.sign(dx)*.08,y]);c.position.set(x0+dx,y,0);c.rotation.z=dx>0?-PI/2:PI/2}}}
+const K=.11;
+function SM(g){bx(g,3.6,.1,.9,0,-.62,0,M(0x475569,.2));bx(g,.12,.9,.9,-1.75,-.2,0,M(0x64748b,.3));const blk=bx(g,.5,.5,.5,0,-.32,0,M(0xf59e0b,.7)),sp=DL(g,0xcbd5e1,160),tk=[-1,0,1].map(k=>{const t=TB(g,0x94a3b8,.012),l=TX(g,.6,.15);l.set(['−A','O','+A'][k+1],'#cbd5e1');return{t,l,k}});
+ return{blk,set(x,A){const xw=x*K;blk.position.x=xw;const x0=-1.69,x1=xw-.25,pts=[];for(let s=0;s<=1.0001;s+=1/150){const r=s<.05||s>.95?0:.15;pts.push([x0+(x1-x0)*s,-.32+r*Math.sin(s*PI*18),r*Math.cos(s*PI*18)])}sp.set(pts);tk.forEach(o=>{const px=o.k*A*K;o.t.set([px,-.57],[px,-.47]);o.l.position.set(px,-.8,0)})}}}
+function shape(i){const g=new THREE.Group(),u=g.userData;u.i=i;u.sway=1;const rd_=TX(g,3.2,.65);rd_.position.set(0,1.6,0);let sm;
+ if(i==0||i==1||i==4)sm=SM(g);
+ if(i==0){const av=AR(g,0x4ade80),l=TX(g,.5,.125);l.set('v','#4ade80');u.up=st=>{const k=kin(st),vm=st.w*st.A;sm.set(k.x,st.A);av.set(k.x*K,.25,k.v/vm*.95);l.position.set(k.x*K+k.v/vm*.5,.45,0);rd_.set(`v = ${f1(k.v)} cm/s`,'#4ade80',1)}}
+ if(i==1){const aa=AR(g,0xf87171),l=TX(g,.5,.125);l.set('a','#f87171');u.up=st=>{const k=kin(st),am=st.w*st.w*st.A;sm.set(k.x,st.A);aa.set(k.x*K,.25,k.a/am*.95);l.position.set(k.x*K+k.a/am*.5,.45,0);rd_.set(`a = ${k.a.toFixed(0)} cm/s²`,'#f87171',1)}}
+ if(i==2){const cols=[0x60a5fa,0x4ade80,0xf87171],nm=['x','v','a'],ys=[.85,.1,-.65],fn=[s=>Math.cos(s),s=>-Math.sin(s),s=>-Math.cos(s)];
+  const cv=cols.map((c,k)=>{const l=DL(g,c,121),ax=TB(g,0x475569,.006),t=TX(g,.4,.1),d=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),M(c,1));ax.set([-1.5,ys[k]],[1.5,ys[k]]);t.set(nm[k],'#'+c.toString(16));t.position.set(-1.7,ys[k],0);g.add(d);return{l,d}}),cur=TB(g,0xffffff,.01);let lp=null;
+  u.up=st=>{const p0=st.ph*D;if(lp!==p0){lp=p0;cv.forEach((o,k)=>{const pts=[];for(let n=0;n<=120;n++){const s=n/120*4*PI;pts.push([-1.5+3*n/120,ys[k]+.32*fn[k](s+p0),0])}o.l.set(pts)})}
+   const s=(st.w*st.t)%(4*PI),X=-1.5+3*s/(4*PI);cv.forEach((o,k)=>o.d.position.set(X,ys[k]+.32*fn[k](s+p0),0));cur.set([X,-1],[X,1.2]);rd_.set(`φ = ${st.ph}° · ωt = ${s.toFixed(2)} rad`,'#fde047',1)}}
+ if(i==3){const rx=1.1,ry=.9,el=DL(g,0xfbbf24,121),pts=[];for(let n=0;n<=120;n++){const th=n/120*2*PI;pts.push([rx*Math.cos(th),ry*Math.sin(th),0])}el.set(pts);TB(g,0x475569,.008).set([-1.45,0],[1.45,0]);TB(g,0x475569,.008).set([0,-1.2],[0,1.2]);
+  [['x',1.55,-.12],['v',.12,1.15],['+A',rx+.05,-.14],['−A',-rx-.1,-.14],['ωA',.3,ry+.08]].forEach(([t,x,y])=>{const l=TX(g,.5,.125);l.set(t,'#cbd5e1');l.position.set(x,y,0)});
+  const d=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),M(0xfde047,1)),px=TB(g,0x60a5fa,.015),pv=TB(g,0x4ade80,.015);g.add(d);
+  u.up=st=>{const k=kin(st),X=k.x/st.A*rx,Y=k.v/(st.w*st.A)*ry;d.position.set(X,Y,0);px.set([X,0],[X,Y]);pv.set([0,Y],[X,Y]);rd_.set(`x = ${f1(k.x)} → |v| = ${f1(Math.abs(k.v))} cm/s`,'#fde047',1)}}
+ if(i==4){const av=AR(g,0x4ade80),aa=AR(g,0xf87171),bars=[[.8,0x60a5fa,'x/A'],[.98,0x4ade80,'v/vmax'],[1.16,0xf87171,'a/amax']].map(([y,c,t])=>{const m=bx(g,1,.1,.06,0,y,0,M(c,.9)),l=TX(g,.8,.2);l.set(t,'#'+c.toString(16));l.position.set(-1.4,y,0);return{m,y}});
+  u.up=st=>{const k=kin(st),vm=st.w*st.A,am=st.w*st.w*st.A;sm.set(k.x,st.A);av.set(k.x*K,.3,k.v/vm*.8);aa.set(k.x*K,.5,k.a/am*.8);[Math.abs(k.x)/st.A,Math.abs(k.v)/vm,Math.abs(k.a)/am].forEach((f,n)=>{const m=bars[n].m;m.scale.x=Math.max(.001,f*1.7);m.position.x=-.9+m.scale.x/2});rd_.set(`T = ${(2*PI/st.w).toFixed(3)} s · vmax = ${f1(vm)}`,'#c084fc',1)}}
+ g.scale.setScalar(i==2||i==3?1.15:1);return g}
+function label(t,u){const k=document.createElement('canvas');k.width=512;k.height=128;const x=k.getContext('2d');x.fillStyle='#000b';x.fillRect(0,0,512,128);x.textAlign='center';x.fillStyle='#fff';x.font='bold 38px system-ui';x.fillText(t,256,52);x.fillStyle='#5eead4';x.font='26px system-ui';x.fillText(u,256,98,490);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(k)}));s.scale.set(3.2,.8,1);return s}
+S.forEach((s,i)=>{const a=i*Math.PI*2/5,r=6,x=Math.sin(a)*r,z=-Math.cos(a)*r;
+const p=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.05,.8,24),new THREE.MeshStandardMaterial({color:0x2a3050}));p.position.set(x,.4,z);sc.add(p);
+const sh=shape(i);sh.position.set(x,1.9,z);sc.add(sh);s.o=sh;sh.userData.base=-a;s.p=p;s.a=a;objs.push(sh);
+const l=label(`${i+1}. ${s.n}`,SUB[i]);l.position.set(x,3.7,z);sc.add(l);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.1,.03,8,40),M(s.c,1));ring.rotation.x=Math.PI/2;ring.position.set(x,.82,z);sc.add(ring)});
+function paint(i){S[i].o.traverse(m=>{if(m.material&&m.material.emissive){m.material.color.set(0xffd34d);m.material.emissive.set(0xffd34d)}})}
+let yaw=0,pit=0,ty=null,tp=null;
+function flyTo(i){ty=-S[i].a;tp=-.28}
+function size(){rd.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+let dn=null,mv=0;
+cv.onpointerdown=e=>{dn=[e.clientX,e.clientY];mv=0;ty=null;tp=null;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!dn)return;const dx=e.clientX-dn[0],dy=e.clientY-dn[1];mv+=Math.abs(dx)+Math.abs(dy);yaw+=dx*.005;pit=Math.max(-.8,Math.min(.8,pit+dy*.005));dn=[e.clientX,e.clientY]};
+cv.onpointerup=e=>{dn=null;if(mv<8){const rc=new THREE.Raycaster(),v=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);rc.setFromCamera(v,cam);const h=rc.intersectObjects(objs,true)[0];if(h){let o=h.object;while(o.parent&&o.userData.i==null)o=o.parent;flyTo(o.userData.i);openSt(o.userData.i)}}};
+(function loop(t){requestAnimationFrame(loop);if(tp!=null){pit+=(tp-pit)*.08;if(Math.abs(tp-pit)<.005)tp=null}if(ty!=null){let d=ty-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*.08;if(Math.abs(d)<.01)ty=null}
+cam.rotation.set(pit,yaw,0);S.forEach((s,i)=>{const o=s.o,u=o.userData,q=ST_[i];if(q.auto){const ph=((t*.001)*(2*PI/3))%(4*PI);q.t=ph/q.w;if(q.xm){const p=ph+q.ph*D;q.x=+(q.A*Math.cos(p)).toFixed(1);q.dir=-Math.sin(p)<0?-1:1}if(q.refresh&&t-(q.lt||0)>150){q.lt=t;q.refresh()}}u.up(q);o.rotation.y=(u.base||0)+Math.sin(t*.0008)*.35;o.position.y=1.9+Math.sin(t*.002+i)*.06});pts3.rotation.y=t*.00005;rd.render(sc,cam)})(0);
+hud();
+</script></body></html>

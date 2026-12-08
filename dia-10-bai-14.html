@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Địa Lí 10 • Bài 14: Đất Trên Trái Đất (3D Lab)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js 3D Engine & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+        
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at 50% 50%, #1a1814 0%, #05070a 100%);
+            color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .glass-panel {
+            background: rgba(18, 22, 31, 0.84);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(245, 158, 11, 0.25);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72), inset 0 0 14px rgba(245, 158, 11, 0.08);
+        }
+
+        .menu-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            transition: all 0.25s ease;
+        }
+        .menu-btn:hover {
+            background: rgba(245, 158, 11, 0.16);
+            transform: translateX(4px);
+        }
+        .menu-btn.active {
+            background: linear-gradient(135deg, #d97706, #16a34a);
+            color: white;
+            border-color: #fcd34d;
+            box-shadow: 0 4px 15px rgba(217, 119, 6, 0.45);
+            font-weight: 800;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #f59e0b;
+            cursor: pointer;
+            margin-top: -7px;
+            border: 2px solid #fff;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.9);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 2px;
+        }
+
+        .quiz-opt {
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .quiz-opt:hover:not(.locked) {
+            background: rgba(245, 158, 11, 0.16);
+            border-color: #fbbf24;
+        }
+        .quiz-opt.correct {
+            background: rgba(34, 197, 94, 0.25) !important;
+            border-color: #4ade80 !important;
+            color: #bbf7d0;
+        }
+        .quiz-opt.wrong {
+            background: rgba(239, 68, 68, 0.25) !important;
+            border-color: #f87171 !important;
+            color: #fecaca;
+        }
+        .locked { pointer-events: none; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.35); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(245, 158, 11, 0.55); }
+
+        .sidebar-transition {
+            transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .draggable-chip {
+            cursor: grab;
+            transition: all 0.2s;
+        }
+        .draggable-chip:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+        .drop-slot {
+            transition: all 0.25s;
+            min-height: 40px;
+        }
+        .drop-slot.drag-over {
+            background: rgba(245, 158, 11, 0.25);
+            border-color: #fbbf24;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer" class="absolute top-0 left-0 w-full h-full pointer-events-none overflow-hidden z-10 flex flex-col">
+        
+        <!-- Header -->
+        <header class="w-full flex justify-center pt-3 shrink-0 relative z-20 px-4">
+            <div class="glass-panel px-6 py-2 flex items-center gap-3 rounded-full border-t-2 border-t-amber-400 pointer-events-auto shadow-2xl">
+                <i class="fa-solid fa-seedling text-xl text-emerald-400 animate-pulse"></i>
+                <h1 class="text-xs sm:text-sm md:text-lg font-extrabold tracking-wider uppercase text-white drop-shadow-md">
+                    Địa Lí 10 • Bài 14: Đất Trên Trái Đất (3D Lab)
+                </h1>
+            </div>
+        </header>
+
+        <!-- Left Sidebar: Stations & Interactive Controls -->
+        <aside id="left-sidebar" class="absolute top-16 left-4 bottom-4 w-[340px] max-w-[85vw] sidebar-transition pointer-events-auto flex z-30">
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl p-4 overflow-hidden shadow-2xl relative">
+                
+                <!-- Navigation -->
+                <nav class="flex flex-col gap-1.5 shrink-0 mb-3 border-b border-white/10 pb-3">
+                    <div class="text-[11px] text-amber-300 mb-0.5 uppercase font-extrabold tracking-wider flex items-center justify-between">
+                        <span><i class="fa-solid fa-layer-group mr-1"></i> Trạm Thổ Nhưỡng 3D</span>
+                        <span class="text-[10px] text-slate-400">SGK Trang 45-46</span>
+                    </div>
+                    
+                    <button onclick="switchStation('profile')" id="btn-profile" class="menu-btn active rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-layer-group text-amber-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">1. Phẫu Diện Đất & Vỏ Phong Hoá</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Hình 14.1: 4 tầng đất & Độ phì của đất</div>
+                        </div>
+                    </button>
+
+                    <button onclick="switchStation('climate')" id="btn-climate" class="menu-btn rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-cloud-showers-heavy text-sky-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">2. Đất & Khí Hậu Bán Cầu Bắc</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Hình 14.2: Nhiệt đới, Hoang mạc, Ôn đới, Cực</div>
+                        </div>
+                    </button>
+
+                    <button onclick="switchStation('factors')" id="btn-factors" class="menu-btn rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-tree text-emerald-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">3. 5 Nhân Tố Hình Thành Đất</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Đá mẹ, Địa hình, Sinh vật, Thời gian & Con người</div>
+                        </div>
+                    </button>
+                </nav>
+
+                <!-- Dynamic Control Panel -->
+                <div class="flex-1 flex flex-col overflow-y-auto pr-1">
+                    <div class="border-b border-white/15 pb-1.5 mb-2.5 flex items-center justify-between text-amber-300 font-bold text-xs uppercase tracking-wider">
+                        <span><i class="fa-solid fa-sliders mr-1"></i> Bảng Điều Khiển Tham Số</span>
+                        <button onclick="resetCurrentStation()" class="text-[11px] bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded text-slate-200 transition" title="Đặt lại thông số">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>Đặt lại
+                        </button>
+                    </div>
+                    
+                    <div id="controls-container" class="flex flex-col gap-3 text-xs md:text-sm">
+                        <!-- Injected by JS -->
+                    </div>
+
+                    <!-- 3D Legend -->
+                    <div class="mt-auto pt-3">
+                        <div class="text-[11px] text-slate-400 mb-1.5 uppercase font-bold tracking-wider">Chú giải chi tiết 3D</div>
+                        <div id="legend-container" class="bg-black/40 p-2.5 rounded-xl flex flex-col gap-1.5 text-xs border border-white/10">
+                            <!-- Injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Toggle Button Left -->
+            <button onclick="toggleLeft()" id="toggle-left-btn" title="Ẩn/Hiện bảng điều khiển" class="absolute top-1/2 -right-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-r-xl border-l-0 flex items-center justify-center text-white hover:text-amber-300 transition-colors cursor-pointer shadow-[5px_0_15px_rgba(0,0,0,0.5)] hover:bg-white/10 z-0">
+                <i id="icon-left" class="fa-solid fa-chevron-left"></i>
+            </button>
+        </aside>
+
+        <!-- Right Sidebar: Theory, Quiz, Practice -->
+        <aside id="right-sidebar" class="absolute top-16 right-4 bottom-4 w-[385px] max-w-[90vw] sidebar-transition pointer-events-auto flex z-30">
+            
+            <!-- Toggle Button Right -->
+            <button onclick="toggleRight()" id="toggle-right-btn" title="Ẩn/Hiện lý thuyết & bài tập" class="absolute top-1/2 -left-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-l-xl border-r-0 flex items-center justify-center text-white hover:text-amber-300 transition-colors cursor-pointer shadow-[-5px_0_15px_rgba(0,0,0,0.5)] hover:bg-white/10 z-0">
+                <i id="icon-right" class="fa-solid fa-chevron-right"></i>
+            </button>
+
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl overflow-hidden shadow-2xl relative z-10">
+                <!-- Sub-Tabs -->
+                <div class="flex border-b border-white/10 bg-black/40 shrink-0">
+                    <button onclick="switchSubTab('theory')" id="sub-theory" class="flex-1 py-2.5 text-xs font-bold text-amber-400 border-b-2 border-amber-400 flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-book-open"></i> Lý thuyết SGK
+                    </button>
+                    <button onclick="switchSubTab('quiz')" id="sub-quiz" class="flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-circle-check"></i> Trắc nghiệm
+                    </button>
+                    <button onclick="switchSubTab('practice')" id="sub-practice" class="flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-puzzle-piece"></i> Kéo thả & Điền
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 relative">
+                    <!-- Tab 1: Theory -->
+                    <div id="tab-theory" class="text-xs md:text-sm text-slate-200 leading-relaxed flex flex-col gap-3"></div>
+                    
+                    <!-- Tab 2: Multiple Choice Quiz -->
+                    <div id="tab-quiz" class="hidden flex-col gap-3">
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span id="quiz-progress" class="font-bold text-amber-300">Câu hỏi 1/2</span>
+                            <button onclick="nextQuizQuestion()" class="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/40 text-amber-200 rounded-lg border border-amber-400/30 transition">
+                                Câu kế tiếp <i class="fa-solid fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                        <div class="bg-amber-950/60 border border-amber-400/40 text-amber-100 p-3.5 rounded-xl text-xs md:text-sm shadow-inner">
+                            <div class="flex items-start gap-2.5">
+                                <i class="fa-solid fa-circle-question mt-0.5 text-amber-400 text-base"></i>
+                                <div id="quiz-question" class="font-semibold leading-relaxed"></div>
+                            </div>
+                        </div>
+                        <div id="quiz-options" class="flex flex-col gap-2"></div>
+                        <div id="quiz-feedback" class="mt-2 p-3.5 rounded-xl hidden flex-col gap-1.5 shadow-lg backdrop-blur-md border border-white/10">
+                            <div id="feedback-title" class="font-bold flex items-center gap-2 text-sm"></div>
+                            <div id="feedback-text" class="text-xs text-slate-200 leading-relaxed"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: Interactive Practice -->
+                    <div id="tab-practice" class="hidden flex-col gap-4 text-xs md:text-sm"></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Bottom Inspector & Navigation Hint -->
+        <div class="mt-auto mb-3 flex flex-col items-center gap-2 pointer-events-none z-20 px-4">
+            <div id="part-inspector" class="glass-panel px-4 py-1.5 rounded-full text-xs text-amber-200 border border-amber-400/40 hidden items-center gap-2 pointer-events-auto shadow-lg">
+                <i class="fa-solid fa-magnifying-glass-plus text-amber-400"></i>
+                <span id="inspector-text">Đang soi: <b>Toàn cảnh</b></span>
+                <button onclick="resetCameraView()" class="ml-2 text-slate-300 hover:text-white underline text-[11px]">Thu nhỏ lại</button>
+            </div>
+            <div class="glass-panel px-5 py-1.5 rounded-full flex items-center gap-3 bg-black/65 shadow-2xl pointer-events-auto border-white/10 text-xs">
+                <i class="fa-solid fa-hand-pointer text-amber-400 animate-bounce"></i>
+                <span class="text-slate-300 font-medium">Nhấp vào tầng đất 3D để zoom cận cảnh • Kéo chuột xoay 360° • Lăn chuột thu phóng</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- SIDEBAR COLLAPSE/EXPAND ---
+        let leftOpen = true;
+        let rightOpen = true;
+
+        function toggleLeft() {
+            leftOpen = !leftOpen;
+            const sidebar = document.getElementById('left-sidebar');
+            const icon = document.getElementById('icon-left');
+            if (leftOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-left';
+            } else {
+                sidebar.style.transform = 'translateX(calc(-100% - 1rem))';
+                icon.className = 'fa-solid fa-chevron-right';
+            }
+        }
+
+        function toggleRight() {
+            rightOpen = !rightOpen;
+            const sidebar = document.getElementById('right-sidebar');
+            const icon = document.getElementById('icon-right');
+            if (rightOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-right';
+            } else {
+                sidebar.style.transform = 'translateX(calc(100% + 1rem))';
+                icon.className = 'fa-solid fa-chevron-left';
+            }
+        }
+
+        function switchSubTab(tab) {
+            const tabs = ['theory', 'quiz', 'practice'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`sub-${t}`);
+                const content = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    btn.className = "flex-1 py-2.5 text-xs font-bold text-amber-400 border-b-2 border-amber-400 flex items-center justify-center gap-1.5 transition-colors";
+                    content.style.display = 'flex';
+                } else {
+                    btn.className = "flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors";
+                    content.style.display = 'none';
+                }
+            });
+        }
+
+        // --- LAB STATE ---
+        let currentStation = 'profile';
+        let currentQuizIdx = 0;
+
+        let simState = {
+            profile: {
+                selectedHorizon: 'all', // 'all', 'humus', 'illuvial', 'parent', 'bedrock'
+                explodeLayers: false    // Tách rời các tầng phẫu diện để xem kỹ từng lớp
+            },
+            climate: {
+                selectedZone: 'tropical', // 'tropical' (Nhiệt đới), 'desert' (Hoang mạc), 'temperate' (Ôn đới), 'polar' (Cực)
+                rainfallMm: 1600          // Lượng mưa mô phỏng (100 - 2000 mm/năm)
+            },
+            factors: {
+                subFactor: 'parentRock', // 'parentRock' (Đá mẹ chua/kiềm), 'topography' (Địa hình núi vs đồng bằng), 'human' (Tác động con người)
+                rockType: 'acidic',      // 'acidic' (Granit, thạch anh -> Đất chua), 'alkaline' (Gabrô, badan -> Đất kiềm)
+                slopeAngle: 35,          // Độ dốc địa hình (0° đồng bằng -> 45° núi cao)
+                humanImpact: 'positive'  // 'positive' (Thau chua rửa mặn, bón phân), 'negative' (Phá rừng, xói mòn bạc màu)
+            }
+        };
+
+        // --- TEXTBOOK DATA (ĐỊA LÍ 10 - BÀI 14 TRANG 45-46) ---
+        const stationData = {
+            profile: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-900 border border-amber-400 inline-block"></span> Tầng chứa mùn & Tầng tích tụ (= ĐẤT)</span>
+                        <button onclick="focusPart('humus')" class="text-[11px] text-amber-300 hover:underline"><i class="fa-solid fa-eye"></i> Tầng mùn</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-600 inline-block"></span> Tầng đá mẹ (Thuộc Vỏ phong hoá)</span>
+                        <button onclick="focusPart('parent')" class="text-[11px] text-amber-300 hover:underline"><i class="fa-solid fa-eye"></i> Đá mẹ</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-yellow-400 inline-block"></span> Tầng đá gốc (Nằm dưới cùng)</span>
+                        <button onclick="focusPart('bedrock')" class="text-[11px] text-amber-300 hover:underline"><i class="fa-solid fa-eye"></i> Đá gốc</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-amber-400 font-extrabold text-sm md:text-base uppercase border-b border-amber-400/30 pb-1.5">1. Khái Niệm Đất Và Vỏ Phong Hoá (Trang 45 SGK)</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-amber-950/40 border-l-4 border-amber-500 p-2.5 rounded-r-xl">
+                            <b class="text-amber-200">a) Khái niệm Đất & Độ phì:</b>
+                            <p class="mt-1">• <b>Đất</b> là lớp vật chất mỏng bao phủ bề mặt các lục địa và đảo, được tạo thành do quá trình phong hoá các loại đá.</p>
+                            <p class="mt-1">• <b>Thành phần chính của đất:</b> Chất khoáng, chất hữu cơ, không khí và nước.</p>
+                            <p class="mt-1">• <b>Độ phì (đặc trưng cơ bản của đất):</b> Là khả năng đất cung cấp nước, các chất dinh dưỡng và các yếu tố khác (nhiệt, khí...) giúp thực vật sinh trưởng và phát triển.</p>
+                        </div>
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-emerald-300">b) Phẫu diện đất & Sự khác nhau giữa Đất và Vỏ phong hoá (Hình 14.1):</b>
+                            <ul class="list-disc pl-4 mt-1 space-y-1">
+                                <li><b>Phẫu diện đất:</b> Là một mặt cắt thẳng đứng của đất gồm các tầng khác nhau (mỗi tầng có màu sắc, vật liệu, độ phì khác nhau).</li>
+                                <li><b>Vỏ phong hoá:</b> Là sản phẩm phong hoá của đá gốc, phần trên cùng của vỏ Trái Đất, có cấu trúc phân tầng theo chiều thẳng đứng (gồm: <i>Tầng chứa mùn, Tầng tích tụ, Tầng đá mẹ</i>).</li>
+                                <li><b>Điểm khác nhau cốt lõi:</b> <b>Đất</b> chỉ là phần trên của vỏ phong hoá (gồm <i>Tầng chứa mùn</i> và <i>Tầng tích tụ</i>) và <b>có độ phì</b> (chứa chất hữu cơ, sinh vật); còn <b>Vỏ phong hoá</b> dày hơn (bao gồm cả <i>Tầng đá mẹ</i> bên dưới) và tầng đá mẹ chưa có độ phì.</li>
+                            </ul>
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Đặc trưng cơ bản nhất giúp phân biệt đất với đá mẹ hoặc các vật liệu phong hoá khác là gì?",
+                        opts: [
+                            "Màu sắc đỏ vàng của oxit sắt.",
+                            "Độ phì (khả năng cung cấp nước, chất dinh dưỡng, nhiệt, khí cho thực vật).",
+                            "Độ cứng chắc của các khối đá kết tinh.",
+                            "Độ dày của tầng đá gốc nằm sâu dưới lòng đất."
+                        ],
+                        ans: 1,
+                        exp: "SGK trang 45 mục 1: <b>Đặc trưng cơ bản của đất là độ phì</b> – khả năng đất cung cấp nước, chất dinh dưỡng và các yếu tố khác giúp thực vật sinh trưởng, phát triển."
+                    },
+                    {
+                        q: "Quan sát Hình 14.1 SGK trang 45 (Phẫu diện đất và vỏ phong hoá), trình tự các tầng từ trên mặt đất xuống dưới sâu lần lượt là:",
+                        opts: [
+                            "Tầng đá gốc → Tầng đá mẹ → Tầng tích tụ → Tầng chứa mùn.",
+                            "Tầng chứa mùn → Tầng tích tụ → Tầng đá mẹ → Tầng đá gốc.",
+                            "Tầng tích tụ → Tầng chứa mùn → Tầng đá gốc → Tầng đá mẹ.",
+                            "Tầng đá mẹ → Tầng chứa mùn → Tầng tích tụ → Tầng đá gốc."
+                        ],
+                        ans: 1,
+                        exp: "Theo Hình 14.1 SGK trang 45, từ trên xuống dưới gồm 4 tầng: <b>Tầng chứa mùn</b> (trên cùng) → <b>Tầng tích tụ</b> → <b>Tầng đá mẹ</b> → <b>Tầng đá gốc</b>."
+                    }
+                ]
+            },
+            climate: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span> Đới Nhiệt đới (Mưa 1.000-2.000mm → Đất dày)</span>
+                        <button onclick="selectClimateZone('tropical')" class="text-[11px] text-amber-300 hover:underline">Nhiệt đới</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-300 inline-block"></span> Đới Hoang mạc (< 250mm → Đất rất mỏng)</span>
+                        <button onclick="selectClimateZone('desert')" class="text-[11px] text-amber-300 hover:underline">Hoang mạc</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span> Đới Ôn đới & Đới Cực (≤ 250mm)</span>
+                        <button onclick="selectClimateZone('temperate')" class="text-[11px] text-amber-300 hover:underline">Ôn đới</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-sky-400 font-extrabold text-sm md:text-base uppercase border-b border-sky-400/30 pb-1.5">2. Mối Quan Hệ Giữa Đất Và Khí Hậu (Hình 14.2 Trang 46)</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-sky-950/40 border-l-4 border-sky-500 p-2.5 rounded-r-xl">
+                            <b class="text-sky-200">Vai trò của Khí hậu:</b>
+                            <p class="mt-1">Khí hậu có vai trò rất quan trọng trong quá trình hình thành đất, tác động trực tiếp đến quá trình phong hoá đá và gián tiếp qua các nhân tố địa hình, sinh vật. Hai yếu tố tác động mạnh nhất là <b>nhiệt độ</b> và <b>lượng mưa</b>.</p>
+                        </div>
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-amber-300">Phân tích Hình 14.2 (Mặt cắt từ Xích đạo về Cực ở Bán cầu Bắc):</b>
+                            <ul class="list-disc pl-4 mt-1 space-y-1">
+                                <li><b>Vùng Nhiệt đới (Mưa 1.000 – 2.000 mm/năm):</b> Nhiệt ẩm dồi dào, phong hoá hoá học và sinh học mạnh, rừng rậm phát triển $\\to$ <b>tầng đất dày nhất</b>.</li>
+                                <li><b>Vùng Hoang mạc (Mưa < 250 mm/năm):</b> Khô hạn khắc nghiệt, chủ yếu phong hoá vật lí, thực vật thưa thớt $\\to$ <b>tầng đất rất mỏng</b>.</li>
+                                <li><b>Vùng Ôn đới (Mưa 500 – 1.500 mm/năm):</b> Nhiệt ẩm vừa phải, rừng lá rộng và rừng lá kim phát triển $\\to$ <b>tầng đất dày trung bình</b>.</li>
+                                <li><b>Vùng Cực (Mưa ≤ 250 mm/năm):</b> Băng giá quanh năm, quá trình phong hoá diễn ra cực kỳ yếu $\\to$ <b>tầng đất rất mỏng</b>.</li>
+                            </ul>
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Hai yếu tố nào của khí hậu có tác động trực tiếp và mạnh mẽ nhất đến quá trình phong hoá đá và hình thành đất?",
+                        opts: [
+                            "Tốc độ gió và hướng gió.",
+                            "Nhiệt độ và lượng mưa.",
+                            "Áp suất khí quyển và độ cao địa hình.",
+                            "Bức xạ tử ngoại và lượng mây."
+                        ],
+                        ans: 1,
+                        exp: "SGK trang 46 gạch đầu dòng 2: Hai yếu tố <b>nhiệt độ và lượng mưa</b> của khí hậu có tác động mạnh nhất đến quá trình phong hoá đá và hình thành đất."
+                    },
+                    {
+                        q: "Quan sát Hình 14.2 SGK trang 46 (Mối quan hệ giữa sự hình thành đất và khí hậu ở bán cầu Bắc), khu vực nào có tầng đất dày nhất?",
+                        opts: [
+                            "Vùng Hoang mạc (lượng mưa < 250 mm/năm).",
+                            "Vùng Cực (lượng mưa ≤ 250 mm/năm).",
+                            "Vùng Nhiệt đới (lượng mưa 1.000 – 2.000 mm/năm, nhiệt ẩm cao).",
+                            "Vùng núi cao băng tuyết vĩnh cửu."
+                        ],
+                        ans: 2,
+                        exp: "Theo Hình 14.2 SGK trang 46, <b>vùng Nhiệt đới</b> có nhiệt độ cao và lượng mưa lớn (1.000 – 2.000 mm/năm) thúc đẩy quá trình phong hoá mạnh nên có tầng đất dày nhất."
+                    }
+                ]
+            },
+            factors: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-400 inline-block"></span> Đá mẹ Granit (Chua) vs Badan (Kiềm)</span>
+                        <button onclick="setFactorMode('parentRock')" class="text-[11px] text-amber-300 hover:underline">Đá mẹ</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Địa hình Dốc (Xói mòn) vs Bằng (Bồi tụ)</span>
+                        <button onclick="setFactorMode('topography')" class="text-[11px] text-amber-300 hover:underline">Địa hình</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span> Tác động của Con người tới đất</span>
+                        <button onclick="setFactorMode('human')" class="text-[11px] text-amber-300 hover:underline">Con người</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-emerald-400 font-extrabold text-sm md:text-base uppercase border-b border-emerald-400/30 pb-1.5">3. Các Nhân Tố Hình Thành Đất & Con Người (Trang 46)</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10 space-y-1">
+                            <div><b class="text-rose-300">1. Đá mẹ (Nhân tố khởi đầu):</b> Quyết định màu sắc, cấu tạo, thành phần khoáng. Đất hình thành trên đá <b>granit, thạch anh</b> có tính <i>chua</i>; trên đá <b>gabrô, badan</b> có tính <i>kiềm</i>.</div>
+                            <div><b class="text-sky-300">2. Khí hậu:</b> Nhiệt độ và lượng mưa quyết định tốc độ phong hoá và rửa trôi.</div>
+                            <div><b class="text-amber-300">3. Địa hình:</b> Vùng núi cao nhiệt độ thấp, độ dốc lớn dễ xói mòn $\\to$ <i>tầng đất mỏng</i>. Vùng đồng bằng bồi tụ chiếm ưu thế $\\to$ <i>tầng đất dày</i>.</div>
+                            <div><b class="text-emerald-300">4. Sinh vật:</b> Phá huỷ đá, cung cấp chất hữu cơ (xác sinh vật phân huỷ tạo mùn) và ngăn chặn xói mòn, rửa trôi.</div>
+                            <div><b class="text-purple-300">5. Thời gian:</b> Được hiểu là <i>tuổi của đất</i>. Mọi loại đất tự nhiên đều cần thời gian để hình thành.</div>
+                        </div>
+                        <div class="bg-amber-950/40 border-l-4 border-amber-500 p-2.5 rounded-r-xl text-slate-200">
+                            <b class="text-amber-200"><i class="fa-solid fa-user-gear mr-1"></i>Vai trò đặc biệt của Con người:</b><br>
+                            Con người <b>không tham gia vào quá trình hình thành đất tự nhiên</b> nhưng làm biến đổi đất mạnh mẽ theo hai hướng: tích cực (cải tạo đất lúa nước, bón phân hữu cơ, trồng rừng) và tiêu cực (phá rừng gây đất bạc màu, xói mòn trơ sỏi đá).
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Nhân tố nào đóng vai trò là nhân tố khởi đầu của quá trình hình thành đất và quyết định tính chất chua hay kiềm của đất?",
+                        opts: [
+                            "Sinh vật.",
+                            "Đá mẹ.",
+                            "Thời gian.",
+                            "Địa hình."
+                        ],
+                        ans: 1,
+                        exp: "SGK trang 46 gạch đầu dòng 1: <b>Đá mẹ</b> là nhân tố khởi đầu của quá trình hình thành đất. Đất hình thành từ đá granit, thạch anh sẽ chua; trên đá gabrô, badan sẽ mang tính kiềm."
+                    },
+                    {
+                        q: "Tại sao ở vùng núi cao và dốc, tầng đất thường mỏng và nghèo chất dinh dưỡng hơn so với vùng đồng bằng bằng phẳng?",
+                        opts: [
+                            "Vì vùng núi cao có quá nhiều cây rừng che phủ.",
+                            "Vì vùng núi cao nhiệt độ thấp (phong hoá chậm) và độ dốc lớn làm nước chảy xói mòn, rửa trôi chất dinh dưỡng.",
+                            "Vì vùng núi cao không có đá mẹ bên dưới.",
+                            "Vì vùng đồng bằng có tuổi địa chất trẻ hơn vùng núi."
+                        ],
+                        ans: 1,
+                        exp: "SGK trang 46 gạch đầu dòng 3: Ở vùng núi cao, nhiệt độ thấp nên quá trình phong hoá diễn ra chậm, đồng thời độ dốc lớn làm nước chảy xói mòn, rửa trôi chất dinh dưỡng $\\to$ <b>tầng đất mỏng</b>."
+                    }
+                ]
+            }
+        };
+
+        // --- THREE.JS SCENE SETUP ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(7, 6, 15);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 4;
+        controls.maxDistance = 42;
+        controls.target.set(0, 1.0, 0);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.78);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+        dirLight.position.set(12, 18, 14);
+        scene.add(dirLight);
+
+        const pointLight = new THREE.PointLight(0xf59e0b, 1.0, 35);
+        pointLight.position.set(-8, 8, 8);
+        scene.add(pointLight);
+
+        // Grid Platform
+        const gridHelper = new THREE.GridHelper(28, 28, 0xd97706, 0x1e293b);
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.25;
+        gridHelper.position.y = -2.8;
+        scene.add(gridHelper);
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let clickableMeshes = [];
+        let activeObjects = [];
+
+        let camTargetPos = null;
+        let ctrlTargetPos = null;
+
+        function createLabelSprite(text, bgColor = 'rgba(18, 22, 31, 0.92)', textColor = '#ffffff', borderColor = '#f59e0b') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 6;
+            const r = 24;
+            ctx.beginPath();
+            ctx.moveTo(10 + r, 10);
+            ctx.lineTo(502 - r, 10);
+            ctx.quadraticCurveTo(502, 10, 502, 10 + r);
+            ctx.lineTo(502, 118 - r);
+            ctx.quadraticCurveTo(502, 118, 502 - r, 118);
+            ctx.lineTo(10 + r, 118);
+            ctx.quadraticCurveTo(10, 118, 10, 118 - r);
+            ctx.lineTo(10, 10 + r);
+            ctx.quadraticCurveTo(10, 10, 10 + r, 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 34px Nunito, sans-serif';
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 256, 64);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(3.8, 0.95, 1);
+            return { sprite, canvas, ctx, texture, borderColor, bgColor, textColor };
+        }
+
+        function clearSceneObjects() {
+            activeObjects.forEach(obj => scene.remove(obj));
+            activeObjects = [];
+            clickableMeshes = [];
+        }
+
+        // --- 3D BUILDER: TRẠM 1 - PHẪU DIỆN ĐẤT & VỎ PHONG HOÁ 3D (HÌNH 14.1 SGK) ---
+        let st1Refs = {};
+
+        function buildStation1Profile() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+            const gap = simState.profile.explodeLayers ? 0.55 : 0.02;
+
+            // 4 Soil Horizons matching Figure 14.1 SGK Trang 45 (Bottom to Top)
+            const horizons = [
+                {
+                    id: 'bedrock',
+                    name: 'Tầng đá gốc (Nằm dưới cùng, chưa bị phong hoá)',
+                    label: '4. Tầng đá gốc',
+                    h: 1.5,
+                    color: 0xfacc15, // Vàng sáng đá gốc trong Hình 14.1
+                    y: -1.8 - gap * 1.5
+                },
+                {
+                    id: 'parent',
+                    name: 'Tầng đá mẹ (Sản phẩm phong hoá thô, thuộc Vỏ phong hoá)',
+                    label: '3. Tầng đá mẹ',
+                    h: 1.4,
+                    color: 0xd97706, // Vàng cam lẫn đá vụn
+                    y: -0.35 - gap * 0.5
+                },
+                {
+                    id: 'illuvial',
+                    name: 'Tầng tích tụ (Nơi tích tụ chất khoáng & sét rửa trôi xuống)',
+                    label: '2. Tầng tích tụ',
+                    h: 1.5,
+                    color: 0x92400e, // Nâu đỏ
+                    y: 1.1 + gap * 0.5
+                },
+                {
+                    id: 'humus',
+                    name: 'Tầng chứa mùn (Trên cùng, giàu chất hữu cơ & rễ cây)',
+                    label: '1. Tầng chứa mùn',
+                    h: 1.2,
+                    color: 0x451a03, // Nâu sẫm giàu mùn
+                    y: 2.45 + gap * 1.5
+                }
+            ];
+
+            const blockW = 4.6;
+            const blockD = 4.6;
+
+            horizons.forEach(hz => {
+                const isSelected = simState.profile.selectedHorizon === hz.id;
+                const mat = new THREE.MeshStandardMaterial({
+                    color: hz.color,
+                    roughness: 0.85,
+                    emissive: isSelected ? hz.color : 0x000000,
+                    emissiveIntensity: isSelected ? 0.35 : 0
+                });
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(blockW, hz.h, blockD), mat);
+                mesh.position.set(0, hz.y, 0);
+                mesh.userData = { partId: hz.id, partName: hz.name };
+                group.add(mesh);
+                clickableMeshes.push(mesh);
+
+                // Decorative rock cobbles inside Parent Rock (Tầng đá mẹ)
+                if (hz.id === 'parent') {
+                    const cobbleMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.7 });
+                    for (let i = 0; i < 12; i++) {
+                        const cob = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), cobbleMat);
+                        const side = i % 2 === 0 ? 1 : -1;
+                        cob.position.set(
+                            (Math.random() - 0.5) * 3.8,
+                            hz.y + (Math.random() - 0.5) * 0.8,
+                            side * (blockD / 2 + 0.02)
+                        );
+                        group.add(cob);
+                    }
+                }
+
+                // Horizon Label on the Left (-X)
+                const lbl = createLabelSprite(hz.label, 'rgba(18,22,31,0.92)', '#ffffff', '#' + hz.color.toString(16).padStart(6, '0'));
+                lbl.sprite.position.set(-4.3, hz.y, 0);
+                lbl.sprite.scale.set(3.2, 0.78, 1);
+                group.add(lbl.sprite);
+            });
+
+            // Green Grass & Plants on Top Surface
+            const topY = 2.45 + gap * 1.5 + 0.6;
+            const grassTurf = new THREE.Mesh(
+                new THREE.BoxGeometry(blockW + 0.05, 0.16, blockD + 0.05),
+                new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 })
+            );
+            grassTurf.position.set(0, topY + 0.08, 0);
+            group.add(grassTurf);
+
+            // Stylized 3D Plants & Trees on Top
+            for (let x = -1.5; x <= 1.5; x += 1.5) {
+                for (let z = -1.2; z <= 1.2; z += 2.4) {
+                    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.8, 8), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+                    stem.position.set(x, topY + 0.5, z);
+                    const leaves = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.95, 12), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+                    leaves.position.set(x, topY + 1.0, z);
+                    group.add(stem, leaves);
+                }
+            }
+
+            // Right Side Brackets comparing "ĐẤT" (Top 2 layers) vs "VỎ PHONG HOÁ" (Top 3 layers) - Hình 14.1 SGK
+            const soilBracket = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 2.7 + gap, 0.14),
+                new THREE.MeshBasicMaterial({ color: 0x22c55e })
+            );
+            soilBracket.position.set(2.8, 1.78 + gap, 0);
+            group.add(soilBracket);
+
+            const soilTag = createLabelSprite('ĐẤT (Tầng mùn + Tích tụ)', 'rgba(20,83,45,0.92)', '#4ade80', '#22c55e');
+            soilTag.sprite.position.set(5.1, 2.1 + gap, 0);
+            soilTag.sprite.scale.set(3.8, 0.82, 1);
+            group.add(soilTag.sprite);
+
+            const crustBracket = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 4.1 + gap * 2, 0.14),
+                new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+            );
+            crustBracket.position.set(3.3, 1.08 + gap * 0.5, 0);
+            group.add(crustBracket);
+
+            const crustTag = createLabelSprite('VỎ PHONG HOÁ (Gồm cả Đá mẹ)', 'rgba(120,53,15,0.92)', '#fbbf24', '#f59e0b');
+            crustTag.sprite.position.set(5.5, 0.6, 0);
+            crustTag.sprite.scale.set(4.1, 0.82, 1);
+            group.add(crustTag.sprite);
+
+            scene.add(group);
+            activeObjects.push(group);
+            st1Refs = { group };
+        }
+
+        // --- 3D BUILDER: TRẠM 2 - MỐI QUAN HỆ KHÍ HẬU & ĐẤT (HÌNH 14.2 SGK) ---
+        let st2Refs = {};
+
+        function buildStation2Climate() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+
+            // 4 Climate Zones across Northern Hemisphere (Left to Right: Nhiệt đới -> Hoang mạc -> Ôn đới -> Cực)
+            const zones = [
+                {
+                    id: 'tropical',
+                    name: 'NHIỆT ĐỚI',
+                    rain: '1.000 - 2.000 mm',
+                    soilThick: 2.3,
+                    treeType: 'jungle',
+                    soilColor: 0x7c2d12,
+                    x: -4.8
+                },
+                {
+                    id: 'desert',
+                    name: 'HOANG MẠC',
+                    rain: '< 250 mm',
+                    soilThick: 0.35,
+                    treeType: 'cactus',
+                    soilColor: 0xfde047,
+                    x: -1.6
+                },
+                {
+                    id: 'temperate',
+                    name: 'ÔN ĐỚI',
+                    rain: '500 - 1.500 mm',
+                    soilThick: 1.55,
+                    treeType: 'deciduous',
+                    soilColor: 0x78350f,
+                    x: 1.6
+                },
+                {
+                    id: 'polar',
+                    name: 'CỰC',
+                    rain: '≤ 250 mm',
+                    soilThick: 0.3,
+                    treeType: 'ice',
+                    soilColor: 0xe2e8f0,
+                    x: 4.8
+                }
+            ];
+
+            const rainDrops = [];
+            const dropGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.35, 6);
+            const dropMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+            zones.forEach(z => {
+                const isSelected = simState.climate.selectedZone === z.id;
+                const colW = 2.9;
+                const colD = 3.8;
+
+                // Parent Rock Base
+                const parentH = 3.2 - z.soilThick;
+                const parentMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(colW, parentH, colD),
+                    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 })
+                );
+                parentMesh.position.set(z.x, -2.2 + parentH / 2, 0);
+                group.add(parentMesh);
+
+                // Soil Layer on Top (Thickness varies strongly with climate!)
+                const soilMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(colW, z.soilThick, colD),
+                    new THREE.MeshStandardMaterial({
+                        color: z.soilColor,
+                        roughness: 0.8,
+                        emissive: isSelected ? 0xf59e0b : 0x000000,
+                        emissiveIntensity: isSelected ? 0.25 : 0
+                    })
+                );
+                const topSurfaceY = -2.2 + parentH + z.soilThick;
+                soilMesh.position.set(z.x, -2.2 + parentH + z.soilThick / 2, 0);
+                soilMesh.userData = { partId: z.id, partName: `Đới ${z.name} (Lượng mưa ${z.rain}/năm)` };
+                group.add(soilMesh);
+                clickableMeshes.push(soilMesh);
+
+                // Biome Vegetation on Surface
+                if (z.treeType === 'jungle') {
+                    for (let i = -0.8; i <= 0.8; i += 0.8) {
+                        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.4, 8), new THREE.MeshStandardMaterial({ color: 0x713f12 }));
+                        trunk.position.set(z.x + i, topSurfaceY + 0.7, 0);
+                        const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16, 16), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+                        canopy.position.set(z.x + i, topSurfaceY + 1.5, 0);
+                        group.add(trunk, canopy);
+                    }
+                    // Rain cloud & drops
+                    const cloud = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 2.2), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+                    cloud.position.set(z.x, 3.8, 0);
+                    group.add(cloud);
+                    for (let d = 0; d < 10; d++) {
+                        const drop = new THREE.Mesh(dropGeo, dropMat);
+                        drop.position.set(z.x + (Math.random() - 0.5) * 2.0, 1.5 + Math.random() * 2.0, (Math.random() - 0.5) * 1.5);
+                        group.add(drop);
+                        rainDrops.push(drop);
+                    }
+                } else if (z.treeType === 'cactus') {
+                    const cactus = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.9, 10), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+                    cactus.position.set(z.x, topSurfaceY + 0.45, 0);
+                    group.add(cactus);
+                } else if (z.treeType === 'deciduous') {
+                    for (let i = -0.6; i <= 0.6; i += 1.2) {
+                        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+                        trunk.position.set(z.x + i, topSurfaceY + 0.55, 0);
+                        const pine = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.5, 12), new THREE.MeshStandardMaterial({ color: 0x166534 }));
+                        pine.position.set(z.x + i, topSurfaceY + 1.4, 0);
+                        group.add(trunk, pine);
+                    }
+                } else {
+                    // Polar snow mound
+                    const snow = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+                    snow.position.set(z.x, topSurfaceY, 0);
+                    group.add(snow);
+                }
+
+                const lbl = createLabelSprite(`${z.name} (${z.rain})`, 'rgba(18,22,31,0.92)', isSelected ? '#fbbf24' : '#ffffff', isSelected ? '#f59e0b' : '#475569');
+                lbl.sprite.position.set(z.x, -2.85, 2.2);
+                lbl.sprite.scale.set(2.8, 0.72, 1);
+                group.add(lbl.sprite);
+            });
+
+            scene.add(group);
+            activeObjects.push(group);
+            st2Refs = { rainDrops };
+        }
+
+        // --- 3D BUILDER: TRẠM 3 - CÁC NHÂN TỐ HÌNH THÀNH ĐẤT (TRANG 46 SGK) ---
+        let st3Refs = {};
+
+        function buildStation3Factors() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+            const sub = simState.factors.subFactor;
+
+            if (sub === 'parentRock') {
+                // Đá mẹ chua (Granit, thạch anh) vs Đá mẹ kiềm (Gabrô, badan)
+                const isAcidic = simState.factors.rockType === 'acidic';
+                const rockColor = isAcidic ? 0xfda4af : 0x334155; // Granit hồng xám sáng vs Badan xám đen
+                const soilColor = isAcidic ? 0xd97706 : 0x7f1d1d; // Đất feralit vàng đỏ chua vs Đất đỏ badan giàu dinh dưỡng
+
+                const rockBase = new THREE.Mesh(
+                    new THREE.BoxGeometry(5.5, 2.0, 4.5),
+                    new THREE.MeshStandardMaterial({ color: rockColor, roughness: 0.85, flatShading: true })
+                );
+                rockBase.position.set(0, -1.2, 0);
+                group.add(rockBase);
+
+                const soilTop = new THREE.Mesh(
+                    new THREE.BoxGeometry(5.5, 1.8, 4.5),
+                    new THREE.MeshStandardMaterial({ color: soilColor, roughness: 0.75 })
+                );
+                soilTop.position.set(0, 0.7, 0);
+                group.add(soilTop);
+
+                const lbl = createLabelSprite(
+                    isAcidic ? 'Đá mẹ Granit/Thạch anh → ĐẤT CHUA' : 'Đá mẹ Gabrô/Badan → ĐẤT KIỀM',
+                    'rgba(18,22,31,0.92)',
+                    isAcidic ? '#fda4af' : '#4ade80',
+                    isAcidic ? '#f43f5e' : '#22c55e'
+                );
+                lbl.sprite.position.set(0, 2.8, 0);
+                lbl.sprite.scale.set(4.8, 0.95, 1);
+                group.add(lbl.sprite);
+
+            } else if (sub === 'topography') {
+                // Địa hình dốc (Núi cao - tầng đất mỏng) vs Bằng phẳng (Đồng bằng - tầng đất dày)
+                const slope = simState.factors.slopeAngle;
+                const rad = slope * (Math.PI / 180);
+
+                const terrainGroup = new THREE.Group();
+                terrainGroup.rotation.z = -rad;
+
+                const rockLayer = new THREE.Mesh(
+                    new THREE.BoxGeometry(8.5, 2.0, 4.5),
+                    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 })
+                );
+                rockLayer.position.y = -0.8;
+                terrainGroup.add(rockLayer);
+
+                // Soil thickness inversely proportional to slope angle!
+                const soilH = Math.max(0.25, 1.8 - (slope / 45) * 1.5);
+                const soilLayer = new THREE.Mesh(
+                    new THREE.BoxGeometry(8.5, soilH, 4.5),
+                    new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 })
+                );
+                soilLayer.position.y = 0.2 + soilH / 2;
+                terrainGroup.add(soilLayer);
+
+                group.add(terrainGroup);
+
+                const lbl = createLabelSprite(
+                    slope > 20 ? `Độ dốc ${slope}° (Núi cao): Xói mòn mạnh → Tầng đất MỎNG` : `Độ dốc ${slope}° (Đồng bằng): Bồi tụ → Tầng đất DÀY`,
+                    'rgba(18,22,31,0.92)',
+                    slope > 20 ? '#fbbf24' : '#4ade80',
+                    slope > 20 ? '#f59e0b' : '#22c55e'
+                );
+                lbl.sprite.position.set(0, 3.6, 0);
+                lbl.sprite.scale.set(5.2, 0.95, 1);
+                group.add(lbl.sprite);
+
+            } else {
+                // Con người: Cải tạo đất lúa nước vs Phá rừng xói mòn trơ sỏi đá
+                const isPos = simState.factors.humanImpact === 'positive';
+                const ground = new THREE.Mesh(
+                    new THREE.BoxGeometry(7.5, 2.2, 4.8),
+                    new THREE.MeshStandardMaterial({ color: isPos ? 0x15803d : 0x78716c, roughness: 0.8 })
+                );
+                ground.position.y = -0.5;
+                group.add(ground);
+
+                if (isPos) {
+                    for (let x = -2.5; x <= 2.5; x += 1.25) {
+                        const crop = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.1, 10), new THREE.MeshStandardMaterial({ color: 0x4ade80 }));
+                        crop.position.set(x, 1.1, 0);
+                        group.add(crop);
+                    }
+                } else {
+                    for (let x = -2.5; x <= 2.5; x += 1.25) {
+                        const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35, 0), new THREE.MeshStandardMaterial({ color: 0xa8a29e }));
+                        stone.position.set(x, 0.75, 0);
+                        group.add(stone);
+                    }
+                }
+
+                const lbl = createLabelSprite(
+                    isPos ? 'Tích cực: Trồng rừng, thau chua rửa mặn, tăng độ phì' : 'Tiêu cực: Phá rừng, canh tác sai → Đất bạc màu, trơ sỏi đá',
+                    'rgba(18,22,31,0.92)',
+                    isPos ? '#4ade80' : '#f87171',
+                    isPos ? '#22c55e' : '#ef4444'
+                );
+                lbl.sprite.position.set(0, 2.8, 0);
+                lbl.sprite.scale.set(5.2, 0.95, 1);
+                group.add(lbl.sprite);
+            }
+
+            scene.add(group);
+            activeObjects.push(group);
+            st3Refs = { group };
+        }
+
+        // --- UI CONTROLS HTML GENERATOR ---
+        function getControlsHTML(station) {
+            if (station === 'profile') {
+                const s = simState.profile;
+                return `
+                    <div class="bg-black/35 p-3 rounded-xl border border-white/10 flex flex-col gap-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-amber-300 font-bold">Chế độ xem phẫu diện:</span>
+                            <button onclick="toggleExplodeLayers()" class="px-3 py-1 rounded-lg font-bold text-xs ${s.explodeLayers ? 'bg-amber-500 text-slate-950 shadow' : 'bg-white/10 text-white hover:bg-white/20'}">
+                                ${s.explodeLayers ? 'ĐANG TÁCH RỜI TẦNG' : 'TÁCH RỜI 4 TẦNG'}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="text-[11px] text-amber-300 font-bold uppercase tracking-wider">Chọn nhanh từng tầng (Hình 14.1):</div>
+                    <div class="grid grid-cols-2 gap-1.5 text-xs font-bold">
+                        <button onclick="focusPart('humus')" class="py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/15 text-left text-amber-200">1. Tầng chứa mùn</button>
+                        <button onclick="focusPart('illuvial')" class="py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/15 text-left text-orange-300">2. Tầng tích tụ</button>
+                        <button onclick="focusPart('parent')" class="py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/15 text-left text-amber-400">3. Tầng đá mẹ</button>
+                        <button onclick="focusPart('bedrock')" class="py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/15 text-left text-yellow-300">4. Tầng đá gốc</button>
+                    </div>
+                `;
+            } else if (station === 'climate') {
+                const sel = simState.climate.selectedZone;
+                return `
+                    <div class="text-[11px] text-sky-300 font-bold uppercase tracking-wider">Chọn Đới Khí Hậu Khảo Sát (Hình 14.2):</div>
+                    <div class="grid grid-cols-2 gap-1.5 text-xs font-bold">
+                        <button onclick="selectClimateZone('tropical')" class="py-2 rounded-lg transition ${sel === 'tropical' ? 'bg-emerald-500 text-slate-950 shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">1. Nhiệt đới</button>
+                        <button onclick="selectClimateZone('desert')" class="py-2 rounded-lg transition ${sel === 'desert' ? 'bg-amber-400 text-slate-950 shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">2. Hoang mạc</button>
+                        <button onclick="selectClimateZone('temperate')" class="py-2 rounded-lg transition ${sel === 'temperate' ? 'bg-sky-500 text-slate-950 shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">3. Ôn đới</button>
+                        <button onclick="selectClimateZone('polar')" class="py-2 rounded-lg transition ${sel === 'polar' ? 'bg-indigo-400 text-slate-950 shadow' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">4. Cực</button>
+                    </div>
+
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-white/10 text-xs text-slate-300 leading-relaxed">
+                        *Nhận xét Hình 14.2: Từ Xích đạo về Cực, tầng đất dày nhất ở <b>đới Nhiệt đới</b> (nóng ẩm, mưa 1.000–2.000 mm/năm) và rất mỏng ở <b>Hoang mạc</b> (khô hạn) và <b>Cực</b> (băng giá).
+                    </div>
+                `;
+            } else {
+                const s = simState.factors;
+                let extra = '';
+                if (s.subFactor === 'parentRock') {
+                    extra = `
+                        <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+                            <button onclick="setRockType('acidic')" class="py-2 rounded-lg transition ${s.rockType === 'acidic' ? 'bg-rose-500 text-white shadow' : 'bg-white/5 text-slate-300'}">Đá Granit (Chua)</button>
+                            <button onclick="setRockType('alkaline')" class="py-2 rounded-lg transition ${s.rockType === 'alkaline' ? 'bg-emerald-500 text-slate-950 shadow' : 'bg-white/5 text-slate-300'}">Đá Badan (Kiềm)</button>
+                        </div>
+                    `;
+                } else if (s.subFactor === 'topography') {
+                    extra = `
+                        <div class="bg-black/35 p-3 rounded-xl border border-white/10 flex flex-col gap-2">
+                            <div class="flex justify-between">
+                                <span class="text-amber-300 font-bold">Độ dốc địa hình:</span>
+                                <span class="font-extrabold text-white">${s.slopeAngle}°</span>
+                            </div>
+                            <input type="range" min="0" max="45" step="5" value="${s.slopeAngle}" oninput="changeSlopeAngle(this.value)">
+                        </div>
+                    `;
+                } else {
+                    extra = `
+                        <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+                            <button onclick="setHumanImpact('positive')" class="py-2 rounded-lg transition ${s.humanImpact === 'positive' ? 'bg-emerald-500 text-slate-950 shadow' : 'bg-white/5 text-slate-300'}">Tích cực (Cải tạo)</button>
+                            <button onclick="setHumanImpact('negative')" class="py-2 rounded-lg transition ${s.humanImpact === 'negative' ? 'bg-rose-500 text-white shadow' : 'bg-white/5 text-slate-300'}">Tiêu cực (Phá rừng)</button>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="grid grid-cols-3 gap-1.5 bg-black/40 p-1.5 rounded-xl border border-white/10 text-xs font-bold mb-1">
+                        <button onclick="setFactorMode('parentRock')" class="py-1.5 rounded-lg transition ${s.subFactor === 'parentRock' ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-white/10'}">Đá mẹ</button>
+                        <button onclick="setFactorMode('topography')" class="py-1.5 rounded-lg transition ${s.subFactor === 'topography' ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-white/10'}">Địa hình</button>
+                        <button onclick="setFactorMode('human')" class="py-1.5 rounded-lg transition ${s.subFactor === 'human' ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-white/10'}">Con người</button>
+                    </div>
+                    ${extra}
+                `;
+            }
+        }
+
+        // --- INTERACTIVE PRACTICE TAB (DRAG & DROP + FILL IN BLANKS) ---
+        function renderPracticeTab() {
+            const cont = document.getElementById('tab-practice');
+            cont.innerHTML = `
+                <!-- Part 1: Drag & Drop -->
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-white/10">
+                    <div class="font-extrabold text-amber-300 text-xs uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-hand-back-fist mr-1"></i> Thử thách 1: Ghép nối Đá Mẹ & Tính Chất Đất (SGK Trang 46)
+                    </div>
+                    <p class="text-[11px] text-slate-300 mb-2.5">Kéo thẻ tính chất đất màu vàng thả vào đúng loại đá mẹ hình thành nên nó:</p>
+                    
+                    <div id="drag-source" class="flex flex-wrap gap-1.5 mb-3 min-h-[36px] p-2 bg-black/40 rounded-lg border border-white/10">
+                        <div draggable="true" ondragstart="onDragChip(event)" id="chip-acid" data-target="slot-acid" class="draggable-chip bg-amber-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-md text-xs shadow">Đất có tính CHUA</div>
+                        <div draggable="true" ondragstart="onDragChip(event)" id="chip-alk" data-target="slot-alk" class="draggable-chip bg-amber-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-md text-xs shadow">Đất mang tính KIỀM</div>
+                    </div>
+
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">1. Đất hình thành trên đá mẹ granit, thạch anh:</div>
+                            <div id="slot-acid" ondragover="onAllowDrop(event)" ondragleave="onLeaveDrop(event)" ondrop="onDropChip(event)" class="drop-slot border-2 border-dashed border-slate-500 rounded-lg flex items-center justify-center text-slate-400 text-[11px]">Thả thẻ vào đây</div>
+                        </div>
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">2. Đất hình thành trên đá mẹ gabrô, badan:</div>
+                            <div id="slot-alk" ondragover="onAllowDrop(event)" ondragleave="onLeaveDrop(event)" ondrop="onDropChip(event)" class="drop-slot border-2 border-dashed border-slate-500 rounded-lg flex items-center justify-center text-slate-400 text-[11px]">Thả thẻ vào đây</div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 mt-3">
+                        <button onclick="checkDragPractice()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold py-1.5 rounded-lg text-xs transition">Kiểm tra Kéo thả</button>
+                        <button onclick="renderPracticeTab()" class="px-3 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs transition">Làm lại</button>
+                    </div>
+                    <div id="drag-result" class="mt-2 text-xs font-bold hidden"></div>
+                </div>
+
+                <!-- Part 2: Fill in the blanks -->
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-white/10">
+                    <div class="font-extrabold text-emerald-300 text-xs uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-pen-to-square mr-1"></i> Thử thách 2: Điền khuyết Kiến Thức Bài 14 (Trang 45-46 SGK)
+                    </div>
+                    <div class="text-xs leading-7 text-slate-200 bg-black/40 p-3 rounded-lg border border-white/10">
+                        • Đặc trưng cơ bản nhất của đất (giúp thực vật sinh trưởng) là 
+                        <input id="fill-1" type="text" placeholder="(1)..." class="w-24 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none">.<br>
+                        • Bất kì loại đất tự nhiên nào trên Trái Đất cũng được hình thành bởi 5 nhân tố: đá mẹ, khí hậu, địa hình, sinh vật và 
+                        <input id="fill-2" type="text" placeholder="(2)..." class="w-24 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none">.<br>
+                        • Thời gian hình thành đất được hiểu là 
+                        <input id="fill-3" type="text" placeholder="(3)..." class="w-24 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none"> của đất.
+                    </div>
+                    <div class="text-[11px] text-slate-400 italic mt-1.5">*Gợi ý: (1) độ phì, (2) thời gian, (3) tuổi</div>
+                    <button onclick="checkFillPractice()" class="w-full mt-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-1.5 rounded-lg text-xs transition">Chấm điểm Điền từ</button>
+                    <div id="fill-result" class="mt-2 text-xs font-bold hidden"></div>
+                </div>
+            `;
+        }
+
+        function onDragChip(ev) { ev.dataTransfer.setData('text/plain', ev.target.id); }
+        function onAllowDrop(ev) { ev.preventDefault(); ev.currentTarget.classList.add('drag-over'); }
+        function onLeaveDrop(ev) { ev.currentTarget.classList.remove('drag-over'); }
+        function onDropChip(ev) {
+            ev.preventDefault();
+            const slot = ev.currentTarget;
+            slot.classList.remove('drag-over');
+            const chipId = ev.dataTransfer.getData('text/plain');
+            const chip = document.getElementById(chipId);
+            if (chip && slot.children.length === 0) {
+                slot.innerHTML = '';
+                slot.appendChild(chip);
+                slot.classList.remove('border-dashed');
+                slot.classList.add('border-solid', 'border-amber-400/60');
+            }
+        }
+        function checkDragPractice() {
+            const chips = ['chip-acid', 'chip-alk'];
+            let rightCount = 0;
+            chips.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.parentElement && el.parentElement.id === el.getAttribute('data-target')) rightCount++;
+            });
+            const res = document.getElementById('drag-result');
+            res.classList.remove('hidden');
+            if (rightCount === 2) {
+                res.className = 'mt-2 text-xs font-bold text-emerald-400';
+                res.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> Xuất sắc! Bạn đã ghép chính xác ảnh hưởng của đá mẹ tới tính chất đất!';
+            } else {
+                res.className = 'mt-2 text-xs font-bold text-rose-400';
+                res.innerHTML = `<i class="fa-solid fa-circle-xmark mr-1"></i> Đúng ${rightCount}/2 ô. Hãy nhấn "Làm lại" để thử lại nhé!`;
+            }
+        }
+        function checkFillPractice() {
+            const v1 = document.getElementById('fill-1').value.trim().toLowerCase();
+            const v2 = document.getElementById('fill-2').value.trim().toLowerCase();
+            const v3 = document.getElementById('fill-3').value.trim().toLowerCase();
+
+            let score = 0;
+            if (v1 === 'độ phì' || v1 === 'do phi') score++;
+            if (v2 === 'thời gian' || v2 === 'thoi gian') score++;
+            if (v3 === 'tuổi' || v3 === 'tuoi') score++;
+
+            const res = document.getElementById('fill-result');
+            res.classList.remove('hidden');
+            if (score === 3) {
+                res.className = 'mt-2 text-xs font-bold text-emerald-400';
+                res.innerHTML = '<i class="fa-solid fa-trophy mr-1"></i> Tuyệt vời! Bạn đã nắm chắc các kiến thức cốt lõi của Bài 14!';
+            } else {
+                res.className = 'mt-2 text-xs font-bold text-amber-300';
+                res.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> Điền đúng ${score}/3 chỗ. Xem gợi ý phía trên để hoàn thiện nhé!`;
+            }
+        }
+
+        // --- STATION SWITCHING & CONTROLS ---
+        function switchStation(station) {
+            currentStation = station;
+            currentQuizIdx = 0;
+
+            document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-${station}`).classList.add('active');
+
+            const data = stationData[station];
+            document.getElementById('controls-container').innerHTML = getControlsHTML(station);
+            document.getElementById('legend-container').innerHTML = data.legend;
+            document.getElementById('tab-theory').innerHTML = data.theory;
+
+            renderQuizQuestion();
+            renderPracticeTab();
+            resetCameraView();
+
+            if (station === 'profile') buildStation1Profile();
+            else if (station === 'climate') buildStation2Climate();
+            else if (station === 'factors') buildStation3Factors();
+        }
+
+        function resetCurrentStation() {
+            if (currentStation === 'profile') {
+                simState.profile = { selectedHorizon: 'all', explodeLayers: false };
+            } else if (currentStation === 'climate') {
+                simState.climate = { selectedZone: 'tropical', rainfallMm: 1600 };
+            } else {
+                simState.factors = { subFactor: 'parentRock', rockType: 'acidic', slopeAngle: 35, humanImpact: 'positive' };
+            }
+            switchStation(currentStation);
+        }
+
+        // Station 1 Controls
+        function toggleExplodeLayers() {
+            simState.profile.explodeLayers = !simState.profile.explodeLayers;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('profile');
+            buildStation1Profile();
+        }
+
+        // Station 2 Controls
+        function selectClimateZone(zoneId) {
+            simState.climate.selectedZone = zoneId;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('climate');
+            buildStation2Climate();
+        }
+
+        // Station 3 Controls
+        function setFactorMode(mode) {
+            simState.factors.subFactor = mode;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('factors');
+            buildStation3Factors();
+        }
+        function setRockType(type) {
+            simState.factors.rockType = type;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('factors');
+            buildStation3Factors();
+        }
+        function changeSlopeAngle(val) {
+            simState.factors.slopeAngle = parseInt(val, 10);
+            document.getElementById('controls-container').innerHTML = getControlsHTML('factors');
+            buildStation3Factors();
+        }
+        function setHumanImpact(imp) {
+            simState.factors.humanImpact = imp;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('factors');
+            buildStation3Factors();
+        }
+
+        // --- QUIZ FUNCTIONS ---
+        function renderQuizQuestion() {
+            const qList = stationData[currentStation].quizzes;
+            const qData = qList[currentQuizIdx];
+
+            document.getElementById('quiz-progress').innerText = `Câu hỏi ${currentQuizIdx + 1}/${qList.length}`;
+            document.getElementById('quiz-question').innerHTML = qData.q;
+
+            let optsHtml = '';
+            qData.opts.forEach((opt, idx) => {
+                const letter = String.fromCharCode(65 + idx);
+                optsHtml += `
+                    <div class="quiz-opt rounded-xl p-2.5 flex items-center gap-2.5 bg-white/5" onclick="checkQuizAnswer(${idx})">
+                        <div class="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center font-bold text-slate-200 shrink-0 text-xs">${letter}</div>
+                        <div class="text-xs leading-snug">${opt}</div>
+                    </div>
+                `;
+            });
+            document.getElementById('quiz-options').innerHTML = optsHtml;
+            document.getElementById('quiz-feedback').classList.add('hidden');
+        }
+
+        function nextQuizQuestion() {
+            const qList = stationData[currentStation].quizzes;
+            currentQuizIdx = (currentQuizIdx + 1) % qList.length;
+            renderQuizQuestion();
+        }
+
+        function checkQuizAnswer(selectedIdx) {
+            const qData = stationData[currentStation].quizzes[currentQuizIdx];
+            const options = document.querySelectorAll('.quiz-opt');
+            const feedback = document.getElementById('quiz-feedback');
+
+            options.forEach(opt => opt.classList.add('locked'));
+            feedback.classList.remove('hidden');
+            feedback.classList.add('flex');
+
+            if (selectedIdx === qData.ans) {
+                options[selectedIdx].classList.add('correct');
+                feedback.className = 'mt-2 p-3.5 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-emerald-950/70 border-emerald-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i> <span class="text-emerald-300">Chính xác!</span>';
+            } else {
+                options[selectedIdx].classList.add('wrong');
+                options[qData.ans].classList.add('correct');
+                feedback.className = 'mt-2 p-3.5 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-rose-950/70 border-rose-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-400"></i> <span class="text-rose-300">Chưa chính xác!</span>';
+            }
+            document.getElementById('feedback-text').innerHTML = qData.exp;
+        }
+
+        // --- CAMERA FOCUS & RAYCASTER PART INSPECTION ---
+        function focusPart(partId, customName = null) {
+            const inspector = document.getElementById('part-inspector');
+            const textEl = document.getElementById('inspector-text');
+            inspector.classList.remove('hidden');
+            inspector.classList.add('flex');
+
+            if (currentStation === 'profile' && ['humus', 'illuvial', 'parent', 'bedrock'].includes(partId)) {
+                simState.profile.selectedHorizon = partId;
+                buildStation1Profile();
+            }
+
+            if (partId === 'humus') {
+                camTargetPos = new THREE.Vector3(4.5, 4.2, 7.2);
+                ctrlTargetPos = new THREE.Vector3(0, 2.5, 0);
+                textEl.innerHTML = `Đang soi: <b>1. Tầng chứa mùn (Giàu chất hữu cơ & rễ cây)</b>`;
+            } else if (partId === 'illuvial') {
+                camTargetPos = new THREE.Vector3(4.5, 2.2, 7.2);
+                ctrlTargetPos = new THREE.Vector3(0, 1.1, 0);
+                textEl.innerHTML = `Đang soi: <b>2. Tầng tích tụ (Khoáng chất & sét tích tụ)</b>`;
+            } else if (partId === 'parent') {
+                camTargetPos = new THREE.Vector3(4.5, 0.5, 7.2);
+                ctrlTargetPos = new THREE.Vector3(0, -0.35, 0);
+                textEl.innerHTML = `Đang soi: <b>3. Tầng đá mẹ (Thuộc vỏ phong hoá)</b>`;
+            } else if (partId === 'bedrock') {
+                camTargetPos = new THREE.Vector3(4.5, -1.2, 7.2);
+                ctrlTargetPos = new THREE.Vector3(0, -1.8, 0);
+                textEl.innerHTML = `Đang soi: <b>4. Tầng đá gốc (Nằm dưới cùng)</b>`;
+            } else {
+                camTargetPos = new THREE.Vector3(0, 4.5, 10.5);
+                ctrlTargetPos = new THREE.Vector3(0, 0.5, 0);
+                textEl.innerHTML = `Đang soi: <b>${customName || 'Mô hình thổ nhưỡng'}</b>`;
+            }
+        }
+
+        function resetCameraView() {
+            camTargetPos = new THREE.Vector3(7, 6, 15);
+            ctrlTargetPos = new THREE.Vector3(0, 0.8, 0);
+            const inspector = document.getElementById('part-inspector');
+            inspector.classList.add('hidden');
+            inspector.classList.remove('flex');
+        }
+
+        let pointerDownPos = { x: 0, y: 0 };
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist > 6) return;
+
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(clickableMeshes, true);
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                if (hit.userData && hit.userData.partId) {
+                    focusPart(hit.userData.partId, hit.userData.partName);
+                }
+            }
+        });
+
+        // --- ANIMATION LOOP ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (camTargetPos && ctrlTargetPos) {
+                camera.position.lerp(camTargetPos, 0.08);
+                controls.target.lerp(ctrlTargetPos, 0.08);
+                if (camera.position.distanceTo(camTargetPos) < 0.08) {
+                    camTargetPos = null;
+                    ctrlTargetPos = null;
+                }
+            }
+
+            // Station 2: Tropical Raindrops Animation
+            if (currentStation === 'climate' && st2Refs.rainDrops) {
+                st2Refs.rainDrops.forEach(d => {
+                    d.position.y -= 0.07;
+                    if (d.position.y < 1.2) {
+                        d.position.y = 3.5;
+                    }
+                });
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function initApp() {
+            switchStation('profile');
+            animate();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

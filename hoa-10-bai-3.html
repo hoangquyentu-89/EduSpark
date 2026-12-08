@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Phòng Thí Nghiệm Hóa Học 10 - Cấu Trúc Lớp Vỏ Electron</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background-color: #030712; color: white; }
+        #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        
+        /* UI Layer Overlay */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; }
+        .pointer-events-auto { pointer-events: auto; }
+        
+        /* Cyber-Chem Glassmorphism */
+        .glass-panel { background: rgba(3, 7, 18, 0.75); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 12px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8); }
+        .glass-btn { transition: all 0.3s ease; background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.4); color: #67e8f9; font-family: 'Inter', sans-serif; }
+        .glass-btn:hover { background: rgba(6, 182, 212, 0.3); border-color: rgba(34, 211, 238, 0.9); transform: translateY(-2px); box-shadow: 0 0 15px rgba(6, 182, 212, 0.4); color: white; }
+        .glass-btn.active { background: rgba(8, 145, 178, 0.6); border-color: #67e8f9; color: white; box-shadow: 0 0 20px rgba(6, 182, 212, 0.6); }
+        
+        /* Custom Slider */
+        input[type=range] { -webkit-appearance: none; background: transparent; width: 100%; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 18px; width: 18px; border-radius: 50%; background: #22d3ee; cursor: pointer; margin-top: -7px; box-shadow: 0 0 15px #22d3ee; transition: transform 0.1s; }
+        input[type=range]::-webkit-slider-thumb:active { transform: scale(1.2); }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: rgba(255,255,255,0.2); border-radius: 2px; }
+        
+        /* Typography for Math/Config */
+        .font-math { font-family: 'JetBrains Mono', monospace; }
+        .config-text sup { font-size: 0.7em; color: #a5b4fc; }
+        
+        /* 3D Labels */
+        #labels-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .label-3d { position: absolute; transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.85); border: 1px solid; padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: 700; text-align: center; white-space: nowrap; transition: opacity 0.2s; opacity: 0; color: white; pointer-events: none; text-shadow: 0 0 5px rgba(255,255,255,0.3); }
+        .label-3d.visible { opacity: 1; }
+        
+        /* Colors for Shells */
+        .color-k { color: #22d3ee; border-color: rgba(34, 211, 238, 0.5); }
+        .color-l { color: #a78bfa; border-color: rgba(167, 139, 250, 0.5); }
+        .color-m { color: #f472b6; border-color: rgba(244, 114, 182, 0.5); }
+        .color-n { color: #facc15; border-color: rgba(250, 204, 21, 0.5); }
+
+        /* Quiz Overlay Panel */
+        #quiz-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 50; display: none; justify-content: center; align-items: center; pointer-events: auto; }
+        .quiz-option { transition: all 0.2s; cursor: pointer; }
+        .quiz-option:hover { background: rgba(6, 182, 212, 0.2); border-color: #22d3ee; }
+        .quiz-option.selected { background: rgba(8, 145, 178, 0.8); border-color: #67e8f9; }
+        .quiz-option.correct { background: rgba(22, 163, 74, 0.8); border-color: #4ade80; }
+        .quiz-option.wrong { background: rgba(220, 38, 38, 0.8); border-color: #f87171; }
+        
+        /* Scrollbar */
+        .scroll-custom::-webkit-scrollbar { height: 6px; width: 6px; }
+        .scroll-custom::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); border-radius: 6px; }
+        .scroll-custom::-webkit-scrollbar-thumb { background: rgba(6, 182, 212, 0.5); border-radius: 6px; }
+        
+        /* Loading Screen */
+        #loader { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #030712; z-index: 99; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.8s; }
+        .spinner { width: 70px; height: 70px; border: 4px solid rgba(34, 211, 238, 0.1); border-radius: 50%; border-top-color: #22d3ee; animation: spin 1.5s linear infinite; box-shadow: 0 0 30px rgba(34, 211, 238, 0.3); }
+        .spinner-inner { width: 40px; height: 40px; border: 4px solid rgba(167, 139, 250, 0.1); border-radius: 50%; border-bottom-color: #a78bfa; animation: spin 1s linear infinite reverse; position: absolute; top: 15px; left: 15px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loader">
+        <div class="relative w-[70px] h-[70px] mb-6">
+            <div class="spinner"></div>
+            <div class="spinner-inner"></div>
+        </div>
+        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-500 tracking-widest">KHỞI TẠO LƯỢNG TỬ...</h2>
+        <p class="text-cyan-200 mt-2 text-sm opacity-70">Xây dựng cấu trúc vỏ Electron Nguyên tử</p>
+    </div>
+
+    <!-- WebGL Canvas -->
+    <div id="webgl-container"></div>
+    <div id="labels-container"></div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer" class="p-4 md:p-6 pb-8">
+        
+        <!-- Top Section -->
+        <div class="flex flex-col md:flex-row justify-between items-start gap-4 pointer-events-none h-full">
+            
+            <!-- Left Panel: Atom Builder -->
+            <div class="glass-panel p-5 w-full md:w-[400px] pointer-events-auto flex flex-col h-auto max-h-[85vh] overflow-y-auto scroll-custom">
+                <div class="flex justify-between items-center mb-4 border-b border-cyan-900 pb-3">
+                    <h1 class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-blue-400">Hóa 10 - Chương 1</h1>
+                    <span class="bg-cyan-900 text-cyan-200 text-xs px-2 py-1 rounded-sm border border-cyan-700 font-math">ATOM.BUILDER</span>
+                </div>
+                
+                <h2 class="text-lg font-bold text-white mb-2">Cấu Trúc Lớp Vỏ Electron</h2>
+                <p class="text-xs text-gray-300 mb-4">Mô phỏng sự phân bố electron vào các lớp và phân lớp theo nguyên lý vững bền Aufbau.</p>
+
+                <!-- Element Selector -->
+                <div class="bg-gray-900 bg-opacity-60 p-4 rounded-xl border border-gray-700 mb-4">
+                    <div class="flex justify-between text-sm font-semibold text-cyan-200 mb-2">
+                        <span>Số hiệu Nguyên tử (Z)</span>
+                        <span class="text-white font-math text-lg" id="val-z">1</span>
+                    </div>
+                    <input type="range" id="slider-z" min="1" max="20" value="1" step="1">
+                    
+                    <div class="mt-4 flex items-center gap-4">
+                        <div class="w-16 h-16 bg-gray-800 border-2 border-cyan-500 rounded-lg flex items-center justify-center relative shadow-[0_0_15px_rgba(6,182,212,0.3)]">
+                            <span class="absolute top-1 left-1 text-[10px] text-gray-400 font-math" id="el-z-display">1</span>
+                            <span class="text-2xl font-bold text-white font-math" id="el-symbol">H</span>
+                        </div>
+                        <div>
+                            <div class="text-xl font-bold text-cyan-300" id="el-name">Hydrogen</div>
+                            <div class="text-xs text-gray-400 mt-1">Phân bố: <span id="el-electrons" class="text-white font-bold">1</span> electron</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Electron Configuration -->
+                <div class="bg-blue-900 bg-opacity-20 p-4 rounded-xl border border-blue-800 mb-4">
+                    <h3 class="text-xs font-bold text-blue-300 uppercase tracking-widest mb-2">Cấu hình Electron</h3>
+                    <div class="font-math text-lg text-white config-text break-words tracking-wide" id="el-config">
+                        1s<sup>1</sup>
+                    </div>
+                </div>
+
+                <!-- Shell Breakdown -->
+                <div class="space-y-2 mt-auto">
+                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 border-b border-gray-700 pb-1">Phân bố theo lớp (n)</h3>
+                    
+                    <div class="flex justify-between items-center bg-gray-800 bg-opacity-50 p-2 rounded border border-gray-700">
+                        <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-cyan-400"></div> <span class="text-sm">Lớp K (n=1)</span></div>
+                        <span class="font-math text-cyan-300 font-bold" id="shell-k">1 e⁻</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-gray-800 bg-opacity-50 p-2 rounded border border-gray-700">
+                        <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-purple-400"></div> <span class="text-sm">Lớp L (n=2)</span></div>
+                        <span class="font-math text-purple-300 font-bold" id="shell-l">0 e⁻</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-gray-800 bg-opacity-50 p-2 rounded border border-gray-700">
+                        <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-pink-400"></div> <span class="text-sm">Lớp M (n=3)</span></div>
+                        <span class="font-math text-pink-300 font-bold" id="shell-m">0 e⁻</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-gray-800 bg-opacity-50 p-2 rounded border border-gray-700">
+                        <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-yellow-400"></div> <span class="text-sm">Lớp N (n=4)</span></div>
+                        <span class="font-math text-yellow-300 font-bold" id="shell-n">0 e⁻</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Right Panel: Rules & Quiz Btn -->
+            <div class="flex flex-col gap-4 w-full md:w-auto pointer-events-none">
+                <div class="glass-panel p-4 pointer-events-auto hidden md:block w-72">
+                    <h3 class="text-xs font-bold text-cyan-400 uppercase tracking-widest mb-3 border-b border-cyan-900 pb-2">Nguyên lý & Quy tắc</h3>
+                    <div class="text-xs text-gray-300 space-y-3 leading-relaxed">
+                        <p><strong class="text-white">Nguyên lý Aufbau:</strong> Electron được điền từ mức năng lượng thấp đến cao (1s → 2s → 2p → 3s → 3p → 4s).</p>
+                        <p><strong class="text-white">Số e tối đa:</strong> Lớp n chứa tối đa $2n^2$ electron. (K: 2, L: 8, M: 18...).</p>
+                        <p><strong class="text-white">Phân lớp:</strong> s tối đa 2e, p tối đa 6e, d tối đa 10e, f tối đa 14e.</p>
+                        <p class="text-[10px] text-cyan-500 italic mt-2">*Mô hình hiện tại hỗ trợ hiển thị 20 nguyên tố đầu tiên.</p>
+                    </div>
+                </div>
+
+                <button id="btn-open-quiz" class="pointer-events-auto w-full md:w-72 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold py-3 px-6 rounded-xl shadow-[0_0_20px_rgba(219,39,119,0.4)] transition transform hover:scale-105">
+                    📝 BÀI TẬP VẬN DỤNG
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Overlay Panel -->
+    <div id="quiz-overlay">
+        <div class="glass-panel p-6 w-full max-w-2xl mx-4 relative max-h-[90vh] overflow-y-auto scroll-custom">
+            <button id="btn-close-quiz" class="absolute top-4 right-4 text-gray-400 hover:text-white text-2xl font-bold leading-none">&times;</button>
+            <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-500 mb-6 border-b border-gray-700 pb-2">📝 BÀI TẬP: LỚP VỎ ELECTRON</h2>
+            
+            <div id="quiz-container" class="space-y-6">
+                <!-- Questions injected via JS -->
+            </div>
+            
+            <div class="mt-6 pt-4 border-t border-gray-700 flex justify-between items-center">
+                <div class="text-lg font-math font-bold">Điểm: <span id="quiz-score" class="text-green-400">0</span> / 5</div>
+                <button id="btn-submit-quiz" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 px-6 rounded-lg transition">Nộp bài</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // (đã khôi phục dòng mã bị chú thích nuốt)
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        // Không gian tối, vi mô
+        scene.fog = new THREE.FogExp2(0x030712, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 15, 30); 
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 10;
+        controls.maxDistance = 60;
+
+        // Lights
+        scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+        const pointLight = new THREE.PointLight(0xffffff, 1, 100);
+        pointLight.position.set(0, 0, 0); // Sáng từ hạt nhân
+        scene.add(pointLight);
+        
+        const dirLight = new THREE.DirectionalLight(0x4a00e0, 0.5); // Ánh sáng tím phụ
+        dirLight.position.set(10, 20, 10);
+        scene.add(dirLight);
+
+        // Core data
+        const activeLabels = [];
+        const clock = new THREE.Clock();
+        const atomGroup = new THREE.Group();
+        scene.add(atomGroup);
+
+        // Tilt the whole atom slightly for better 3D initial view
+        atomGroup.rotation.x = Math.PI / 6;
+
+        // State arrays for animation
+        let electronMeshes = [];
+        let shellGroups = [];
+        let nucleusGroup = new THREE.Group();
+        atomGroup.add(nucleusGroup);
+
+        // Dữ liệu 20 nguyên tố đầu tiên
+        const elementData = [
+            { z: 1, sym: 'H', name: 'Hydrogen' },
+            { z: 2, sym: 'He', name: 'Helium' },
+            { z: 3, sym: 'Li', name: 'Lithium' },
+            { z: 4, sym: 'Be', name: 'Beryllium' },
+            { z: 5, sym: 'B', name: 'Boron' },
+            { z: 6, sym: 'C', name: 'Carbon' },
+            { z: 7, sym: 'N', name: 'Nitrogen' },
+            { z: 8, sym: 'O', name: 'Oxygen' },
+            { z: 9, sym: 'F', name: 'Fluorine' },
+            { z: 10, sym: 'Ne', name: 'Neon' },
+            { z: 11, sym: 'Na', name: 'Sodium' },
+            { z: 12, sym: 'Mg', name: 'Magnesium' },
+            { z: 13, sym: 'Al', name: 'Aluminum' },
+            { z: 14, sym: 'Si', name: 'Silicon' },
+            { z: 15, sym: 'P', name: 'Phosphorus' },
+            { z: 16, sym: 'S', name: 'Sulfur' },
+            { z: 17, sym: 'Cl', name: 'Chlorine' },
+            { z: 18, sym: 'Ar', name: 'Argon' },
+            { z: 19, sym: 'K', name: 'Potassium' },
+            { z: 20, sym: 'Ca', name: 'Calcium' }
+        ];
+
+        const shellColors = [
+            0x22d3ee, // K - Cyan
+            0xa78bfa, // L - Purple
+            0xf472b6, // M - Pink
+            0xfacc15  // N - Yellow
+        ];
+        
+        const shellLabelClasses = ['color-k', 'color-l', 'color-m', 'color-n'];
+        const shellRadii = [3, 6, 9, 12];
+
+        function getElectronConfigHTML(z) {
+            let config = "";
+            let e = z;
+            if(e>0) { let c = Math.min(e, 2); config += `1s<sup>${c}</sup> `; e -= c; }
+            if(e>0) { let c = Math.min(e, 2); config += `2s<sup>${c}</sup> `; e -= c; }
+            if(e>0) { let c = Math.min(e, 6); config += `2p<sup>${c}</sup> `; e -= c; }
+            if(e>0) { let c = Math.min(e, 2); config += `3s<sup>${c}</sup> `; e -= c; }
+            if(e>0) { let c = Math.min(e, 6); config += `3p<sup>${c}</sup> `; e -= c; }
+            if(e>0) { let c = Math.min(e, 2); config += `4s<sup>${c}</sup> `; e -= c; }
+            return config.trim();
+        }
+
+        function createLabel(text, position, parent = scene, extraClass = "") {
+            const el = document.createElement('div');
+            el.className = `label-3d ${extraClass}`;
+            el.innerHTML = text;
+            document.getElementById('labels-container').appendChild(el);
+            const obj = { element: el, pos: position.clone(), parent: parent };
+            activeLabels.push(obj);
+            return obj;
+        }
+
+        function clearLabels() {
+            const container = document.getElementById('labels-container');
+            while(container.firstChild) {
+                container.removeChild(container.firstChild);
+            }
+            activeLabels.length = 0;
+        }
+
+        // (đã khôi phục dòng mã bị chú thích nuốt)
+        function buildAtom(Z) {
+            // 1. Clear old models
+            while(nucleusGroup.children.length > 0){ 
+                nucleusGroup.remove(nucleusGroup.children[0]); 
+            }
+            shellGroups.forEach(g => atomGroup.remove(g));
+            shellGroups = [];
+            electronMeshes = [];
+            clearLabels();
+
+            // 2. Build Nucleus (Cluster of Protons/Neutrons)
+            // Lõi hạt nhân phát sáng cơ bản
+            const coreGeo = new THREE.SphereGeometry(0.8 + Z*0.03, 32, 32);
+            const coreMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff, emissive: 0x4a00e0, emissiveIntensity: 2, roughness: 0.1
+            });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            nucleusGroup.add(core);
+
+            // Sinh ngẫu nhiên các hạt Proton(Đỏ)/Neutron(Xanh) bám quanh lõi
+            const numNucleons = Math.round(Z * 2.1);
+            const nucleonGeo = new THREE.SphereGeometry(0.25, 16, 16);
+            for(let i=0; i<numNucleons; i++) {
+                const isProton = i < Z;
+                const mat = new THREE.MeshStandardMaterial({
+                    color: isProton ? 0xef4444 : 0x3b82f6,
+                    roughness: 0.7
+                });
+                const mesh = new THREE.Mesh(nucleonGeo, mat);
+                
+                // Phân bố cầu
+                const phi = Math.acos( -1 + ( 2 * i ) / numNucleons );
+                const theta = Math.sqrt( numNucleons * Math.PI ) * phi;
+                const r = (0.6 + Z*0.02) + Math.random() * 0.4;
+
+                mesh.position.setFromSphericalCoords(r, phi, theta);
+                nucleusGroup.add(mesh);
+            }
+
+            createLabel(`Hạt nhân<br>Z = ${Z}`, new THREE.Vector3(0, -2, 0), atomGroup);
+
+            // 3. Calculate Electrons per Shell
+            let shells = [0, 0, 0, 0];
+            let e = Z;
+            if(e > 0) { shells[0] = Math.min(e, 2); e -= shells[0]; }
+            if(e > 0) { shells[1] = Math.min(e, 8); e -= shells[1]; }
+            if(e > 0) { shells[2] = Math.min(e, 8); e -= shells[2]; } // Up to Ca (Z=20)
+            if(e > 0) { shells[3] = Math.min(e, 2); e -= shells[3]; }
+
+            // Update UI Shell text
+            document.getElementById('shell-k').innerText = `${shells[0]} e⁻`;
+            document.getElementById('shell-l').innerText = `${shells[1]} e⁻`;
+            document.getElementById('shell-m').innerText = `${shells[2]} e⁻`;
+            document.getElementById('shell-n').innerText = `${shells[3]} e⁻`;
+
+            // 4. Build Shells and Electrons
+            const eGeo = new THREE.SphereGeometry(0.3, 16, 16);
+
+            for(let n=0; n<4; n++) {
+                if(shells[n] === 0) continue;
+
+                const sGroup = new THREE.Group();
+                const radius = shellRadii[n];
+                const color = shellColors[n];
+
+                // Để mô hình nhìn 3D hơn, ta nghiêng nhẹ các lớp vỏ khác nhau
+                if(n===0) { sGroup.rotation.x = 0; }
+                if(n===1) { sGroup.rotation.x = Math.PI / 8; sGroup.rotation.y = Math.PI / 6; }
+                if(n===2) { sGroup.rotation.x = -Math.PI / 8; sGroup.rotation.y = -Math.PI / 6; }
+                if(n===3) { sGroup.rotation.x = Math.PI / 4; sGroup.rotation.y = 0; }
+
+                // Quỹ đạo (Vòng Torus mỏng)
+                const pathGeo = new THREE.TorusGeometry(radius, 0.03, 8, 100);
+                const pathMat = new THREE.MeshBasicMaterial({color: color, transparent: true, opacity: 0.3});
+                const pathMesh = new THREE.Mesh(pathGeo, pathMat);
+                // TorusGeometry mặc định nằm trên mặt phẳng XY, quay 90 độ để nằm trên XZ
+                pathMesh.rotation.x = Math.PI / 2;
+                sGroup.add(pathMesh);
+
+                // Label cho Lớp
+                const shellNames = ['K', 'L', 'M', 'N'];
+                createLabel(`Lớp ${shellNames[n]}`, new THREE.Vector3(radius, 0, 0), sGroup, shellLabelClasses[n]);
+
+                // Electrons
+                const eMat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff, emissive: color, emissiveIntensity: 1.5
+                });
+
+                for(let i=0; i<shells[n]; i++) {
+                    const eMesh = new THREE.Mesh(eGeo, eMat);
+                    
+                    // Phân bố đều ban đầu trên vòng tròn
+                    const angle = (i / shells[n]) * Math.PI * 2;
+                    eMesh.position.set(radius * Math.cos(angle), 0, radius * Math.sin(angle));
+                    
+                    sGroup.add(eMesh);
+                    
+                    // Lưu dữ liệu để animate
+                    electronMeshes.push({
+                        mesh: eMesh,
+                        radius: radius,
+                        angle: angle,
+                        // Tốc độ quay khác nhau cho từng lớp (lớp trong quay nhanh hơn)
+                        speed: (0.015 + Math.random() * 0.005) * (4 - n) * 0.5 
+                    });
+                }
+
+                shellGroups.push(sGroup);
+                atomGroup.add(sGroup);
+            }
+        }
+
+        // Cập nhật giao diện theo nguyên tố đang chọn
+        function updateUI(Z) {
+            const data = elementData[Z-1];
+            document.getElementById('val-z').innerText = Z;
+            document.getElementById('el-z-display').innerText = Z;
+            document.getElementById('el-symbol').innerText = data.sym;
+            document.getElementById('el-name').innerText = data.name;
+            document.getElementById('el-electrons').innerText = Z;
+            
+            document.getElementById('el-config').innerHTML = getElectronConfigHTML(Z);
+
+            // Hiệu ứng scale nhẹ icon
+            const icon = document.getElementById('el-symbol').parentElement;
+            icon.style.transform = 'scale(1.1)';
+            setTimeout(() => icon.style.transform = 'scale(1)', 150);
+
+            // Rebuild 3D Atom
+            buildAtom(Z);
+        }
+
+        document.getElementById('slider-z').addEventListener('input', (e) => {
+            const z = parseInt(e.target.value);
+            updateUI(z);
+        });
+
+        // --- HỆ THỐNG QUIZ ---
+        const quizData = [
+            {
+                q: "Theo nguyên lý Aufbau, electron sẽ được điền vào phân lớp nào đầu tiên?",
+                options: ["Phân lớp 1s", "Phân lớp 2s", "Phân lớp 2p", "Phân lớp 3s"],
+                ans: 0
+            },
+            {
+                q: "Số electron tối đa mà lớp L (n=2) có thể chứa là bao nhiêu?",
+                options: ["2", "8", "18", "32"],
+                ans: 1
+            },
+            {
+                q: "Phân lớp p chứa tối đa bao nhiêu electron?",
+                options: ["2", "6", "10", "14"],
+                ans: 1
+            },
+            {
+                q: "Nguyên tử có Z = 11 (Sodium). Cấu hình electron của nó kết thúc ở phân lớp nào?",
+                options: ["2p", "3s", "3p", "4s"],
+                ans: 1 // 1s2 2s2 2p6 3s1
+            },
+            {
+                q: "Các electron thuộc lớp nào liên kết với hạt nhân chặt chẽ nhất?",
+                options: ["Lớp K (n=1)", "Lớp L (n=2)", "Lớp M (n=3)", "Lớp N (n=4)"],
+                ans: 0
+            }
+        ];
+
+        let userAnswers = new Array(quizData.length).fill(null);
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+            quizData.forEach((item, qIndex) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = "mb-6 bg-gray-900 bg-opacity-70 p-4 rounded-xl border border-gray-700";
+                
+                const qTitle = document.createElement('h3');
+                qTitle.className = "text-lg font-bold mb-3 text-cyan-200";
+                qTitle.innerHTML = `Câu ${qIndex + 1}: ${item.q}`;
+                qDiv.appendChild(qTitle);
+
+                const optsGrid = document.createElement('div');
+                optsGrid.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
+                
+                item.options.forEach((optText, oIndex) => {
+                    const optBtn = document.createElement('div');
+                    optBtn.className = "quiz-option bg-gray-800 border border-gray-600 rounded-lg p-3 text-center";
+                    optBtn.innerHTML = optText;
+                    optBtn.onclick = () => selectOption(qIndex, oIndex, optsGrid);
+                    optsGrid.appendChild(optBtn);
+                });
+                
+                qDiv.appendChild(optsGrid);
+                container.appendChild(qDiv);
+            });
+        }
+
+        function selectOption(qIndex, oIndex, gridEl) {
+            userAnswers[qIndex] = oIndex;
+            Array.from(gridEl.children).forEach((child, idx) => {
+                child.classList.remove('selected');
+                if (idx === oIndex) child.classList.add('selected');
+            });
+        }
+
+        document.getElementById('btn-open-quiz').addEventListener('click', () => {
+            renderQuiz();
+            userAnswers.fill(null);
+            document.getElementById('quiz-score').innerText = "0";
+            document.getElementById('btn-submit-quiz').style.display = 'block';
+            document.getElementById('quiz-overlay').style.display = 'flex';
+        });
+
+        document.getElementById('btn-close-quiz').addEventListener('click', () => {
+            document.getElementById('quiz-overlay').style.display = 'none';
+        });
+
+        document.getElementById('btn-submit-quiz').addEventListener('click', () => {
+            let score = 0;
+            const qDivs = document.getElementById('quiz-container').children;
+            
+            quizData.forEach((item, qIndex) => {
+                const optsGrid = qDivs[qIndex].children[1];
+                const selectedIdx = userAnswers[qIndex];
+                
+                Array.from(optsGrid.children).forEach((child, idx) => {
+                    child.classList.remove('selected', 'correct', 'wrong');
+                    if (idx === item.ans) {
+                        child.classList.add('correct');
+                    } else if (idx === selectedIdx) {
+                        child.classList.add('wrong');
+                    }
+                });
+
+                if (selectedIdx === item.ans) score++;
+            });
+            
+            document.getElementById('quiz-score').innerText = score;
+            document.getElementById('btn-submit-quiz').style.display = 'none';
+        });
+
+        // --- VÒNG LẶP RENDER ---
+        function updateLabels() {
+            const hw = window.innerWidth / 2;
+            const hh = window.innerHeight / 2;
+            
+            activeLabels.forEach(label => {
+                const pos = label.pos.clone();
+                // Nếu label nằm trong nhóm, lấy tọa độ thế giới (world position)
+                if(label.parent && label.parent !== scene) {
+                    label.parent.localToWorld(pos);
+                }
+                
+                pos.project(camera);
+                
+                if (pos.z > 1 || pos.x < -1.2 || pos.x > 1.2 || pos.y < -1.2 || pos.y > 1.2) {
+                    label.element.classList.remove('visible');
+                } else {
+                    label.element.classList.add('visible');
+                    label.element.style.left = (pos.x * hw + hw) + 'px';
+                    label.element.style.top = (-(pos.y * hh) + hh) + 'px';
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            controls.update();
+
+            // Chuyển động của electron trên quỹ đạo
+            electronMeshes.forEach(e => {
+                e.angle -= e.speed; // Dấu âm để xoay theo chiều kim đồng hồ
+                e.mesh.position.x = e.radius * Math.cos(e.angle);
+                e.mesh.position.z = e.radius * Math.sin(e.angle);
+            });
+
+            // Xoay nhẹ lõi hạt nhân tạo cảm giác sống động
+            nucleusGroup.rotation.y += 0.005;
+            nucleusGroup.rotation.x += 0.002;
+
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        // Responsive
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start
+        window.onload = () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 800);
+                
+                updateUI(1); // Mặc định là Hydrogen Z=1
+                animate();
+            }, 1000);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Phòng Thí Nghiệm Địa Lý 10 - Thạch quyển & Kiến tạo mảng</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background-color: #020617; color: white; }
+        #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        
+        /* UI Layer Overlay */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; }
+        .pointer-events-auto { pointer-events: auto; }
+        
+        /* Glassmorphism styling - Earth/Geo Theme */
+        .glass-panel { background: rgba(2, 6, 23, 0.75); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(249, 115, 22, 0.2); border-radius: 12px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8); }
+        .glass-btn { transition: all 0.3s ease; background: rgba(249, 115, 22, 0.1); border: 1px solid rgba(249, 115, 22, 0.4); color: #fdba74; }
+        .glass-btn:hover { background: rgba(249, 115, 22, 0.3); border-color: rgba(251, 146, 60, 0.9); transform: translateY(-2px); box-shadow: 0 0 15px rgba(249, 115, 22, 0.4); color: white; }
+        .glass-btn.active { background: rgba(234, 88, 12, 0.6); border-color: #fdba74; color: white; box-shadow: 0 0 20px rgba(249, 115, 22, 0.6); }
+        
+        /* Custom Input Range (Sliders) */
+        input[type=range] { -webkit-appearance: none; background: transparent; width: 100%; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 18px; width: 18px; border-radius: 50%; background: #fb923c; cursor: pointer; margin-top: -7px; box-shadow: 0 0 10px #fb923c; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: rgba(255,255,255,0.2); border-radius: 2px; }
+        
+        /* 3D Labels */
+        #labels-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .label-3d { position: absolute; transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.85); border: 1px solid rgba(251, 146, 60, 0.3); padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; text-align: center; white-space: nowrap; transition: opacity 0.2s; opacity: 0; color: #f8fafc; pointer-events: none; text-shadow: 0 0 5px rgba(255,255,255,0.3); }
+        .label-3d.visible { opacity: 1; }
+        
+        /* Scrollbar */
+        .scroll-nav::-webkit-scrollbar { height: 6px; }
+        .scroll-nav::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); border-radius: 6px; }
+        .scroll-nav::-webkit-scrollbar-thumb { background: rgba(249, 115, 22, 0.5); border-radius: 6px; }
+        
+        /* Quiz Overlay Panel */
+        #quiz-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 50; display: none; justify-content: center; align-items: center; pointer-events: auto; }
+        .quiz-option { transition: all 0.2s; cursor: pointer; }
+        .quiz-option:hover { background: rgba(249, 115, 22, 0.2); border-color: #fb923c; }
+        .quiz-option.selected { background: rgba(234, 88, 12, 0.8); border-color: #fdba74; }
+        .quiz-option.correct { background: rgba(22, 163, 74, 0.8); border-color: #4ade80; }
+        .quiz-option.wrong { background: rgba(220, 38, 38, 0.8); border-color: #f87171; }
+
+        /* Loading Screen */
+        #loader { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #020617; z-index: 99; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.8s; }
+        .spinner { width: 70px; height: 70px; border: 4px solid rgba(251, 146, 60, 0.1); border-radius: 50%; border-top-color: #fb923c; animation: spin 1.5s linear infinite; box-shadow: 0 0 30px rgba(251, 146, 60, 0.3); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loader">
+        <div class="spinner mb-6"></div>
+        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-red-500 tracking-widest">KIẾN TẠO MẢNG...</h2>
+        <p class="text-orange-200 mt-2 text-sm opacity-70">Khởi tạo Đứt gãy & Sống núi ngầm</p>
+    </div>
+
+    <!-- WebGL Canvas -->
+    <div id="webgl-container"></div>
+    <div id="labels-container"></div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer" class="p-4 md:p-6 pb-8">
+        
+        <div class="flex flex-col md:flex-row justify-between items-start gap-4 pointer-events-none h-full">
+            
+            <!-- Left Info Panel -->
+            <div class="glass-panel p-5 w-full md:w-[420px] pointer-events-auto flex flex-col h-auto max-h-[85vh] overflow-y-auto scroll-nav">
+                <div class="flex justify-between items-center mb-4 border-b border-orange-900 pb-3">
+                    <h1 class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-orange-300 to-red-400">Địa Lý 10 - Bài 6</h1>
+                    <span class="bg-orange-900 text-orange-200 text-xs px-2 py-1 rounded-sm border border-orange-700 font-mono">PLATE.TECTONICS</span>
+                </div>
+                
+                <h2 id="station-title" class="text-lg font-bold text-white mb-2">Đang tải...</h2>
+                <div id="station-desc" class="text-sm text-gray-300 mb-4 leading-relaxed min-h-[80px]">
+                    Vui lòng chờ.
+                </div>
+
+                <!-- Dynamic Controls -->
+                <div id="controls-panel" class="mt-4 pt-4 border-t border-orange-900 hidden">
+                    
+                    <!-- Controls cho Trạm 1: Cấu tạo Thạch quyển -->
+                    <div id="ctrl-st1" class="hidden space-y-4">
+                        <div class="bg-gray-900 bg-opacity-60 p-3 rounded-lg border border-gray-700 text-sm mb-3">
+                            <span class="text-orange-400 font-bold">Thạch quyển =</span> Vỏ Trái Đất + Phần trên cùng của Manti.<br>
+                            <span class="text-red-400 font-bold">Manti mềm (Asthenosphere):</span> Quánh dẻo, nằm dưới Thạch quyển.
+                        </div>
+                        <p class="text-xs text-gray-300 italic">Dùng chuột xoay khối mô hình để quan sát các lớp cắt.</p>
+                    </div>
+
+                    <!-- Controls cho Trạm 2: Tách dãn -->
+                    <div id="ctrl-st2" class="hidden space-y-4">
+                        <p class="text-xs text-gray-300 italic mb-3">Khi 2 mảng tách xa nhau, mác-ma trào lên tạo thành sống núi ngầm (VD: Sống núi giữa Đại Tây Dương).</p>
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-orange-200 mb-2">
+                                <span>Lực tách dãn (Divergence)</span>
+                                <span><span id="val-diverge" class="text-white font-mono font-bold text-orange-400">0 km</span></span>
+                            </div>
+                            <input type="range" id="slider-diverge" min="0" max="100" value="0" step="1">
+                        </div>
+                    </div>
+
+                    <!-- Controls cho Trạm 3: Xô húc -->
+                    <div id="ctrl-st3" class="hidden space-y-4">
+                        <p class="text-xs text-gray-300 italic mb-3">Mảng Đại Dương nặng hơn bị hút chìm dưới Mảng Lục Địa, làm mảng lục địa nhô lên thành núi và gây núi lửa.</p>
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-red-200 mb-2">
+                                <span>Lực xô húc (Convergence)</span>
+                                <span><span id="val-converge" class="text-white font-mono font-bold text-red-400">0 km</span></span>
+                            </div>
+                            <input type="range" id="slider-converge" min="0" max="100" value="0" step="1">
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="mt-auto pt-6">
+                    <button id="btn-open-quiz" class="w-full bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white font-bold py-3 px-6 rounded-xl shadow-[0_0_20px_rgba(239,68,68,0.4)] transition transform hover:scale-105">
+                        📝 BÀI TẬP ÔN TẬP
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Right Legend -->
+            <div class="glass-panel p-4 pointer-events-auto hidden md:block w-64" id="legend-panel">
+                <h3 class="text-xs font-bold text-orange-400 uppercase tracking-widest mb-3 border-b border-orange-900 pb-2">Chú giải Tầng đá</h3>
+                <div class="grid grid-cols-1 gap-3 text-xs font-medium text-gray-200">
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 bg-[#654321]"></div> Vỏ Lục địa (Dày, nhẹ)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 bg-[#1e293b]"></div> Vỏ Đại dương (Mỏng, nặng)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 bg-[#9a3412]"></div> Manti cứng (Thạch quyển)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 bg-[#ea580c] shadow-[0_0_8px_#ea580c]"></div> Manti mềm (Magma)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="w-full pointer-events-auto overflow-x-auto scroll-nav pb-2 mt-auto">
+            <div class="glass-panel p-2 flex gap-2 w-max mx-auto rounded-xl">
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide active" data-target="0">0. Tổng quan</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="1">1. Cấu tạo Thạch quyển</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="2">2. Ranh giới Tách dãn</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="3">3. Ranh giới Xô húc</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Panel -->
+    <div id="quiz-overlay">
+        <div class="glass-panel p-6 w-full max-w-2xl mx-4 relative max-h-[90vh] overflow-y-auto scroll-nav">
+            <button id="btn-close-quiz" class="absolute top-4 right-4 text-gray-400 hover:text-white text-2xl font-bold leading-none">&times;</button>
+            <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-red-500 mb-6 border-b border-gray-700 pb-2">📝 BÀI TẬP: THẠCH QUYỂN & KIẾN TẠO MẢNG</h2>
+            
+            <div id="quiz-container" class="space-y-6">
+                <!-- Questions injected via JS -->
+            </div>
+            
+            <div class="mt-6 pt-4 border-t border-gray-700 flex justify-between items-center">
+                <div class="text-lg font-mono font-bold text-yellow-300">Điểm: <span id="quiz-score" class="text-green-400">0</span> / 5</div>
+                <button id="btn-submit-quiz" class="bg-orange-600 hover:bg-orange-500 text-white font-bold py-2 px-6 rounded-lg transition">Nộp bài</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x020617, 0.008); 
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 10;
+        controls.maxDistance = 250;
+        // Hạn chế lật camera xuống quá thấp để giữ ảo giác mặt đất
+        controls.maxPolarAngle = Math.PI / 1.8;
+
+        // --- Lights ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(20, 50, 20);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        const hemiLight = new THREE.HemisphereLight(0x4477aa, 0x111122, 0.6);
+        scene.add(hemiLight);
+
+        // Core data
+        const activeLabels = [];
+        const stations = []; 
+        let currentStation = 0;
+        const clock = new THREE.Clock();
+
+        // State Machine
+        const state = {
+            st0: { group: null, globe: null },
+            st1: { active: false, group: null },
+            st2: { active: false, leftPlate: null, rightPlate: null, magma: null },
+            st3: { active: false, oceanicPlate: null, continentalPlate: null, mountain: null, particles: [] }
+        };
+
+        function createLabel(text, position, parent = scene, extraClass = "") {
+            const el = document.createElement('div');
+            el.className = `label-3d ${extraClass}`;
+            el.innerHTML = text;
+            document.getElementById('labels-container').appendChild(el);
+            const obj = { element: el, pos: position.clone(), parent: parent };
+            activeLabels.push(obj);
+            return obj;
+        }
+
+        // --- COLORS & MATERIALS ---
+        const matContCrust = new THREE.MeshStandardMaterial({color: 0x654321, roughness: 0.9}); // Nâu lục địa
+        const matOceanCrust = new THREE.MeshStandardMaterial({color: 0x1e293b, roughness: 0.8}); // Đen/Xám đại dương
+        const matLithoMantle = new THREE.MeshStandardMaterial({color: 0x9a3412, roughness: 0.9}); // Đỏ bã trầu (Manti cứng)
+        const matAsthenosphere = new THREE.MeshStandardMaterial({color: 0xea580c, emissive: 0xc2410c, emissiveIntensity: 0.5, roughness: 0.2}); // Cam mác-ma
+        const matWater = new THREE.MeshPhysicalMaterial({color: 0x0284c7, transparent: true, opacity: 0.7, transmission: 0.9, roughness: 0.1}); // Nước biển
+
+        function buildStation0(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            const sliceAngle = Math.PI * 1.5; // Cắt 1 góc 90 độ để lộ bên trong
+            const earthGroup = new THREE.Group();
+
+            // 1. Lõi trong (Inner Core) - Rắn
+            const innerCore = new THREE.Mesh(
+                new THREE.SphereGeometry(2.5, 32, 32),
+                new THREE.MeshStandardMaterial({color: 0xffeda0, emissive: 0xfacc15, emissiveIntensity: 0.5, roughness: 0.2})
+            );
+            earthGroup.add(innerCore);
+
+            // 2. Lõi ngoài (Outer Core) - Lỏng
+            const outerCore = new THREE.Mesh(
+                new THREE.SphereGeometry(4.2, 32, 32, 0, sliceAngle),
+                new THREE.MeshStandardMaterial({color: 0xf97316, side: THREE.DoubleSide, roughness: 0.4})
+            );
+            earthGroup.add(outerCore);
+
+            // 3. Lớp Manti (Mantle) - Quánh dẻo
+            const mantle = new THREE.Mesh(
+                new THREE.SphereGeometry(7.2, 32, 32, 0, sliceAngle),
+                new THREE.MeshStandardMaterial({color: 0xb91c1c, side: THREE.DoubleSide, roughness: 0.8})
+            );
+            earthGroup.add(mantle);
+
+            // 4. Thạch quyển (Lithosphere) / Vỏ (Crust)
+            const crustGeo = new THREE.SphereGeometry(7.5, 64, 64, 0, sliceAngle);
+            
+            // Xử lý tạo địa hình lục địa và ranh giới mảng trên lớp vỏ
+            const posAttr = crustGeo.attributes.position;
+            const colors = [];
+            const colorOcean = new THREE.Color(0x0ea5e9);
+            const colorLand = new THREE.Color(0x22c55e);
+            const colorCrack = new THREE.Color(0xf97316);
+
+            for (let i = 0; i < posAttr.count; i++) {
+                const p = new THREE.Vector3().fromBufferAttribute(posAttr, i);
+                
+                // Thuật toán Noise sinh địa hình Lục địa
+                const noise = Math.sin(p.x * 0.8) * Math.cos(p.y * 0.8) * Math.sin(p.z * 0.8);
+                
+                // Thuật toán Noise sinh các vết nứt (Ranh giới mảng)
+                const crackNoise = Math.abs(Math.sin(p.x * 0.5 + p.y * 0.3) * Math.cos(p.z * 0.6));
+                
+                if (crackNoise < 0.08) { 
+                    // Ranh giới mảng (Rãnh/Vết nứt phát sáng cam)
+                    posAttr.setXYZ(i, p.x * 0.98, p.y * 0.98, p.z * 0.98); // Nứt sâu xuống
+                    colors.push(colorCrack.r, colorCrack.g, colorCrack.b);
+                } else if (noise > 0.0) { 
+                    // Lục địa (Nhô cao, màu xanh lá)
+                    posAttr.setXYZ(i, p.x * 1.02, p.y * 1.02, p.z * 1.02); 
+                    colors.push(colorLand.r, colorLand.g, colorLand.b);
+                } else { 
+                    // Đại dương (Màu xanh dương)
+                    colors.push(colorOcean.r, colorOcean.g, colorOcean.b);
+                }
+            }
+            crustGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            crustGeo.computeVertexNormals();
+
+            // Dùng FlatShading để địa hình trông góc cạnh, rõ mảng khối
+            const crustMat = new THREE.MeshStandardMaterial({
+                vertexColors: true, 
+                side: THREE.DoubleSide, 
+                roughness: 0.7,
+                flatShading: true
+            });
+            const crust = new THREE.Mesh(crustGeo, crustMat);
+            earthGroup.add(crust);
+
+            // Xoay góc lộ mặt cắt ra ngoài hướng về camera
+            earthGroup.rotation.x = Math.PI / 6;
+            earthGroup.rotation.y = -Math.PI / 4;
+
+            group.add(earthGroup);
+            state.st0.globe = earthGroup;
+
+            // Gắn nhãn chỉ thị các lớp
+            createLabel("Lõi trong", new THREE.Vector3(0, -1, 0), earthGroup, "text-yellow-200 text-xs");
+            createLabel("Lõi ngoài", new THREE.Vector3(-2.5, 3.5, -2), earthGroup, "text-orange-300 text-xs");
+            createLabel("Lớp Manti", new THREE.Vector3(-6, 5, -4), earthGroup, "text-red-400 text-xs");
+            createLabel("Thạch quyển<br>(Vỏ + Manti trên)", new THREE.Vector3(-7, 6, -5), earthGroup, "text-blue-300 text-xs");
+            createLabel("Ranh giới mảng", new THREE.Vector3(5, 5, 4), earthGroup, "text-orange-500 text-xs");
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 5, 25)) };
+        }
+
+        function buildStation1(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Cấu trúc 3 lớp: Vỏ, Manti cứng, Manti mềm
+            const w = 15, d = 10;
+            
+            // 1. Manti mềm (Asthenosphere) - Dưới cùng
+            const asth = new THREE.Mesh(new THREE.BoxGeometry(w, 4, d), matAsthenosphere);
+            asth.position.set(0, -2, 0);
+            group.add(asth);
+
+            // 2. Manti cứng (Lithospheric Mantle)
+            const lithoMantle = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), matLithoMantle);
+            lithoMantle.position.set(0, 1.5, 0);
+            group.add(lithoMantle);
+
+            // 3. Vỏ Lục địa (Trái) & Vỏ Đại dương (Phải)
+            // Lục địa dày
+            const contCrust = new THREE.Mesh(new THREE.BoxGeometry(w/2, 2, d), matContCrust);
+            contCrust.position.set(-w/4, 4, 0);
+            group.add(contCrust);
+            
+            // Núi trên lục địa
+            const mount = new THREE.Mesh(new THREE.ConeGeometry(2, 2, 4), matContCrust);
+            mount.position.set(-w/4, 6, 0);
+            group.add(mount);
+
+            // Đại dương mỏng
+            const oceanCrust = new THREE.Mesh(new THREE.BoxGeometry(w/2, 0.8, d), matOceanCrust);
+            oceanCrust.position.set(w/4, 3.4, 0);
+            group.add(oceanCrust);
+            
+            // Nước biển
+            const water = new THREE.Mesh(new THREE.BoxGeometry(w/2, 1.2, d), matWater);
+            water.position.set(w/4, 4.4, 0);
+            group.add(water);
+
+            // --- LABELS ---
+            createLabel("Vỏ Lục địa", new THREE.Vector3(-w/4, 7.5, 0), group);
+            createLabel("Vỏ Đại dương", new THREE.Vector3(w/4, 5.5, 0), group);
+            
+            // Bracket cho Thạch quyển
+            const bracketMat = new THREE.LineBasicMaterial({color: 0xffffff, linewidth: 2});
+            const bracketGeo = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(-w/2 - 0.5, 5, 0),
+                new THREE.Vector3(-w/2 - 1, 5, 0),
+                new THREE.Vector3(-w/2 - 1, 0, 0),
+                new THREE.Vector3(-w/2 - 0.5, 0, 0)
+            ]);
+            const bracket = new THREE.Line(bracketGeo, bracketMat);
+            group.add(bracket);
+            createLabel("<span class='text-yellow-300 font-bold'>THẠCH QUYỂN</span><br>(Vỏ + Manti cứng)", new THREE.Vector3(-w/2 - 3, 2.5, 0), group);
+
+            createLabel("<span class='text-orange-400'>Manti mềm<br>(Quánh dẻo)</span>", new THREE.Vector3(-w/2 - 2, -2, 0), group);
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 6, 25)) };
+        }
+
+        function buildStation2(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            const w = 8, h = 3, d = 10;
+
+            // Manti mềm nền
+            const asth = new THREE.Mesh(new THREE.BoxGeometry(w*3, 4, d), matAsthenosphere);
+            asth.position.set(0, -2, 0);
+            group.add(asth);
+
+            // Hai mảng Đại dương
+            const leftPlateGroup = new THREE.Group();
+            const leftMantle = new THREE.Mesh(new THREE.BoxGeometry(w, 2, d), matLithoMantle); leftMantle.position.y = 1; leftPlateGroup.add(leftMantle);
+            const leftCrust = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, d), matOceanCrust); leftCrust.position.y = 2.4; leftPlateGroup.add(leftCrust);
+            leftPlateGroup.position.set(-w/2, 0, 0);
+            group.add(leftPlateGroup);
+            state.st2.leftPlate = leftPlateGroup;
+
+            const rightPlateGroup = new THREE.Group();
+            const rightMantle = new THREE.Mesh(new THREE.BoxGeometry(w, 2, d), matLithoMantle); rightMantle.position.y = 1; rightPlateGroup.add(rightMantle);
+            const rightCrust = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, d), matOceanCrust); rightCrust.position.y = 2.4; rightPlateGroup.add(rightCrust);
+            rightPlateGroup.position.set(w/2, 0, 0);
+            group.add(rightPlateGroup);
+            state.st2.rightPlate = rightPlateGroup;
+
+            // Magma trào lên (ẩn ban đầu, scaleY = 0)
+            const magmaGeo = new THREE.BoxGeometry(w*2, 3, d);
+            magmaGeo.translate(0, 1.5, 0); // Kéo gốc tọa độ xuống đáy để scale lên
+            const magma = new THREE.Mesh(magmaGeo, new THREE.MeshStandardMaterial({color: 0xff3300, emissive: 0xaa1100, emissiveIntensity: 0.8}));
+            magma.position.set(0, 0, 0);
+            magma.scale.set(0, 1, 1); // Ẩn ban đầu bằng scale X = 0
+            group.add(magma);
+            state.st2.magma = magma;
+
+            // Nước biển bao phủ
+            const water = new THREE.Mesh(new THREE.BoxGeometry(w*3, 3, d), matWater);
+            water.position.set(0, 4.3, 0);
+            group.add(water);
+
+            // Arrows
+            state.st2.arrowL = new THREE.ArrowHelper(new THREE.Vector3(-1,0,0), new THREE.Vector3(-w/2, 4, 0), 3, 0xffffff, 1, 0.8);
+            state.st2.arrowR = new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(w/2, 4, 0), 3, 0xffffff, 1, 0.8);
+            group.add(state.st2.arrowL, state.st2.arrowR);
+
+            createLabel("Ranh giới Tách dãn", new THREE.Vector3(0, 7, 0), group, "text-orange-400 text-lg");
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 8, 25)) };
+        }
+
+        function buildStation3(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            const w = 10, d = 10;
+
+            // Manti mềm nền
+            const asth = new THREE.Mesh(new THREE.BoxGeometry(w*3, 6, d), matAsthenosphere);
+            asth.position.set(0, -3, 0);
+            group.add(asth);
+
+            // Mảng Lục Địa (Phải) - Đứng yên, bị dồn lên
+            const contPlate = new THREE.Group();
+            const contMantle = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), matLithoMantle); contMantle.position.set(w/2, 1.5, 0); contPlate.add(contMantle);
+            const contCrust = new THREE.Mesh(new THREE.BoxGeometry(w, 2, d), matContCrust); contCrust.position.set(w/2, 4, 0); contPlate.add(contCrust);
+            
+            // Núi (Mountain) - Scale Y sẽ tăng khi xô húc
+            const mountGeo = new THREE.ConeGeometry(3, 4, 16);
+            mountGeo.translate(0, 2, 0); // Đưa gốc xuống đáy
+            const mountain = new THREE.Mesh(mountGeo, matContCrust);
+            mountain.position.set(w/2 - 2, 5, 0);
+            contPlate.add(mountain);
+            state.st3.mountain = mountain;
+
+            group.add(contPlate);
+
+            // Mảng Đại Dương (Trái) - Di chuyển và hút chìm
+            const oceanPlate = new THREE.Group();
+            // Gốc tọa độ của mảng đại dương đặt tại mép phải để dễ xoay
+            const oceanMantle = new THREE.Mesh(new THREE.BoxGeometry(w*1.5, 3, d), matLithoMantle); oceanMantle.position.set(-w*0.75, 1.5, 0); oceanPlate.add(oceanMantle);
+            const oceanCrust = new THREE.Mesh(new THREE.BoxGeometry(w*1.5, 1, d), matOceanCrust); oceanCrust.position.set(-w*0.75, 3.5, 0); oceanPlate.add(oceanCrust);
+            
+            oceanPlate.position.set(0, 0, 0); // Mép phải chạm tâm
+            group.add(oceanPlate);
+            state.st3.oceanPlate = oceanPlate;
+
+            // Magma phun trào (Particles)
+            // Sẽ xử lý trong animation loop
+            
+            // Arrow
+            state.st3.arrowHit = new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(-5, 6, 0), 4, 0xffffff, 1, 0.8);
+            group.add(state.st3.arrowHit);
+
+            createLabel("Ranh giới Xô húc", new THREE.Vector3(0, 11, 0), group, "text-red-400 text-lg");
+            state.st3.volcanoLabel = createLabel("<span class='text-orange-500'>Núi lửa phun trào!</span>", new THREE.Vector3(w/2 - 2, 10, 0), group);
+            state.st3.volcanoLabel.element.style.opacity = 0; // Ẩn ban đầu
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 6, 30)) };
+        }
+
+        const infoData = [
+            { 
+                title: "Thuyết Kiến tạo mảng", 
+                desc: "Thạch quyển được chia thành các mảng kiến tạo lớn nhỏ. Các mảng này không đứng yên mà di chuyển chậm chạp trên lớp Manti mềm quánh dẻo.<br>Sự dịch chuyển này tạo ra các hiện tượng địa chất hùng vĩ: Đứt gãy, động đất, núi lửa, tạo núi...",
+                ctrlId: null
+            },
+            { 
+                title: "1. Cấu tạo Thạch quyển", 
+                desc: "Thạch quyển là phần cứng ngoài cùng của Trái Đất, bao gồm <b>Vỏ Trái Đất</b> (Vỏ lục địa dày, Vỏ đại dương mỏng) và <b>Phần trên cùng của lớp Manti</b>.<br>Bên dưới Thạch quyển là lớp <b>Manti mềm</b> (Asthenosphere) có trạng thái quánh dẻo, chứa các dòng đối lưu magma.",
+                ctrlId: "ctrl-st1"
+            },
+            { 
+                title: "2. Ranh giới Tách dãn", 
+                desc: "Khi hai mảng chuyển động <b>ra xa nhau</b>, magma từ dưới sâu trào lên lấp đầy khoảng trống, nguội đi và tạo thành lớp vỏ mới.<br>Dạng địa hình đặc trưng: <b>Sống núi ngầm dưới đại dương</b>, các thung lũng đứt gãy.",
+                ctrlId: "ctrl-st2"
+            },
+            { 
+                title: "3. Ranh giới Xô húc", 
+                desc: "Khi hai mảng chuyển động <b>lại gần nhau</b>. Thường mảng đại dương (nặng hơn) sẽ bị hút chìm dưới mảng lục địa (nhẹ hơn).<br>Hệ quả: Mảng lục địa bị dồn ép nhô lên thành <b>núi uốn nếp đồ sộ</b>, mảng chìm bị nóng chảy tạo magma gây <b>núi lửa phun trào</b>.",
+                ctrlId: "ctrl-st3"
+            }
+        ];
+
+        stations.push( buildStation0(new THREE.Vector3(0,0,0)) ); // 0: Overview
+        stations.push( buildStation1(new THREE.Vector3(-50, 0, 0)) );
+        stations.push( buildStation2(new THREE.Vector3(0, 0, -50)) );
+        stations.push( buildStation3(new THREE.Vector3(50, 0, 0)) );
+
+        function changeStation(index) {
+            currentStation = index;
+            
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.nav-btn[data-target="${index}"]`).classList.add('active');
+            
+            document.getElementById('station-title').innerHTML = infoData[index].title;
+            document.getElementById('station-desc').innerHTML = infoData[index].desc;
+
+            // Hide controls
+            document.getElementById('controls-panel').classList.add('hidden');
+            ['ctrl-st1', 'ctrl-st2', 'ctrl-st3'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            
+            if(infoData[index].ctrlId) {
+                document.getElementById('controls-panel').classList.remove('hidden');
+                document.getElementById(infoData[index].ctrlId).classList.remove('hidden');
+            }
+
+            // Flag activation
+            state.st1.active = (index === 1);
+            state.st2.active = (index === 2);
+            state.st3.active = (index === 3);
+
+            // Camera animation
+            const st = stations[index];
+            new TWEEN.Tween(camera.position)
+                .to({ x: st.camTarget.x, y: st.camTarget.y, z: st.camTarget.z }, 1500)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+                
+            new TWEEN.Tween(controls.target)
+                .to({ x: st.pos.x, y: st.pos.y, z: st.pos.z }, 1500)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => changeStation(parseInt(e.target.dataset.target)));
+        });
+
+        // --- INTERACTIVITY LOGIC ---
+
+        // Trạm 2: Tách dãn (Divergent)
+        document.getElementById('slider-diverge').addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value); // 0 to 100
+            document.getElementById('val-diverge').innerText = val + " km";
+            
+            const gap = (val / 100) * 6; // Max gap is 6 units
+            
+            // Move plates
+            state.st2.leftPlate.position.x = -4 - gap/2;
+            state.st2.rightPlate.position.x = 4 + gap/2;
+
+            // Move arrows
+            state.st2.arrowL.position.x = -4 - gap/2;
+            state.st2.arrowR.position.x = 4 + gap/2;
+
+            // Magma rise (Scale X to fill gap, Scale Y to rise up forming ridge)
+            if (gap > 0) {
+                state.st2.magma.scale.set(gap / 16, 0.2 + (val/100)*1.2, 1); // 16 is double plate width approx
+                state.st2.magma.material.emissiveIntensity = 0.5 + (val/100);
+            } else {
+                state.st2.magma.scale.set(0, 1, 1);
+            }
+        });
+
+        // Trạm 3: Xô húc (Convergent)
+        document.getElementById('slider-converge').addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value); // 0 to 100
+            document.getElementById('val-converge').innerText = val + " km";
+
+            // Ocean plate subducts (moves right and rotates down)
+            const moveX = (val / 100) * 4;
+            const rotZ = -(val / 100) * (Math.PI / 6); // Max 30 degree subduction
+            
+            state.st3.oceanPlate.position.x = moveX;
+            state.st3.oceanPlate.rotation.z = rotZ;
+
+            // Mountain grows
+            state.st3.mountain.scale.set(1, 1 + (val/100)*1.5, 1);
+            state.st3.arrowHit.position.x = -5 + moveX;
+
+            // Volcano erupts if max pressure
+            if (val > 80) {
+                state.st3.volcanoLabel.element.style.opacity = 1;
+                // Add particle logic flag
+                state.st3.erupting = true;
+            } else {
+                state.st3.volcanoLabel.element.style.opacity = 0;
+                state.st3.erupting = false;
+            }
+        });
+
+
+        // --- QUIZ SYSTEM ---
+        const quizData = [
+            {
+                q: "Thạch quyển bao gồm những lớp nào của Trái Đất?",
+                options: ["Chỉ vỏ Trái Đất", "Vỏ Trái Đất và toàn bộ lớp Manti", "Vỏ Trái Đất và phần trên cùng của lớp Manti cứng", "Lớp Manti và Nhân"],
+                ans: 2
+            },
+            {
+                q: "Theo thuyết kiến tạo mảng, thạch quyển được chia thành:",
+                options: ["Các mảng kiến tạo", "Các lục địa lớn", "Các đại dương", "Tầng đá trầm tích"],
+                ans: 0
+            },
+            {
+                q: "Lớp vật chất quánh dẻo nằm ngay dưới thạch quyển, giúp các mảng kiến tạo có thể di chuyển được gọi là:",
+                options: ["Nhân ngoài", "Manti mềm (Asthenosphere)", "Lõi Trái Đất", "Vỏ đại dương"],
+                ans: 1
+            },
+            {
+                q: "Tại ranh giới tách dãn của 2 mảng đại dương (chuyển động ra xa nhau), thường hình thành địa hình nào?",
+                options: ["Vực biển sâu", "Dãy núi uốn nếp", "Sống núi ngầm dưới đáy đại dương", "Đồng bằng phù sa"],
+                ans: 2
+            },
+            {
+                q: "Khi một mảng đại dương xô húc vào một mảng lục địa, hiện tượng nào sau đây sẽ xảy ra?",
+                options: ["Mảng đại dương bị hút chìm xuống dưới, gây núi lửa và tạo dãy núi trên mảng lục địa", "Hai mảng trượt ngang qua nhau sinh đứt gãy", "Cả hai mảng đều trồi lên tạo sống núi ngầm", "Hình thành thung lũng nứt rạn khổng lồ"],
+                ans: 0
+            }
+        ];
+
+        let userAnswers = new Array(quizData.length).fill(null);
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+            quizData.forEach((item, qIndex) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = "mb-6 bg-gray-900 bg-opacity-70 p-4 rounded-xl border border-gray-700";
+                
+                const qTitle = document.createElement('h3');
+                qTitle.className = "text-lg font-bold mb-3 text-orange-300";
+                qTitle.innerHTML = `Câu ${qIndex + 1}: ${item.q}`;
+                qDiv.appendChild(qTitle);
+
+                const optsGrid = document.createElement('div');
+                optsGrid.className = "grid grid-cols-1 gap-2"; // Dọc cho câu dài
+                
+                item.options.forEach((optText, oIndex) => {
+                    const optBtn = document.createElement('div');
+                    optBtn.className = "quiz-option bg-gray-800 border border-gray-600 rounded-lg p-3";
+                    optBtn.innerHTML = optText;
+                    optBtn.onclick = () => selectOption(qIndex, oIndex, optsGrid);
+                    optsGrid.appendChild(optBtn);
+                });
+                
+                qDiv.appendChild(optsGrid);
+                container.appendChild(qDiv);
+            });
+        }
+
+        function selectOption(qIndex, oIndex, gridEl) {
+            userAnswers[qIndex] = oIndex;
+            Array.from(gridEl.children).forEach((child, idx) => {
+                child.classList.remove('selected');
+                if (idx === oIndex) child.classList.add('selected');
+            });
+        }
+
+        document.getElementById('btn-open-quiz').addEventListener('click', () => {
+            renderQuiz();
+            userAnswers.fill(null);
+            document.getElementById('quiz-score').innerText = "0";
+            document.getElementById('btn-submit-quiz').style.display = 'block';
+            document.getElementById('quiz-overlay').style.display = 'flex';
+        });
+
+        document.getElementById('btn-close-quiz').addEventListener('click', () => {
+            document.getElementById('quiz-overlay').style.display = 'none';
+        });
+
+        document.getElementById('btn-submit-quiz').addEventListener('click', () => {
+            let score = 0;
+            const qDivs = document.getElementById('quiz-container').children;
+            
+            quizData.forEach((item, qIndex) => {
+                const optsGrid = qDivs[qIndex].children[1];
+                const selectedIdx = userAnswers[qIndex];
+                
+                Array.from(optsGrid.children).forEach((child, idx) => {
+                    child.classList.remove('selected', 'correct', 'wrong');
+                    if (idx === item.ans) {
+                        child.classList.add('correct');
+                    } else if (idx === selectedIdx) {
+                        child.classList.add('wrong');
+                    }
+                });
+
+                if (selectedIdx === item.ans) score++;
+            });
+            
+            document.getElementById('quiz-score').innerText = score;
+            document.getElementById('btn-submit-quiz').style.display = 'none';
+        });
+
+        // --- RENDER LOOP ---
+        function updateLabels() {
+            const hw = window.innerWidth / 2;
+            const hh = window.innerHeight / 2;
+            
+            activeLabels.forEach(label => {
+                const pos = label.pos.clone();
+                if(label.parent && label.parent !== scene) {
+                    label.parent.localToWorld(pos);
+                }
+                pos.project(camera);
+                
+                if (pos.z > 1 || pos.x < -1.2 || pos.x > 1.2 || pos.y < -1.2 || pos.y > 1.2) {
+                    label.element.classList.remove('visible');
+                } else {
+                    label.element.classList.add('visible');
+                    label.element.style.left = (pos.x * hw + hw) + 'px';
+                    label.element.style.top = (-(pos.y * hh) + hh) + 'px';
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            controls.update();
+
+            const time = clock.getElapsedTime();
+
+            // Trạm 0: Xoay quả địa cầu
+            if(state.st0.globe) {
+                state.st0.globe.rotation.y = time * 0.1;
+                state.st0.globe.rotation.x = Math.sin(time * 0.2) * 0.1;
+            }
+
+            // Trạm 3 Volcano Particles
+            if(state.st3.erupting) {
+                // Spawn particle
+                if(Math.random() > 0.5) {
+                    const p = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), new THREE.MeshBasicMaterial({color: 0xff3300}));
+                    // Tọa độ núi: w/2 - 2, 5 (local contPlate). 
+                    // Cont plate is at x=0
+                    p.position.set(50 + 3 + (Math.random()-0.5), 8, (Math.random()-0.5)); // World pos approx
+                    scene.add(p);
+                    state.st3.particles.push({ mesh: p, vy: 0.1 + Math.random()*0.1, life: 1.0 });
+                }
+            }
+
+            // Update particles
+            for(let i = state.st3.particles.length - 1; i >= 0; i--) {
+                const p = state.st3.particles[i];
+                p.mesh.position.y += p.vy;
+                p.mesh.position.x += (Math.random() - 0.5) * 0.1;
+                p.life -= 0.02;
+                p.mesh.scale.setScalar(p.life);
+                if(p.life <= 0) {
+                    scene.remove(p.mesh);
+                    state.st3.particles.splice(i, 1);
+                }
+            }
+
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Khởi động
+        window.onload = () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 800);
+                
+                changeStation(0); 
+                animate();
+            }, 1000);
+        };
+    </script>
+</body>
+</html>

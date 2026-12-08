@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Địa Lí 10 • Bài 9: Khí Quyển, Các Yếu Tố Khí Hậu (3D Lab)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js 3D Engine & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+        
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at 50% 50%, #0b192c 0%, #020617 100%);
+            color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .glass-panel {
+            background: rgba(11, 20, 38, 0.82);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(56, 189, 248, 0.24);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), inset 0 0 14px rgba(56, 189, 248, 0.08);
+        }
+
+        .menu-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            transition: all 0.25s ease;
+        }
+        .menu-btn:hover {
+            background: rgba(56, 189, 248, 0.14);
+            transform: translateX(4px);
+        }
+        .menu-btn.active {
+            background: linear-gradient(135deg, #0284c7, #0ea5e9);
+            color: white;
+            border-color: #7dd3fc;
+            box-shadow: 0 4px 15px rgba(14, 165, 233, 0.45);
+            font-weight: 800;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -7px;
+            border: 2px solid #fff;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 2px;
+        }
+
+        .quiz-opt {
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .quiz-opt:hover:not(.locked) {
+            background: rgba(56, 189, 248, 0.15);
+            border-color: #38bdf8;
+        }
+        .quiz-opt.correct {
+            background: rgba(34, 197, 94, 0.25) !important;
+            border-color: #4ade80 !important;
+            color: #bbf7d0;
+        }
+        .quiz-opt.wrong {
+            background: rgba(239, 68, 68, 0.25) !important;
+            border-color: #f87171 !important;
+            color: #fecaca;
+        }
+        .locked { pointer-events: none; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.3); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.5); }
+
+        .sidebar-transition {
+            transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .draggable-chip {
+            cursor: grab;
+            transition: all 0.2s;
+        }
+        .draggable-chip:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+        .drop-slot {
+            transition: all 0.25s;
+            min-height: 40px;
+        }
+        .drop-slot.drag-over {
+            background: rgba(56, 189, 248, 0.25);
+            border-color: #38bdf8;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer" class="absolute top-0 left-0 w-full h-full pointer-events-none overflow-hidden z-10 flex flex-col">
+        
+        <!-- Header -->
+        <header class="w-full flex justify-center pt-3 shrink-0 relative z-20 px-4">
+            <div class="glass-panel px-6 py-2 flex items-center gap-3 rounded-full border-t-2 border-t-sky-400 pointer-events-auto shadow-2xl">
+                <i class="fa-solid fa-cloud-sun-rain text-xl text-sky-400 animate-pulse"></i>
+                <h1 class="text-xs sm:text-sm md:text-lg font-extrabold tracking-wider uppercase text-white drop-shadow-md">
+                    Địa Lí 10 • Bài 9: Khí Quyển, Các Yếu Tố Khí Hậu
+                </h1>
+            </div>
+        </header>
+
+        <!-- Left Sidebar: Stations & Interactive Controls -->
+        <aside id="left-sidebar" class="absolute top-16 left-4 bottom-4 w-[340px] max-w-[85vw] sidebar-transition pointer-events-auto flex z-30">
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl p-4 overflow-hidden shadow-2xl relative">
+                
+                <!-- Navigation -->
+                <nav class="flex flex-col gap-1.5 shrink-0 mb-3 border-b border-white/10 pb-3">
+                    <div class="text-[11px] text-sky-300 mb-0.5 uppercase font-extrabold tracking-wider flex items-center justify-between">
+                        <span><i class="fa-solid fa-layer-group mr-1"></i> Trạm Khí Tượng 3D</span>
+                        <span class="text-[10px] text-slate-400">SGK Trang 28-34</span>
+                    </div>
+                    
+                    <button onclick="switchStation('layers')" id="btn-layers" class="menu-btn active rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-globe text-sky-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">1. Các Tầng Khí Quyển</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Hình 9.1: 5 tầng khí quyển & 4 khối khí</div>
+                        </div>
+                    </button>
+
+                    <button onclick="switchStation('temperature')" id="btn-temperature" class="menu-btn rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-mountain-sun text-amber-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">2. Nhiệt Độ & Địa Hình Núi</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Hình 9.3: Giảm 0,6°C/100m & Sườn phơi nắng</div>
+                        </div>
+                    </button>
+
+                    <button onclick="switchStation('windrain')" id="btn-windrain" class="menu-btn rounded-xl px-3 py-2 flex items-center gap-2.5 text-left text-xs md:text-sm">
+                        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-wind text-emerald-400"></i></div>
+                        <div>
+                            <div class="leading-tight font-bold">3. Khí Áp, Gió & Mưa Địa Hình</div>
+                            <div class="text-[10px] text-slate-300/80 font-normal">Hình 9.4-9.6: Đai khí áp, Gió Phơn, Gió biển</div>
+                        </div>
+                    </button>
+                </nav>
+
+                <!-- Dynamic Control Panel -->
+                <div class="flex-1 flex flex-col overflow-y-auto pr-1">
+                    <div class="border-b border-white/15 pb-1.5 mb-2.5 flex items-center justify-between text-sky-300 font-bold text-xs uppercase tracking-wider">
+                        <span><i class="fa-solid fa-sliders mr-1"></i> Bảng Điều Khiển Tham Số</span>
+                        <button onclick="resetCurrentStation()" class="text-[11px] bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded text-slate-200 transition" title="Đặt lại thông số">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>Đặt lại
+                        </button>
+                    </div>
+                    
+                    <div id="controls-container" class="flex flex-col gap-3 text-xs md:text-sm">
+                        <!-- Injected by JS -->
+                    </div>
+
+                    <!-- 3D Legend -->
+                    <div class="mt-auto pt-3">
+                        <div class="text-[11px] text-slate-400 mb-1.5 uppercase font-bold tracking-wider">Chú giải chi tiết 3D</div>
+                        <div id="legend-container" class="bg-black/40 p-2.5 rounded-xl flex flex-col gap-1.5 text-xs border border-white/10">
+                            <!-- Injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Toggle Button Left -->
+            <button onclick="toggleLeft()" id="toggle-left-btn" title="Ẩn/Hiện bảng điều khiển" class="absolute top-1/2 -right-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-r-xl border-l-0 flex items-center justify-center text-white hover:text-sky-300 transition-colors cursor-pointer shadow-[5px_0_15px_rgba(0,0,0,0.5)] hover:bg-white/10 z-0">
+                <i id="icon-left" class="fa-solid fa-chevron-left"></i>
+            </button>
+        </aside>
+
+        <!-- Right Sidebar: Theory, Quiz, Practice -->
+        <aside id="right-sidebar" class="absolute top-16 right-4 bottom-4 w-[385px] max-w-[90vw] sidebar-transition pointer-events-auto flex z-30">
+            
+            <!-- Toggle Button Right -->
+            <button onclick="toggleRight()" id="toggle-right-btn" title="Ẩn/Hiện lý thuyết & bài tập" class="absolute top-1/2 -left-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-l-xl border-r-0 flex items-center justify-center text-white hover:text-sky-300 transition-colors cursor-pointer shadow-[-5px_0_15px_rgba(0,0,0,0.5)] hover:bg-white/10 z-0">
+                <i id="icon-right" class="fa-solid fa-chevron-right"></i>
+            </button>
+
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl overflow-hidden shadow-2xl relative z-10">
+                <!-- Sub-Tabs -->
+                <div class="flex border-b border-white/10 bg-black/40 shrink-0">
+                    <button onclick="switchSubTab('theory')" id="sub-theory" class="flex-1 py-2.5 text-xs font-bold text-sky-400 border-b-2 border-sky-400 flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-book-open"></i> Lý thuyết SGK
+                    </button>
+                    <button onclick="switchSubTab('quiz')" id="sub-quiz" class="flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-circle-check"></i> Trắc nghiệm
+                    </button>
+                    <button onclick="switchSubTab('practice')" id="sub-practice" class="flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-puzzle-piece"></i> Kéo thả & Điền
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 relative">
+                    <!-- Tab 1: Theory -->
+                    <div id="tab-theory" class="text-xs md:text-sm text-slate-200 leading-relaxed flex flex-col gap-3"></div>
+                    
+                    <!-- Tab 2: Multiple Choice Quiz -->
+                    <div id="tab-quiz" class="hidden flex-col gap-3">
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span id="quiz-progress" class="font-bold text-sky-300">Câu hỏi 1/2</span>
+                            <button onclick="nextQuizQuestion()" class="px-2.5 py-1 bg-sky-500/20 hover:bg-sky-500/40 text-sky-200 rounded-lg border border-sky-400/30 transition">
+                                Câu kế tiếp <i class="fa-solid fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                        <div class="bg-indigo-950/60 border border-indigo-400/40 text-indigo-100 p-3.5 rounded-xl text-xs md:text-sm shadow-inner">
+                            <div class="flex items-start gap-2.5">
+                                <i class="fa-solid fa-circle-question mt-0.5 text-sky-400 text-base"></i>
+                                <div id="quiz-question" class="font-semibold leading-relaxed"></div>
+                            </div>
+                        </div>
+                        <div id="quiz-options" class="flex flex-col gap-2"></div>
+                        <div id="quiz-feedback" class="mt-2 p-3.5 rounded-xl hidden flex-col gap-1.5 shadow-lg backdrop-blur-md border border-white/10">
+                            <div id="feedback-title" class="font-bold flex items-center gap-2 text-sm"></div>
+                            <div id="feedback-text" class="text-xs text-slate-200 leading-relaxed"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: Interactive Practice -->
+                    <div id="tab-practice" class="hidden flex-col gap-4 text-xs md:text-sm"></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Bottom Inspector & Navigation Hint -->
+        <div class="mt-auto mb-3 flex flex-col items-center gap-2 pointer-events-none z-20 px-4">
+            <div id="part-inspector" class="glass-panel px-4 py-1.5 rounded-full text-xs text-sky-200 border border-sky-400/40 hidden items-center gap-2 pointer-events-auto shadow-lg">
+                <i class="fa-solid fa-magnifying-glass-plus text-sky-400"></i>
+                <span id="inspector-text">Đang soi: <b>Toàn cảnh</b></span>
+                <button onclick="resetCameraView()" class="ml-2 text-slate-300 hover:text-white underline text-[11px]">Thu nhỏ lại</button>
+            </div>
+            <div class="glass-panel px-5 py-1.5 rounded-full flex items-center gap-3 bg-black/65 shadow-2xl pointer-events-auto border-white/10 text-xs">
+                <i class="fa-solid fa-hand-pointer text-sky-400 animate-bounce"></i>
+                <span class="text-slate-300 font-medium">Nhấp vào chi tiết 3D để zoom cận cảnh • Kéo chuột xoay 360° • Lăn chuột thu phóng</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- SIDEBAR COLLAPSE/EXPAND ---
+        let leftOpen = true;
+        let rightOpen = true;
+
+        function toggleLeft() {
+            leftOpen = !leftOpen;
+            const sidebar = document.getElementById('left-sidebar');
+            const icon = document.getElementById('icon-left');
+            if (leftOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-left';
+            } else {
+                sidebar.style.transform = 'translateX(calc(-100% - 1rem))';
+                icon.className = 'fa-solid fa-chevron-right';
+            }
+        }
+
+        function toggleRight() {
+            rightOpen = !rightOpen;
+            const sidebar = document.getElementById('right-sidebar');
+            const icon = document.getElementById('icon-right');
+            if (rightOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-right';
+            } else {
+                sidebar.style.transform = 'translateX(calc(100% + 1rem))';
+                icon.className = 'fa-solid fa-chevron-left';
+            }
+        }
+
+        function switchSubTab(tab) {
+            const tabs = ['theory', 'quiz', 'practice'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`sub-${t}`);
+                const content = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    btn.className = "flex-1 py-2.5 text-xs font-bold text-sky-400 border-b-2 border-sky-400 flex items-center justify-center gap-1.5 transition-colors";
+                    content.style.display = 'flex';
+                } else {
+                    btn.className = "flex-1 py-2.5 text-xs font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-1.5 transition-colors";
+                    content.style.display = 'none';
+                }
+            });
+        }
+
+        // --- LAB STATE ---
+        let currentStation = 'layers';
+        let currentQuizIdx = 0;
+
+        let simState = {
+            layers: {
+                selectedLayer: 'troposphere', // 'troposphere', 'stratosphere', 'mesosphere', 'thermosphere', 'exosphere'
+                showCutaway: true
+            },
+            temperature: {
+                baseTemp: 30.0,     // Nhiệt độ chân núi (0m)
+                altitude: 1500,     // Độ cao điểm khảo sát (0 - 4000m) - Sa Pa ~1500m, Đà Lạt ~1500m
+                sunSlope: 'south'   // 'south' (Sườn Nam đón nắng góc lớn), 'north' (Sườn Bắc khuất nắng)
+            },
+            windrain: {
+                subMode: 'foehn',   // 'foehn' (Gió Phơn Hình 9.6), 'belts' (Các đai khí áp & gió Hình 9.4), 'breeze' (Gió đất & Gió biển Hình 9.5)
+                baseWindTemp: 22,   // Nhiệt độ chân núi sườn đón gió (Hình 9.6: 22°C)
+                peakHeight: 2500,   // Độ cao đỉnh núi (m)
+                isDayTime: true     // Dùng cho Gió biển (Ngày) / Gió đất (Đêm)
+            }
+        };
+
+        // --- TEXTBOOK DATA (ĐỊA LÍ 10 - BÀI 9 TRANG 28-34) ---
+        const stationData = {
+            layers: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span> Tầng Đối Lưu (0 - 16 km)</span>
+                        <button onclick="selectAtmoLayer('troposphere')" class="text-[11px] text-sky-300 hover:underline">Xem tầng</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-cyan-300 inline-block"></span> Tầng Bình Lưu & Ô-dôn (16 - 50 km)</span>
+                        <button onclick="selectAtmoLayer('stratosphere')" class="text-[11px] text-sky-300 hover:underline">Xem tầng</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-indigo-400 inline-block"></span> Tầng Giữa, Tầng Nhiệt & Khuếch Tán</span>
+                        <button onclick="selectAtmoLayer('thermosphere')" class="text-[11px] text-sky-300 hover:underline">Tầng cao</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-sky-400 font-extrabold text-sm md:text-base uppercase border-b border-sky-400/30 pb-1.5">1. Khái Niệm & Cấu Trúc Khí Quyển (Trang 28)</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-sky-950/40 border-l-4 border-sky-500 p-2.5 rounded-r-xl">
+                            <b class="text-sky-200">Thành phần không khí:</b>
+                            <p class="mt-1">Khí quyển là lớp không khí bao quanh Trái Đất, gồm hỗn hợp các chất khí chủ yếu là <b>Ni-tơ (78,1%)</b>, <b>Ô-xy (20,9%)</b> và các khí khác (ác-gông, các-bo-nic, hơi nước...).</p>
+                        </div>
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-amber-300">5 Tầng của Khí quyển (Hình 9.1):</b>
+                            <ul class="list-disc pl-4 mt-1 space-y-1">
+                                <li><b>Tầng Đối lưu (0 – 16 km):</b> Quan trọng nhất vì tập trung 80% khối lượng không khí, là nơi diễn ra mọi hiện tượng thời tiết (mây, mưa, gió, bão...).</li>
+                                <li><b>Tầng Bình lưu (16 – 50 km):</b> Có <b>lớp ô-dôn</b> ở độ cao 20 – 25 km hấp thụ tia tử ngoại bảo vệ sinh vật.</li>
+                                <li><b>Tầng Giữa (50 – 80 km), Tầng Nhiệt (80 – 800 km) & Tầng Khuếch tán (> 800 km):</b> Không khí rất loãng, có cực quang, vệ tinh bay.</li>
+                            </ul>
+                        </div>
+                        <div class="bg-indigo-950/50 p-2.5 rounded-xl border border-indigo-400/30 text-slate-200">
+                            <b class="text-indigo-300">4 Khối khí chính & Frông:</b><br>
+                            Mỗi bán cầu chia làm 4 khối khí: <b>Cực (A)</b> rất lạnh, <b>Ôn đới (P)</b> lạnh, <b>Chí tuyến (T)</b> rất nóng, <b>Xích đạo (E)</b> nóng ẩm. Mặt tiếp xúc giữa hai khối khí khác tính chất vật lí gọi là <b>Frông</b> (FA, FP).
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Tầng khí quyển nào có vai trò quan trọng nhất đối với tự nhiên và đời sống con người vì là nơi diễn ra hầu hết các hiện tượng thời tiết (mây, mưa, gió, bão)?",
+                        opts: [
+                            "Tầng bình lưu.",
+                            "Tầng đối lưu.",
+                            "Tầng nhiệt.",
+                            "Tầng khuếch tán."
+                        ],
+                        ans: 1,
+                        exp: "SGK trang 28: <b>Tầng đối lưu</b> là tầng quan trọng nhất vì tập trung khoảng 80% khối lượng không khí và gần như toàn bộ hơi nước, liên quan trực tiếp tới các quá trình tự nhiên trên bề mặt Trái Đất."
+                    },
+                    {
+                        q: "Lớp ô-dôn có tác dụng hấp thụ phần lớn bức xạ tử ngoại (UV) của Mặt Trời để bảo vệ sự sống trên Trái Đất nằm tập trung ở tầng nào?",
+                        opts: [
+                            "Tầng đối lưu (0 - 8 km).",
+                            "Tầng bình lưu (độ cao khoảng 20 - 25 km).",
+                            "Tầng giữa (50 - 80 km).",
+                            "Tầng khuếch tán (trên 800 km)."
+                        ],
+                        ans: 1,
+                        exp: "Quan sát Hình 9.1 SGK trang 28: Lớp ô-dôn nằm trong <b>tầng bình lưu</b> ở độ cao khoảng 20 – 25 km."
+                    }
+                ]
+            },
+            temperature: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Sườn phơi nắng (Góc chiếu lớn → Nóng)</span>
+                        <button onclick="focusPart('sunnySlope')" class="text-[11px] text-sky-300 hover:underline"><i class="fa-solid fa-eye"></i> Sườn Nam</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span> Sườn khuất nắng (Góc chiếu nhỏ → Mát)</span>
+                        <button onclick="focusPart('shadySlope')" class="text-[11px] text-sky-300 hover:underline"><i class="fa-solid fa-eye"></i> Sườn Bắc</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-300 inline-block"></span> Trạm đo độ cao (Giảm 0,6°C/100m)</span>
+                        <button onclick="focusPart('mountainPeak')" class="text-[11px] text-sky-300 hover:underline"><i class="fa-solid fa-eye"></i> Đỉnh núi</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-amber-400 font-extrabold text-sm md:text-base uppercase border-b border-amber-400/30 pb-1.5">2. Nhiệt Độ Không Khí (Trang 29-30 SGK)</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-amber-300">a) Phân bố theo vĩ độ (Bảng 9):</b>
+                            <p class="mt-1">Nhiệt độ trung bình năm <b>giảm dần từ Xích đạo về hai cực</b> (tuy nhiên cao nhất ở vĩ độ 20° quanh chí tuyến do ít mây). Biên độ nhiệt năm tăng dần từ Xích đạo về cực.</p>
+                        </div>
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-cyan-300">b) Phân bố theo lục địa và đại dương (Hình 9.2):</b>
+                            <p class="mt-1">Bề mặt đất hấp thụ nhiệt nhanh và toả nhiệt cũng nhanh hơn nước. Do đó, càng vào sâu trong lục địa thì <b>biên độ nhiệt năm càng lớn</b> (ví dụ từ Va-len-ti-a đến Cuốc-xcơ).</p>
+                        </div>
+                        <div class="bg-orange-950/40 border-l-4 border-orange-500 p-2.5 rounded-r-xl">
+                            <b class="text-orange-200">c) Phân bố theo địa hình (Hình 9.3):</b>
+                            <ul class="list-disc pl-4 mt-1 space-y-1">
+                                <li><b>Theo độ cao:</b> Trong tầng đối lưu, trung bình cứ <b>lên cao 100 m nhiệt độ giảm đi 0,6°C</b> (giải thích vì sao Sa Pa, Đà Lạt khí hậu mát mẻ quanh năm).</li>
+                                <li><b>Theo hướng phơi sườn núi:</b> Sườn đón ánh sáng Mặt Trời có góc chiếu lớn nên nhận nhiều nhiệt hơn sườn khuất nắng.</li>
+                            </ul>
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Nhiệm vụ 2 SGK Trang 34: Tại sao vào mùa hè nóng bức ở vùng đồng bằng (nhiệt độ khoảng 35°C), người dân lại rất thích đi du lịch, nghỉ dưỡng ở Sa Pa hoặc Đà Lạt (độ cao khoảng 1.500 m)?",
+                        opts: [
+                            "Vì Sa Pa và Đà Lạt nằm gần biển nên có gió biển thổi mát.",
+                            "Vì trong tầng đối lưu, càng lên cao nhiệt độ càng giảm (trung bình 0,6°C/100m), ở độ cao 1.500m nhiệt độ giảm khoảng 9°C nên rất mát mẻ.",
+                            "Vì ở đó không có ánh sáng Mặt Trời chiếu tới.",
+                            "Vì ở độ cao 1.500m áp suất khí quyển rất lớn."
+                        ],
+                        ans: 1,
+                        exp: "Theo quy luật đai cao (SGK trang 30): Lên cao 100 m nhiệt độ giảm 0,6°C $\\to$ lên cao 1.500 m nhiệt độ giảm $15 \\times 0,6 = 9^\\circ\\text{C}$, khí hậu vô cùng mát mẻ dễ chịu."
+                    },
+                    {
+                        q: "Quan sát Hình 9.2 SGK (dọc vĩ tuyến 52°B từ Va-len-ti-a ven Đại Tây Dương đi sâu vào Cuốc-xcơ trong lục địa), biên độ nhiệt độ năm thay đổi như thế nào?",
+                        opts: [
+                            "Giảm dần từ Tây sang Đông.",
+                            "Tăng dần từ ven đại dương vào sâu trong lục địa.",
+                            "Không thay đổi vì cùng nằm trên một vĩ tuyến.",
+                            "Bằng 0°C ở tất cả các địa điểm."
+                        ],
+                        ans: 1,
+                        exp: "SGK trang 29-30: Càng vào sâu trong lục địa, tính chất lục địa tăng lên làm mùa hạ rất nóng và mùa đông rất lạnh $\\to$ <b>biên độ nhiệt năm tăng dần</b> (từ 9°C ở Va-len-ti-a lên 29°C ở Cuốc-xcơ)."
+                    }
+                ]
+            },
+            windrain: {
+                legend: `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span> Sườn đón gió (Mưa nhiều, giảm 0,6°C/100m)</span>
+                        <button onclick="setWindSubMode('foehn')" class="text-[11px] text-sky-300 hover:underline">Gió Phơn</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Sườn khuất gió (Khô nóng, tăng 1°C/100m)</span>
+                        <button onclick="setWindSubMode('belts')" class="text-[11px] text-sky-300 hover:underline">7 Đai khí áp</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span> Gió đất (Đêm) & Gió biển (Ngày)</span>
+                        <button onclick="setWindSubMode('breeze')" class="text-[11px] text-sky-300 hover:underline">Gió biển</button>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-emerald-400 font-extrabold text-sm md:text-base uppercase border-b border-emerald-400/30 pb-1.5">3 & 4. Khí Áp, Gió & Mưa (Trang 31-34 SGK)</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+                            <b class="text-sky-300">a) Khí áp & Các đới gió chính (Hình 9.4):</b>
+                            <ul class="list-disc pl-4 mt-1 space-y-1">
+                                <li>Khí áp là sức nén của không khí xuống mặt đất (tiêu chuẩn: $760\\text{ mmHg} = 1013\\text{ mb}$). Trên Trái Đất có 7 đai khí áp xen kẽ nhau (Áp thấp Xích đạo, 2 Áp cao cận chí tuyến, 2 Áp thấp ôn đới, 2 Áp cao cực).</li>
+                                <li><b>Gió Mậu dịch (Tín phong):</b> Thổi từ áp cao cận chí tuyến về áp thấp Xích đạo, tính chất khô.</li>
+                                <li><b>Gió Tây ôn đới:</b> Thổi từ áp cao cận chí tuyến về áp thấp ôn đới, độ ẩm cao, gây mưa.</li>
+                            </ul>
+                        </div>
+                        <div class="bg-rose-950/40 border-l-4 border-rose-500 p-2.5 rounded-r-xl">
+                            <b class="text-rose-200">b) Hiệu ứng Gió Phơn vượt núi (Hình 9.6 & Nhiệm vụ 1 Tr.34):</b>
+                            <p class="mt-1">Không khí ẩm gặp núi cao bốc lên, nhiệt độ <b>giảm 0,6°C/100m</b>, hơi nước ngưng tụ gây mưa lớn ở sườn đón gió (Trường Sơn Tây). Khi vượt qua đỉnh sang sườn bên kia (Trường Sơn Đông), không khí nén xuống <b>nhiệt độ tăng 1,0°C/100m</b>, trở thành <b>gió khô nóng</b> ("Bên nắng đốt, bên mưa quây").</p>
+                        </div>
+                    </div>
+                `,
+                quizzes: [
+                    {
+                        q: "Nhiệm vụ 1 SGK Trang 34: Hiện tượng thời tiết trong câu thơ 'Trường Sơn Đông, Trường Sơn Tây / Bên nắng đốt, bên mưa quây' của nhà thơ Thuý Bắc là hệ quả trực tiếp của loại gió nào?",
+                        opts: [
+                            "Gió Đông cực thổi từ vùng cực về.",
+                            "Hiệu ứng Gió Phơn vượt dãy núi Trường Sơn.",
+                            "Gió đất thổi từ đất liền ra biển vào ban đêm.",
+                            "Gió Tây ôn đới thổi quanh năm."
+                        ],
+                        ans: 1,
+                        exp: "Gió mùa Tây Nam mang hơi ẩm từ biển thổi tới gặp dãy Trường Sơn bị chặn lại gây mưa lớn ở sườn Tây ('mưa quây'), vượt sang sườn Đông biến tính thành <b>gió Phơn khô nóng</b> ('nắng đốt')."
+                    },
+                    {
+                        q: "Theo Hình 9.6 SGK trang 33, một luồng không khí ẩm có nhiệt độ 22°C ở chân núi (0 m) vượt qua đỉnh núi cao 2.500 m rồi tràn xuống chân núi bên kia (0 m). Biết sườn đón gió giảm 0,6°C/100m, sườn khuất gió tăng 1°C/100m. Nhiệt độ ở chân núi sườn khuất gió là bao nhiêu?",
+                        opts: [
+                            "22°C",
+                            "7°C",
+                            "32°C",
+                            "15°C"
+                        ],
+                        ans: 2,
+                        exp: "Lên đỉnh 2.500 m nhiệt độ giảm: $25 \\times 0,6 = 15^\\circ\\text{C} \\Rightarrow$ đỉnh núi còn $22 - 15 = 7^\\circ\\text{C}$. Tràn xuống sườn khuất gió 2.500 m nhiệt độ tăng: $25 \\times 1 = 25^\\circ\\text{C} \\Rightarrow$ chân núi bên kia đạt $7 + 25 = 32^\\circ\\text{C}$!"
+                    }
+                ]
+            }
+        };
+
+        // --- THREE.JS SCENE SETUP ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 6, 17);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 4;
+        controls.maxDistance = 45;
+        controls.target.set(0, 1.5, 0);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+        dirLight.position.set(14, 18, 14);
+        scene.add(dirLight);
+
+        const pointLight = new THREE.PointLight(0x38bdf8, 1.1, 35);
+        pointLight.position.set(-8, 8, 8);
+        scene.add(pointLight);
+
+        // Grid Platform
+        const gridHelper = new THREE.GridHelper(30, 30, 0x0284c7, 0x1e293b);
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.25;
+        gridHelper.position.y = -3.8;
+        scene.add(gridHelper);
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let clickableMeshes = [];
+        let activeObjects = [];
+
+        let camTargetPos = null;
+        let ctrlTargetPos = null;
+
+        function createLabelSprite(text, bgColor = 'rgba(11, 20, 38, 0.9)', textColor = '#ffffff', borderColor = '#38bdf8') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 6;
+            const r = 24;
+            ctx.beginPath();
+            ctx.moveTo(10 + r, 10);
+            ctx.lineTo(502 - r, 10);
+            ctx.quadraticCurveTo(502, 10, 502, 10 + r);
+            ctx.lineTo(502, 118 - r);
+            ctx.quadraticCurveTo(502, 118, 502 - r, 118);
+            ctx.lineTo(10 + r, 118);
+            ctx.quadraticCurveTo(10, 118, 10, 118 - r);
+            ctx.lineTo(10, 10 + r);
+            ctx.quadraticCurveTo(10, 10, 10 + r, 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 34px Nunito, sans-serif';
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 256, 64);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(3.8, 0.95, 1);
+            return { sprite, canvas, ctx, texture, borderColor, bgColor, textColor };
+        }
+
+        function updateLabelSprite(labelObj, newText, borderColor = null) {
+            const { canvas, ctx, texture, bgColor, textColor } = labelObj;
+            const bCol = borderColor || labelObj.borderColor;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = bCol;
+            ctx.lineWidth = 6;
+            const r = 24;
+            ctx.beginPath();
+            ctx.moveTo(10 + r, 10);
+            ctx.lineTo(502 - r, 10);
+            ctx.quadraticCurveTo(502, 10, 502, 10 + r);
+            ctx.lineTo(502, 118 - r);
+            ctx.quadraticCurveTo(502, 118, 502 - r, 118);
+            ctx.lineTo(10 + r, 118);
+            ctx.quadraticCurveTo(10, 118, 10, 118 - r);
+            ctx.lineTo(10, 10 + r);
+            ctx.quadraticCurveTo(10, 10, 10 + r, 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 34px Nunito, sans-serif';
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(newText, 256, 64);
+            texture.needsUpdate = true;
+        }
+
+        function clearSceneObjects() {
+            activeObjects.forEach(obj => scene.remove(obj));
+            activeObjects = [];
+            clickableMeshes = [];
+        }
+
+        // --- 3D BUILDER: TRẠM 1 - CẤU TRÚC CÁC TẦNG KHÍ QUYỂN (HÌNH 9.1 SGK) ---
+        let st1Refs = {};
+
+        function buildStation1Layers() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+            group.position.y = 1.0;
+
+            // Core Earth Sphere
+            const earthGeo = new THREE.SphereGeometry(2.2, 40, 40);
+            const earthMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.1 });
+            const earth = new THREE.Mesh(earthGeo, earthMat);
+            group.add(earth);
+
+            // Stylized green land patches on Earth
+            const land1 = new THREE.Mesh(new THREE.SphereGeometry(2.22, 24, 24, 0, 1.4, 0.5, 1.2), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+            group.add(land1);
+
+            const layersConfig = [
+                { id: 'troposphere', name: 'Tầng Đối Lưu (0-16 km)', r: 2.8, color: 0x38bdf8, opacity: 0.35 },
+                { id: 'stratosphere', name: 'Tầng Bình Lưu & Ô-dôn (16-50 km)', r: 3.5, color: 0x22d3ee, opacity: 0.25 },
+                { id: 'mesosphere', name: 'Tầng Giữa (50-80 km)', r: 4.2, color: 0x6366f1, opacity: 0.18 },
+                { id: 'thermosphere', name: 'Tầng Nhiệt (80-800 km)', r: 5.0, color: 0xa855f7, opacity: 0.14 },
+                { id: 'exosphere', name: 'Tầng Khuếch Tán (>800 km)', r: 5.8, color: 0xec4899, opacity: 0.09 }
+            ];
+
+            const shellMeshes = {};
+            layersConfig.forEach(l => {
+                const isSelected = simState.layers.selectedLayer === l.id;
+                // Cutaway hemisphere (phiLength = 1.5 * Math.PI) so students can see inside layers clearly!
+                const shellGeo = new THREE.SphereGeometry(l.r, 36, 36, 0, Math.PI * 1.45, 0, Math.PI);
+                const shellMat = new THREE.MeshPhysicalMaterial({
+                    color: l.color,
+                    transparent: true,
+                    opacity: isSelected ? Math.min(0.65, l.opacity * 2.2) : l.opacity,
+                    roughness: 0.2,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                });
+                const mesh = new THREE.Mesh(shellGeo, shellMat);
+                mesh.rotation.y = -Math.PI * 0.22;
+                mesh.userData = { partId: l.id, partName: l.name };
+                group.add(mesh);
+                clickableMeshes.push(mesh);
+                shellMeshes[l.id] = mesh;
+
+                // Ring edge highlight
+                const ringGeo = new THREE.TorusGeometry(l.r, isSelected ? 0.045 : 0.02, 12, 64);
+                const ringMat = new THREE.MeshBasicMaterial({ color: l.color, transparent: true, opacity: isSelected ? 0.95 : 0.45 });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.rotation.x = Math.PI / 2;
+                group.add(ring);
+            });
+
+            // Ozone Layer Band inside Stratosphere (20-25km)
+            const ozoneRing = new THREE.Mesh(
+                new THREE.TorusGeometry(3.25, 0.09, 16, 64),
+                new THREE.MeshBasicMaterial({ color: 0x34d399 })
+            );
+            ozoneRing.rotation.x = Math.PI / 2;
+            group.add(ozoneRing);
+
+            // Orbiting Satellite in Thermosphere
+            const satGroup = new THREE.Group();
+            const satBody = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.8 }));
+            const satPanel = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.04, 0.3), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+            satGroup.add(satBody, satPanel);
+            satGroup.position.set(4.8, 1.2, 0);
+            group.add(satGroup);
+
+            const titleLbl = createLabelSprite('Hình 9.1: Cấu trúc 5 tầng của Khí quyển', 'rgba(11,20,38,0.9)', '#38bdf8', '#0284c7');
+            titleLbl.sprite.position.set(0, 6.4, 0);
+            group.add(titleLbl.sprite);
+
+            scene.add(group);
+            activeObjects.push(group);
+
+            st1Refs = { group, earth, satGroup, shellMeshes };
+        }
+
+        // --- 3D BUILDER: TRẠM 2 - NHIỆT ĐỘ KHÔNG KHÍ & ĐỊA HÌNH NÚI (HÌNH 9.3 SGK) ---
+        let st2Refs = {};
+
+        function buildStation2Temperature() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+
+            // 3D Asymmetric Mountain Cone (Sườn Nam thoải nhận nhiều nắng, Sườn Bắc dốc khuất nắng)
+            const mountainGeo = new THREE.ConeGeometry(5.5, 5.2, 48);
+            const mountainMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85, flatShading: true });
+            const mountain = new THREE.Mesh(mountainGeo, mountainMat);
+            mountain.position.y = 0.6;
+            mountain.userData = { partId: 'mountainPeak', partName: 'Khối núi địa hình (Lên cao 100m giảm 0,6°C)' };
+            group.add(mountain);
+            clickableMeshes.push(mountain);
+
+            // Snow cap near peak (> 3000m)
+            const snowGeo = new THREE.ConeGeometry(1.45, 1.35, 48);
+            const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+            const snowCap = new THREE.Mesh(snowGeo, snowMat);
+            snowCap.position.y = 2.55;
+            group.add(snowCap);
+
+            // Sunny Slope Highlight (Sườn đón nắng bên phải - Màu đỏ cam bức xạ lớn)
+            const sunnyPatch = new THREE.Mesh(
+                new THREE.ConeGeometry(5.53, 5.22, 48, 1, true, 0, Math.PI),
+                new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+            );
+            sunnyPatch.position.y = 0.6;
+            sunnyPatch.userData = { partId: 'sunnySlope', partName: 'Sườn phơi nắng (Góc chiếu tia sáng Mặt Trời lớn → Nhiệt độ cao)' };
+            group.add(sunnyPatch);
+            clickableMeshes.push(sunnyPatch);
+
+            // Shady Slope Highlight (Sườn khuất nắng bên trái - Màu xanh lạnh)
+            const shadyPatch = new THREE.Mesh(
+                new THREE.ConeGeometry(5.53, 5.22, 48, 1, true, Math.PI, Math.PI),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+            );
+            shadyPatch.position.y = 0.6;
+            shadyPatch.userData = { partId: 'shadySlope', partName: 'Sườn khuất nắng (Góc chiếu nhỏ → Nhiệt độ thấp hơn)' };
+            group.add(shadyPatch);
+            clickableMeshes.push(shadyPatch);
+
+            // Sun Rays coming at an angle from Right (+X, +Y)
+            for (let i = -2; i <= 2; i++) {
+                const rayStart = new THREE.Vector3(6.5 + i * 0.9, 5.8, i * 0.8);
+                const rayDir = new THREE.Vector3(-0.65, -0.75, 0).normalize();
+                const ray = new THREE.ArrowHelper(rayDir, rayStart, 4.5, 0xfde047, 0.5, 0.25);
+                group.add(ray);
+            }
+
+            // Movable Altitude Weather Station Probe along mountain slope
+            const altRatio = simState.temperature.altitude / 4000;
+            const probeY = -2.0 + altRatio * 5.2;
+            const probeR = 5.5 * (1 - altRatio);
+
+            const probeSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.26, 20, 20),
+                new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+            );
+            probeSphere.position.set(probeR + 0.15, probeY, 0);
+            group.add(probeSphere);
+
+            const currTemp = simState.temperature.baseTemp - (simState.temperature.altitude / 100) * 0.6;
+            const tempLabel = createLabelSprite(
+                `Độ cao ${simState.temperature.altitude}m: ${currTemp.toFixed(1)}°C`,
+                'rgba(11,20,38,0.92)',
+                '#fbbf24',
+                '#f59e0b'
+            );
+            tempLabel.sprite.position.set(probeR + 2.5, probeY + 0.6, 0);
+            tempLabel.sprite.scale.set(4.0, 0.9, 1);
+            group.add(tempLabel.sprite);
+
+            scene.add(group);
+            activeObjects.push(group);
+
+            st2Refs = { probeSphere, tempLabel };
+        }
+
+        // --- 3D BUILDER: TRẠM 3 - KHÍ ÁP, GIÓ & MƯA ĐỊA HÌNH (HÌNH 9.4, 9.5, 9.6 SGK) ---
+        let st3Refs = {};
+
+        function buildStation3WindRain() {
+            clearSceneObjects();
+            const group = new THREE.Group();
+            const mode = simState.windrain.subMode;
+
+            if (mode === 'foehn') {
+                // Hình 9.6 SGK: Hiệu ứng Gió Phơn vượt dãy núi (Trường Sơn Tây -> Trường Sơn Đông)
+                const mtnGeo = new THREE.ConeGeometry(5.6, 4.8, 36);
+                mtnGeo.scale(1.3, 1.0, 0.85);
+                const mtnMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85, flatShading: true });
+                const mtn = new THREE.Mesh(mtnGeo, mtnMat);
+                mtn.position.y = 0.4;
+                group.add(mtn);
+
+                // Rain Clouds on Windward Left Side (Sườn đón gió - Trường Sơn Tây)
+                const cloudGroup = new THREE.Group();
+                cloudGroup.position.set(-3.8, 3.2, 0);
+                const cloudMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5 });
+                [[-0.7, 0], [0, 0.3], [0.7, 0]].forEach(pos => {
+                    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 16), cloudMat);
+                    puff.position.set(pos[0], pos[1], 0);
+                    cloudGroup.add(puff);
+                });
+                group.add(cloudGroup);
+
+                // Raindrops falling on Windward Slope
+                const rainDrops = [];
+                const dropGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.45, 8);
+                const dropMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+                for (let i = 0; i < 28; i++) {
+                    const d = new THREE.Mesh(dropGeo, dropMat);
+                    d.position.set(-5.2 + Math.random() * 2.8, 0.2 + Math.random() * 2.8, (Math.random() - 0.5) * 2.0);
+                    group.add(d);
+                    rainDrops.push(d);
+                }
+
+                // Windward Upward Blue Arrows (Giảm 0,6°C / 100m)
+                const upDir = new THREE.Vector3(1.1, 0.85, 0).normalize();
+                const upArr = new THREE.ArrowHelper(upDir, new THREE.Vector3(-6.2, -1.6, 0), 5.8, 0x38bdf8, 0.65, 0.35);
+                group.add(upArr);
+
+                // Leeward Downward Red Arrows (Tăng 1,0°C / 100m - Gió Phơn khô nóng)
+                const downDir = new THREE.Vector3(1.1, -0.85, 0).normalize();
+                const downArr = new THREE.ArrowHelper(downDir, new THREE.Vector3(0.4, 3.0, 0), 5.8, 0xef4444, 0.65, 0.35);
+                group.add(downArr);
+
+                // Temperature Calculation Labels (Hình 9.6 SGK)
+                const tStart = simState.windrain.baseWindTemp;
+                const h = simState.windrain.peakHeight;
+                const tPeak = tStart - (h / 100) * 0.6;
+                const tEnd = tPeak + (h / 100) * 1.0;
+
+                const lblStart = createLabelSprite(`Chân núi đón gió: ${tStart.toFixed(1)}°C`, 'rgba(11,20,38,0.92)', '#38bdf8', '#0284c7');
+                lblStart.sprite.position.set(-5.8, -2.5, 0);
+                lblStart.sprite.scale.set(3.6, 0.85, 1);
+                group.add(lblStart.sprite);
+
+                const lblPeak = createLabelSprite(`Đỉnh (${h}m): ${tPeak.toFixed(1)}°C`, 'rgba(11,20,38,0.92)', '#fde047', '#eab308');
+                lblPeak.sprite.position.set(0, 3.8, 0);
+                lblPeak.sprite.scale.set(3.4, 0.85, 1);
+                group.add(lblPeak.sprite);
+
+                const lblEnd = createLabelSprite(`Chân núi khuất gió: ${tEnd.toFixed(1)}°C`, 'rgba(11,20,38,0.92)', '#f87171', '#ef4444');
+                lblEnd.sprite.position.set(5.8, -2.5, 0);
+                lblEnd.sprite.scale.set(3.8, 0.85, 1);
+                group.add(lblEnd.sprite);
+
+                st3Refs = { rainDrops };
+
+            } else if (mode === 'belts') {
+                // Hình 9.4 SGK: 7 Đai khí áp & 3 Đới gió chính trên Trái Đất
+                const globe = new THREE.Mesh(
+                    new THREE.SphereGeometry(3.5, 48, 48),
+                    new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.5 })
+                );
+                globe.position.y = 1.0;
+                group.add(globe);
+
+                const belts = [
+                    { lat: 0, label: 'Áp thấp Xích đạo (-)', color: 0xef4444 },
+                    { lat: 30, label: 'Áp cao Cận chí tuyến (+)', color: 0x38bdf8 },
+                    { lat: -30, label: 'Áp cao Cận chí tuyến (+)', color: 0x38bdf8 },
+                    { lat: 60, label: 'Áp thấp Ôn đới (-)', color: 0xf59e0b },
+                    { lat: -60, label: 'Áp thấp Ôn đới (-)', color: 0xf59e0b }
+                ];
+                belts.forEach(b => {
+                    const radLat = b.lat * (Math.PI / 180);
+                    const ringR = 3.55 * Math.cos(radLat);
+                    const ringY = 1.0 + 3.55 * Math.sin(radLat);
+
+                    const beltRing = new THREE.Mesh(
+                        new THREE.TorusGeometry(ringR, 0.08, 12, 64),
+                        new THREE.MeshBasicMaterial({ color: b.color })
+                    );
+                    beltRing.rotation.x = Math.PI / 2;
+                    beltRing.position.y = ringY;
+                    group.add(beltRing);
+                });
+
+                // Trade Wind Arrows (Gió Mậu dịch thổi từ 30° về 0°)
+                for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
+                    const startN = new THREE.Vector3(Math.cos(a) * 3.3, 2.7, Math.sin(a) * 3.3);
+                    const dirN = new THREE.Vector3(-Math.sin(a) * 0.5, -0.85, Math.cos(a) * 0.5).normalize();
+                    group.add(new THREE.ArrowHelper(dirN, startN, 1.3, 0xfde047, 0.35, 0.2));
+                }
+
+                const beltTitle = createLabelSprite('Hình 9.4: Các đai khí áp & đới gió chính', 'rgba(11,20,38,0.9)', '#38bdf8', '#0284c7');
+                beltTitle.sprite.position.set(0, 5.4, 0);
+                group.add(beltTitle.sprite);
+
+            } else {
+                // Hình 9.5 SGK: Gió biển (Ban ngày) & Gió đất (Ban đêm)
+                const isDay = simState.windrain.isDayTime;
+
+                // Sea Block (Left -X)
+                const seaMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(6.0, 1.2, 5.0),
+                    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.2 })
+                );
+                seaMesh.position.set(-3.0, -1.5, 0);
+                group.add(seaMesh);
+
+                // Land Block (Right +X)
+                const landMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(6.0, 1.6, 5.0),
+                    new THREE.MeshStandardMaterial({ color: isDay ? 0xd97706 : 0x1e293b, roughness: 0.8 })
+                );
+                landMesh.position.set(3.0, -1.3, 0);
+                group.add(landMesh);
+
+                // Sun or Moon indicator
+                const orbMesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.9, 24, 24),
+                    new THREE.MeshBasicMaterial({ color: isDay ? 0xfde047 : 0xe2e8f0 })
+                );
+                orbMesh.position.set(0, 4.2, -1.5);
+                group.add(orbMesh);
+
+                // Wind Flow Arrows (Day: Sea -> Land; Night: Land -> Sea)
+                const windDir = isDay ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(-1, 0, 0);
+                const startX = isDay ? -3.5 : 3.5;
+                for (let z = -1.5; z <= 1.5; z += 1.5) {
+                    group.add(new THREE.ArrowHelper(windDir, new THREE.Vector3(startX, 0.2, z), 7.0, isDay ? 0x38bdf8 : 0xa78bfa, 0.7, 0.35));
+                }
+
+                const breezeLbl = createLabelSprite(
+                    isDay ? 'Hình 9.5b: GIÓ BIỂN (Ban ngày: Biển → Đất liền)' : 'Hình 9.5a: GIÓ ĐẤT (Ban đêm: Đất liền → Biển)',
+                    'rgba(11,20,38,0.92)',
+                    isDay ? '#38bdf8' : '#c4b5fd',
+                    isDay ? '#0284c7' : '#8b5cf6'
+                );
+                breezeLbl.sprite.position.set(0, 2.2, 0);
+                breezeLbl.sprite.scale.set(4.8, 0.9, 1);
+                group.add(breezeLbl.sprite);
+            }
+
+            scene.add(group);
+            activeObjects.push(group);
+        }
+
+        // --- UI CONTROLS HTML GENERATOR ---
+        function getControlsHTML(station) {
+            if (station === 'layers') {
+                const sel = simState.layers.selectedLayer;
+                const infoMap = {
+                    troposphere: { title: 'Tầng Đối Lưu (0 – 16 km)', desc: 'Tập trung 80% khối lượng không khí, nhiệt độ giảm theo độ cao (0,6°C/100m), diễn ra mây, mưa, gió, bão.' },
+                    stratosphere: { title: 'Tầng Bình Lưu (16 – 50 km)', desc: 'Không khí loãng, chuyển động ngang. Có lớp Ô-dôn (20–25 km) hấp thụ tia tử ngoại bảo vệ sự sống.' },
+                    mesosphere: { title: 'Tầng Giữa (50 – 80 km)', desc: 'Nhiệt độ giảm mạnh theo độ cao xuống tới -70°C đến -80°C; là nơi thiên thạch bốc cháy thành sao băng.' },
+                    thermosphere: { title: 'Tầng Nhiệt (80 – 800 km)', desc: 'Không khí cực loãng, chứa nhiều ion (tầng điện li) phản xạ sóng vô tuyến và xuất hiện cực quang.' },
+                    exosphere: { title: 'Tầng Khuếch Tán (> 800 km)', desc: 'Vùng chuyển tiếp giữa khí quyển Trái Đất và khoảng không vũ trụ, nơi các vệ tinh nhân tạo hoạt động.' }
+                };
+                const curr = infoMap[sel];
+                return `
+                    <div class="text-[11px] text-sky-300 font-bold mb-1 uppercase tracking-wider">Chọn Tầng Khí Quyển Khảo Sát:</div>
+                    <div class="grid grid-cols-1 gap-1.5 text-xs font-bold mb-2">
+                        <button onclick="selectAtmoLayer('troposphere')" class="py-1.5 px-3 rounded-lg text-left transition ${sel === 'troposphere' ? 'bg-sky-500 text-slate-950' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">1. Tầng Đối lưu (0 – 16 km)</button>
+                        <button onclick="selectAtmoLayer('stratosphere')" class="py-1.5 px-3 rounded-lg text-left transition ${sel === 'stratosphere' ? 'bg-cyan-400 text-slate-950' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">2. Tầng Bình lưu & Ô-dôn (16 – 50 km)</button>
+                        <button onclick="selectAtmoLayer('mesosphere')" class="py-1.5 px-3 rounded-lg text-left transition ${sel === 'mesosphere' ? 'bg-indigo-500 text-white' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">3. Tầng Giữa (50 – 80 km)</button>
+                        <button onclick="selectAtmoLayer('thermosphere')" class="py-1.5 px-3 rounded-lg text-left transition ${sel === 'thermosphere' ? 'bg-purple-500 text-white' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">4. Tầng Nhiệt (80 – 800 km)</button>
+                        <button onclick="selectAtmoLayer('exosphere')" class="py-1.5 px-3 rounded-lg text-left transition ${sel === 'exosphere' ? 'bg-pink-500 text-white' : 'bg-white/5 hover:bg-white/10 text-slate-300'}">5. Tầng Khuếch tán (> 800 km)</button>
+                    </div>
+
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-white/10 text-xs space-y-1">
+                        <div class="text-sky-300 font-extrabold">${curr.title}</div>
+                        <p class="text-slate-300 leading-relaxed">${curr.desc}</p>
+                    </div>
+                `;
+            } else if (station === 'temperature') {
+                const s = simState.temperature;
+                const currT = s.baseTemp - (s.altitude / 100) * 0.6;
+                return `
+                    <div class="bg-black/35 p-3 rounded-xl border border-white/10 flex flex-col gap-2.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-amber-300 font-bold">Nhiệt độ chân núi (0m):</span>
+                            <span id="ui-base-temp" class="font-extrabold text-white bg-amber-500/20 px-2 py-0.5 rounded">${s.baseTemp.toFixed(1)} °C</span>
+                        </div>
+                        <input type="range" min="15" max="40" step="1" value="${s.baseTemp}" oninput="changeBaseMountainTemp(this.value)">
+
+                        <div class="flex justify-between items-center mt-1">
+                            <span class="text-sky-300 font-bold">Độ cao điểm đo ($h$):</span>
+                            <span id="ui-alt-val" class="font-extrabold text-white bg-sky-500/20 px-2 py-0.5 rounded">${s.altitude} m</span>
+                        </div>
+                        <input type="range" min="0" max="4000" step="100" value="${s.altitude}" oninput="changeMountainAltitude(this.value)">
+                    </div>
+
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-white/10 space-y-1.5 text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">Mức giảm theo độ cao:</span>
+                            <b class="text-rose-400">-${((s.altitude / 100) * 0.6).toFixed(1)} °C</b>
+                        </div>
+                        <div class="flex justify-between pt-1 border-t border-white/10">
+                            <span class="text-amber-300 font-bold">Nhiệt độ tại độ cao ${s.altitude}m:</span>
+                            <b class="text-white text-sm">${currT.toFixed(1)} °C</b>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const s = simState.windrain;
+                let extraControls = '';
+                if (s.subMode === 'foehn') {
+                    const tPeak = s.baseWindTemp - (s.peakHeight / 100) * 0.6;
+                    const tEnd = tPeak + (s.peakHeight / 100) * 1.0;
+                    extraControls = `
+                        <div class="bg-black/35 p-3 rounded-xl border border-white/10 flex flex-col gap-2">
+                            <div class="flex justify-between items-center">
+                                <span class="text-sky-300 font-bold">Nhiệt độ chân núi đón gió:</span>
+                                <span class="font-extrabold text-white">${s.baseWindTemp} °C</span>
+                            </div>
+                            <input type="range" min="15" max="30" step="1" value="${s.baseWindTemp}" oninput="changeFoehnBaseTemp(this.value)">
+
+                            <div class="flex justify-between items-center mt-1">
+                                <span class="text-amber-300 font-bold">Độ cao đỉnh núi:</span>
+                                <span class="font-extrabold text-white">${s.peakHeight} m</span>
+                            </div>
+                            <input type="range" min="1000" max="3500" step="500" value="${s.peakHeight}" oninput="changeFoehnHeight(this.value)">
+                        </div>
+                        <div class="bg-slate-900/80 p-2.5 rounded-xl border border-white/10 text-xs space-y-1">
+                            <div class="flex justify-between"><span>Đỉnh núi (${s.peakHeight}m):</span><b class="text-amber-300">${tPeak.toFixed(1)} °C</b></div>
+                            <div class="flex justify-between"><span>Chân núi khuất gió (Phơn):</span><b class="text-rose-400">${tEnd.toFixed(1)} °C (Khô nóng)</b></div>
+                        </div>
+                    `;
+                } else if (s.subMode === 'breeze') {
+                    extraControls = `
+                        <button onclick="toggleBreezeDayNight()" class="w-full py-2.5 px-3 bg-gradient-to-r from-sky-500 to-indigo-500 hover:opacity-90 text-white font-black rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-lg">
+                            <i class="fa-solid ${s.isDayTime ? 'fa-sun' : 'fa-moon'}"></i>
+                            <span>${s.isDayTime ? 'BAN NGÀY (Đang thổi GIÓ BIỂN)' : 'BAN ĐÊM (Đang thổi GIÓ ĐẤT)'}</span>
+                        </button>
+                        <div class="bg-slate-900/80 p-3 rounded-xl border border-white/10 text-xs text-slate-300 leading-relaxed">
+                            ${s.isDayTime ? 
+                                '<b class="text-sky-300">Ban ngày (Hình 9.5b):</b> Đất liền nóng nhanh hơn biển hình thành áp thấp; biển mát hơn hình thành áp cao $\\to$ gió thổi từ <b>Biển vào Đất liền</b>.' : 
+                                '<b class="text-indigo-300">Ban đêm (Hình 9.5a):</b> Đất liền toả nhiệt lạnh nhanh hơn biển hình thành áp cao; biển ấm hơn hình thành áp thấp $\\to$ gió thổi từ <b>Đất liền ra Biển</b>.'}
+                        </div>
+                    `;
+                } else {
+                    extraControls = `
+                        <div class="bg-slate-900/80 p-3 rounded-xl border border-white/10 text-xs text-slate-300 leading-relaxed space-y-1">
+                            <div><b class="text-rose-400">• Đai áp thấp Xích đạo (0°):</b> Nhiệt độ cao quanh năm, không khí bốc lên mạnh $\\to$ mưa nhiều nhất Trái Đất.</div>
+                            <div><b class="text-sky-300">• Đai áp cao Cận chí tuyến (30°B, N):</b> Không khí giáng xuống nén lại $\\to$ mưa rất ít (hình thành các hoang mạc lớn như Xa-ha-ra, A-ta-ca-ma).</div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="grid grid-cols-3 gap-1.5 bg-black/40 p-1.5 rounded-xl border border-white/10 text-xs font-bold mb-1">
+                        <button onclick="setWindSubMode('foehn')" class="py-1.5 rounded-lg transition ${s.subMode === 'foehn' ? 'bg-sky-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-white/10'}">Gió Phơn</button>
+                        <button onclick="setWindSubMode('belts')" class="py-1.5 rounded-lg transition ${s.subMode === 'belts' ? 'bg-sky-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-white/10'}">7 Đai khí áp</button>
+                        <button onclick="setWindSubMode('breeze')" class="py-1.5 rounded-lg transition ${s.subMode === 'breeze' ? 'bg-sky-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-white/10'}">Gió đất/biển</button>
+                    </div>
+                    ${extraControls}
+                `;
+            }
+        }
+
+        // --- INTERACTIVE PRACTICE TAB (DRAG & DROP + FILL IN BLANKS) ---
+        function renderPracticeTab() {
+            const cont = document.getElementById('tab-practice');
+            cont.innerHTML = `
+                <!-- Part 1: Drag & Drop -->
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-white/10">
+                    <div class="font-extrabold text-sky-300 text-xs uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-hand-back-fist mr-1"></i> Thử thách 1: Ghép nối Các Đới Gió Chính (SGK Trang 32)
+                    </div>
+                    <p class="text-[11px] text-slate-300 mb-2.5">Kéo thẻ tính chất gió màu xanh thả vào đúng tên đới gió tương ứng:</p>
+                    
+                    <div id="drag-source" class="flex flex-wrap gap-1.5 mb-3 min-h-[36px] p-2 bg-black/40 rounded-lg border border-white/10">
+                        <div draggable="true" ondragstart="onDragChip(event)" id="chip-trade" data-target="slot-trade" class="draggable-chip bg-sky-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-md text-xs shadow">Thổi từ áp cao cận chí tuyến về Xích đạo, tính chất khô</div>
+                        <div draggable="true" ondragstart="onDragChip(event)" id="chip-west" data-target="slot-west" class="draggable-chip bg-sky-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-md text-xs shadow">Thổi từ áp cao cận chí tuyến về áp thấp ôn đới, ẩm, gây mưa</div>
+                    </div>
+
+                    <div class="space-y-2 text-xs">
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">1. Gió Mậu dịch (Tín phong):</div>
+                            <div id="slot-trade" ondragover="onAllowDrop(event)" ondragleave="onLeaveDrop(event)" ondrop="onDropChip(event)" class="drop-slot border-2 border-dashed border-slate-500 rounded-lg flex items-center justify-center text-slate-400 text-[11px]">Thả thẻ vào đây</div>
+                        </div>
+                        <div class="bg-white/5 p-2 rounded-lg border border-white/10">
+                            <div class="text-slate-300 mb-1">2. Gió Tây ôn đới:</div>
+                            <div id="slot-west" ondragover="onAllowDrop(event)" ondragleave="onLeaveDrop(event)" ondrop="onDropChip(event)" class="drop-slot border-2 border-dashed border-slate-500 rounded-lg flex items-center justify-center text-slate-400 text-[11px]">Thả thẻ vào đây</div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 mt-3">
+                        <button onclick="checkDragPractice()" class="flex-1 bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold py-1.5 rounded-lg text-xs transition">Kiểm tra Kéo thả</button>
+                        <button onclick="renderPracticeTab()" class="px-3 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs transition">Làm lại</button>
+                    </div>
+                    <div id="drag-result" class="mt-2 text-xs font-bold hidden"></div>
+                </div>
+
+                <!-- Part 2: Fill in the blanks -->
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-white/10">
+                    <div class="font-extrabold text-emerald-300 text-xs uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-pen-to-square mr-1"></i> Thử thách 2: Điền khuyết Số Liệu Khí Quyển (Trang 28-33 SGK)
+                    </div>
+                    <div class="text-xs leading-7 text-slate-200 bg-black/40 p-3 rounded-lg border border-white/10">
+                        • Trong thành phần không khí khô, khí Ni-tơ chiếm 78,1% và khí Ô-xy chiếm 
+                        <input id="fill-1" type="text" placeholder="?%" class="w-16 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none">.<br>
+                        • Trong tầng đối lưu, trung bình cứ lên cao 100 m thì nhiệt độ không khí giảm đi 
+                        <input id="fill-2" type="text" placeholder="?°C" class="w-16 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none"> °C.<br>
+                        • Trên Trái Đất, khu vực mưa nhiều nhất là vùng Xích đạo và hai vùng 
+                        <input id="fill-3" type="text" placeholder="(3)..." class="w-24 bg-slate-800 border-b border-emerald-400 text-center text-emerald-300 font-bold rounded px-1 outline-none">.
+                    </div>
+                    <div class="text-[11px] text-slate-400 italic mt-1.5">*Gợi ý: (1) 20,9, (2) 0,6, (3) ôn đới</div>
+                    <button onclick="checkFillPractice()" class="w-full mt-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-1.5 rounded-lg text-xs transition">Chấm điểm Điền từ</button>
+                    <div id="fill-result" class="mt-2 text-xs font-bold hidden"></div>
+                </div>
+            `;
+        }
+
+        function onDragChip(ev) { ev.dataTransfer.setData('text/plain', ev.target.id); }
+        function onAllowDrop(ev) { ev.preventDefault(); ev.currentTarget.classList.add('drag-over'); }
+        function onLeaveDrop(ev) { ev.currentTarget.classList.remove('drag-over'); }
+        function onDropChip(ev) {
+            ev.preventDefault();
+            const slot = ev.currentTarget;
+            slot.classList.remove('drag-over');
+            const chipId = ev.dataTransfer.getData('text/plain');
+            const chip = document.getElementById(chipId);
+            if (chip && slot.children.length === 0) {
+                slot.innerHTML = '';
+                slot.appendChild(chip);
+                slot.classList.remove('border-dashed');
+                slot.classList.add('border-solid', 'border-sky-400/60');
+            }
+        }
+        function checkDragPractice() {
+            const chips = ['chip-trade', 'chip-west'];
+            let rightCount = 0;
+            chips.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.parentElement && el.parentElement.id === el.getAttribute('data-target')) rightCount++;
+            });
+            const res = document.getElementById('drag-result');
+            res.classList.remove('hidden');
+            if (rightCount === 2) {
+                res.className = 'mt-2 text-xs font-bold text-emerald-400';
+                res.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> Xuất sắc! Bạn đã phân biệt chính xác đặc điểm các đới gió chính!';
+            } else {
+                res.className = 'mt-2 text-xs font-bold text-rose-400';
+                res.innerHTML = `<i class="fa-solid fa-circle-xmark mr-1"></i> Đúng ${rightCount}/2 ô. Hãy nhấn "Làm lại" để thử lại nhé!`;
+            }
+        }
+        function checkFillPractice() {
+            const v1 = document.getElementById('fill-1').value.trim().replace('.', ',');
+            const v2 = document.getElementById('fill-2').value.trim().replace('.', ',');
+            const v3 = document.getElementById('fill-3').value.trim().toLowerCase();
+
+            let score = 0;
+            if (v1 === '20,9' || v1 === '20,9%') score++;
+            if (v2 === '0,6' || v2 === '0,6°c') score++;
+            if (v3 === 'ôn đới' || v3 === 'on doi') score++;
+
+            const res = document.getElementById('fill-result');
+            res.classList.remove('hidden');
+            if (score === 3) {
+                res.className = 'mt-2 text-xs font-bold text-emerald-400';
+                res.innerHTML = '<i class="fa-solid fa-trophy mr-1"></i> Tuyệt vời! Bạn đã nắm chắc các thông số khí quyển trọng tâm của Bài 9!';
+            } else {
+                res.className = 'mt-2 text-xs font-bold text-amber-300';
+                res.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> Điền đúng ${score}/3 chỗ. Xem gợi ý phía trên để hoàn thiện nhé!`;
+            }
+        }
+
+        // --- STATION SWITCHING & CONTROLS ---
+        function switchStation(station) {
+            currentStation = station;
+            currentQuizIdx = 0;
+
+            document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-${station}`).classList.add('active');
+
+            const data = stationData[station];
+            document.getElementById('controls-container').innerHTML = getControlsHTML(station);
+            document.getElementById('legend-container').innerHTML = data.legend;
+            document.getElementById('tab-theory').innerHTML = data.theory;
+
+            renderQuizQuestion();
+            renderPracticeTab();
+            resetCameraView();
+
+            if (station === 'layers') buildStation1Layers();
+            else if (station === 'temperature') buildStation2Temperature();
+            else if (station === 'windrain') buildStation3WindRain();
+        }
+
+        function resetCurrentStation() {
+            if (currentStation === 'layers') {
+                simState.layers = { selectedLayer: 'troposphere', showCutaway: true };
+            } else if (currentStation === 'temperature') {
+                simState.temperature = { baseTemp: 30.0, altitude: 1500, sunSlope: 'south' };
+            } else {
+                simState.windrain = { subMode: 'foehn', baseWindTemp: 22, peakHeight: 2500, isDayTime: true };
+            }
+            switchStation(currentStation);
+        }
+
+        // Station 1 Controls
+        function selectAtmoLayer(layerId) {
+            simState.layers.selectedLayer = layerId;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('layers');
+            buildStation1Layers();
+        }
+
+        // Station 2 Controls
+        function changeBaseMountainTemp(val) {
+            simState.temperature.baseTemp = parseFloat(val);
+            document.getElementById('controls-container').innerHTML = getControlsHTML('temperature');
+            buildStation2Temperature();
+        }
+        function changeMountainAltitude(val) {
+            simState.temperature.altitude = parseInt(val, 10);
+            document.getElementById('controls-container').innerHTML = getControlsHTML('temperature');
+            buildStation2Temperature();
+        }
+
+        // Station 3 Controls
+        function setWindSubMode(mode) {
+            simState.windrain.subMode = mode;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('windrain');
+            buildStation3WindRain();
+        }
+        function changeFoehnBaseTemp(val) {
+            simState.windrain.baseWindTemp = parseInt(val, 10);
+            document.getElementById('controls-container').innerHTML = getControlsHTML('windrain');
+            buildStation3WindRain();
+        }
+        function changeFoehnHeight(val) {
+            simState.windrain.peakHeight = parseInt(val, 10);
+            document.getElementById('controls-container').innerHTML = getControlsHTML('windrain');
+            buildStation3WindRain();
+        }
+        function toggleBreezeDayNight() {
+            simState.windrain.isDayTime = !simState.windrain.isDayTime;
+            document.getElementById('controls-container').innerHTML = getControlsHTML('windrain');
+            buildStation3WindRain();
+        }
+
+        // --- QUIZ FUNCTIONS ---
+        function renderQuizQuestion() {
+            const qList = stationData[currentStation].quizzes;
+            const qData = qList[currentQuizIdx];
+
+            document.getElementById('quiz-progress').innerText = `Câu hỏi ${currentQuizIdx + 1}/${qList.length}`;
+            document.getElementById('quiz-question').innerHTML = qData.q;
+
+            let optsHtml = '';
+            qData.opts.forEach((opt, idx) => {
+                const letter = String.fromCharCode(65 + idx);
+                optsHtml += `
+                    <div class="quiz-opt rounded-xl p-2.5 flex items-center gap-2.5 bg-white/5" onclick="checkQuizAnswer(${idx})">
+                        <div class="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center font-bold text-slate-200 shrink-0 text-xs">${letter}</div>
+                        <div class="text-xs leading-snug">${opt}</div>
+                    </div>
+                `;
+            });
+            document.getElementById('quiz-options').innerHTML = optsHtml;
+            document.getElementById('quiz-feedback').classList.add('hidden');
+        }
+
+        function nextQuizQuestion() {
+            const qList = stationData[currentStation].quizzes;
+            currentQuizIdx = (currentQuizIdx + 1) % qList.length;
+            renderQuizQuestion();
+        }
+
+        function checkQuizAnswer(selectedIdx) {
+            const qData = stationData[currentStation].quizzes[currentQuizIdx];
+            const options = document.querySelectorAll('.quiz-opt');
+            const feedback = document.getElementById('quiz-feedback');
+
+            options.forEach(opt => opt.classList.add('locked'));
+            feedback.classList.remove('hidden');
+            feedback.classList.add('flex');
+
+            if (selectedIdx === qData.ans) {
+                options[selectedIdx].classList.add('correct');
+                feedback.className = 'mt-2 p-3.5 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-emerald-950/70 border-emerald-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i> <span class="text-emerald-300">Chính xác!</span>';
+            } else {
+                options[selectedIdx].classList.add('wrong');
+                options[qData.ans].classList.add('correct');
+                feedback.className = 'mt-2 p-3.5 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-rose-950/70 border-rose-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-400"></i> <span class="text-rose-300">Chưa chính xác!</span>';
+            }
+            document.getElementById('feedback-text').innerHTML = qData.exp;
+        }
+
+        // --- CAMERA FOCUS & RAYCASTER PART INSPECTION ---
+        function focusPart(partId, customName = null) {
+            const inspector = document.getElementById('part-inspector');
+            const textEl = document.getElementById('inspector-text');
+            inspector.classList.remove('hidden');
+            inspector.classList.add('flex');
+
+            if (partId === 'sunnySlope') {
+                camTargetPos = new THREE.Vector3(6.5, 3.0, 6.5);
+                ctrlTargetPos = new THREE.Vector3(1.5, 1.0, 0);
+                textEl.innerHTML = `Đang soi: <b>Sườn phơi nắng (Góc chiếu lớn → Nhiệt độ cao)</b>`;
+            } else if (partId === 'shadySlope') {
+                camTargetPos = new THREE.Vector3(-6.5, 3.0, 6.5);
+                ctrlTargetPos = new THREE.Vector3(-1.5, 1.0, 0);
+                textEl.innerHTML = `Đang soi: <b>Sườn khuất nắng (Góc chiếu nhỏ → Nhiệt độ thấp)</b>`;
+            } else if (partId === 'mountainPeak') {
+                camTargetPos = new THREE.Vector3(0, 5.2, 7.5);
+                ctrlTargetPos = new THREE.Vector3(0, 2.5, 0);
+                textEl.innerHTML = `Đang soi: <b>Đỉnh núi băng tuyết & quy luật giảm 0,6°C/100m</b>`;
+            } else {
+                camTargetPos = new THREE.Vector3(0, 4.5, 10.5);
+                ctrlTargetPos = new THREE.Vector3(0, 1.0, 0);
+                textEl.innerHTML = `Đang soi: <b>${customName || 'Cấu trúc khí quyển'}</b>`;
+            }
+        }
+
+        function resetCameraView() {
+            camTargetPos = new THREE.Vector3(0, 6, 17);
+            ctrlTargetPos = new THREE.Vector3(0, 1.2, 0);
+            const inspector = document.getElementById('part-inspector');
+            inspector.classList.add('hidden');
+            inspector.classList.remove('flex');
+        }
+
+        let pointerDownPos = { x: 0, y: 0 };
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist > 6) return;
+
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(clickableMeshes, true);
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                if (hit.userData && hit.userData.partId) {
+                    if (currentStation === 'layers' && ['troposphere', 'stratosphere', 'mesosphere', 'thermosphere', 'exosphere'].includes(hit.userData.partId)) {
+                        selectAtmoLayer(hit.userData.partId);
+                    }
+                    focusPart(hit.userData.partId, hit.userData.partName);
+                }
+            }
+        });
+
+        // --- ANIMATION LOOP ---
+        let orbitSatAngle = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (camTargetPos && ctrlTargetPos) {
+                camera.position.lerp(camTargetPos, 0.08);
+                controls.target.lerp(ctrlTargetPos, 0.08);
+                if (camera.position.distanceTo(camTargetPos) < 0.08) {
+                    camTargetPos = null;
+                    ctrlTargetPos = null;
+                }
+            }
+
+            // Station 1: Orbiting Satellite & Earth Rotation
+            if (currentStation === 'layers' && st1Refs.satGroup) {
+                orbitSatAngle += 0.012;
+                st1Refs.satGroup.position.x = Math.cos(orbitSatAngle) * 4.9;
+                st1Refs.satGroup.position.z = Math.sin(orbitSatAngle) * 4.9;
+                st1Refs.satGroup.rotation.y = -orbitSatAngle;
+                if (st1Refs.earth) st1Refs.earth.rotation.y += 0.004;
+            }
+
+            // Station 3: Falling Raindrops on Windward Slope in Foehn Mode
+            if (currentStation === 'windrain' && simState.windrain.subMode === 'foehn' && st3Refs.rainDrops) {
+                st3Refs.rainDrops.forEach(d => {
+                    d.position.y -= 0.08;
+                    if (d.position.y < -0.5) {
+                        d.position.y = 2.8;
+                    }
+                });
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function initApp() {
+            switchStation('layers');
+            animate();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

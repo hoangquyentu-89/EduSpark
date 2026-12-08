@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toán 12 - Bài 7: Hệ Trục Tọa Độ Oxyz (Lab Độc Lập)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- MathJax for rendering Mathematical Formulas -->
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at 50% 50%, #0f172a 0%, #020617 100%);
+            color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 10px rgba(255, 255, 255, 0.05);
+        }
+
+        .menu-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            transition: all 0.3s ease;
+        }
+        .menu-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateX(4px);
+        }
+        .menu-btn.active {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+            border-color: #a78bfa;
+            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+            font-weight: bold;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #60a5fa;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(96, 165, 250, 0.8);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+
+        .quiz-opt {
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .quiz-opt:hover:not(.locked) {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: #60a5fa;
+        }
+        .quiz-opt.correct {
+            background: rgba(34, 197, 94, 0.2) !important;
+            border-color: #4ade80 !important;
+            color: #bbf7d0;
+        }
+        .quiz-opt.wrong {
+            background: rgba(239, 68, 68, 0.2) !important;
+            border-color: #f87171 !important;
+            color: #fecaca;
+        }
+        .locked { pointer-events: none; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+
+        .font-math { font-family: 'Times New Roman', Times, serif; }
+
+        .sidebar-transition {
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer" class="absolute top-0 left-0 w-full h-full pointer-events-none overflow-hidden z-10 flex flex-col">
+        
+        <!-- Header -->
+        <header class="w-full flex justify-center pt-4 shrink-0 relative z-20">
+            <div class="glass-panel px-8 py-3 flex items-center gap-4 rounded-full border-t-2 border-t-blue-400 pointer-events-auto shadow-2xl shadow-blue-900/20">
+                <i class="fa-solid fa-cube text-xl text-blue-400 animate-pulse"></i>
+                <h1 class="text-lg md:text-xl font-bold tracking-widest uppercase text-white drop-shadow-md">
+                    Toán 12 - Bài 7: Hệ Trục Tọa Độ Oxyz
+                </h1>
+            </div>
+        </header>
+
+        <!-- Left Sidebar Wrapper -->
+        <aside id="left-sidebar" class="absolute top-20 left-4 bottom-4 w-[320px] sidebar-transition pointer-events-auto flex z-30">
+            
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl p-4 overflow-hidden shadow-2xl relative">
+                <!-- Navigation -->
+                <nav class="flex flex-col gap-2 shrink-0 mb-4 border-b border-white/10 pb-4">
+                    <div class="text-xs text-slate-400 mb-1 uppercase font-bold tracking-wider">Trạm Tọa Độ Oxyz</div>
+                    
+                    <button onclick="switchStation('axes')" id="btn-axes" class="menu-btn active rounded-xl px-4 py-2.5 flex items-center gap-3 text-left font-semibold text-sm">
+                        <div class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-arrows-split-up-and-left text-blue-400"></i></div>
+                        <span>1. Hệ trục Oxyz & Vectơ đơn vị</span>
+                    </button>
+                    <button onclick="switchStation('point')" id="btn-point" class="menu-btn rounded-xl px-4 py-2.5 flex items-center gap-3 text-left font-semibold text-sm">
+                        <div class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-location-dot text-rose-400"></i></div>
+                        <span>2. Tọa độ của Điểm M(x,y,z)</span>
+                    </button>
+                    <button onclick="switchStation('vector')" id="btn-vector" class="menu-btn rounded-xl px-4 py-2.5 flex items-center gap-3 text-left font-semibold text-sm">
+                        <div class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-vector-square text-emerald-400"></i></div>
+                        <span>3. Tọa độ của Vectơ & Hai đầu mút</span>
+                    </button>
+                    <button onclick="switchStation('spherical')" id="btn-spherical" class="menu-btn rounded-xl px-4 py-2.5 flex items-center gap-3 text-left font-semibold text-sm">
+                        <div class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-globe text-amber-400"></i></div>
+                        <span>4. Tọa độ Cầu (Nâng cao)</span>
+                    </button>
+                </nav>
+
+                <!-- Dynamic Control Panel -->
+                <div class="flex-1 flex flex-col overflow-y-auto pr-2">
+                    <div class="border-b border-white/20 pb-2 mb-3 flex items-center gap-2 text-blue-300 font-bold">
+                        <i class="fa-solid fa-sliders"></i> Bảng điều khiển
+                    </div>
+                    
+                    <div id="controls-container" class="flex flex-col gap-4 text-sm">
+                        <!-- Controls injected by JS -->
+                    </div>
+
+                    <!-- Legend -->
+                    <div class="mt-auto pt-4">
+                        <div class="text-xs text-slate-400 mb-2 uppercase font-bold tracking-wider">Chú giải 3D</div>
+                        <div id="legend-container" class="bg-black/40 p-3 rounded-lg flex flex-col gap-2 text-sm border border-white/10">
+                            <!-- Legend injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Toggle Button Left -->
+            <button onclick="toggleLeft()" id="toggle-left-btn" class="absolute top-1/2 -right-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-r-xl border-l-0 flex items-center justify-center text-white hover:text-blue-300 transition-colors cursor-pointer shadow-[5px_0_15px_rgba(0,0,0,0.3)] hover:bg-white/10 z-0">
+                <i id="icon-left" class="fa-solid fa-chevron-left"></i>
+            </button>
+        </aside>
+
+        <aside id="right-sidebar" class="absolute top-20 right-4 bottom-4 w-[360px] sidebar-transition pointer-events-auto flex z-30">
+            
+            <!-- Toggle Button Right -->
+            <button onclick="toggleRight()" id="toggle-right-btn" class="absolute top-1/2 -left-8 -translate-y-1/2 w-8 h-16 glass-panel rounded-l-xl border-r-0 flex items-center justify-center text-white hover:text-blue-300 transition-colors cursor-pointer shadow-[-5px_0_15px_rgba(0,0,0,0.3)] hover:bg-white/10 z-0">
+                <i id="icon-right" class="fa-solid fa-chevron-right"></i>
+            </button>
+
+            <div class="glass-panel w-full h-full flex flex-col rounded-2xl overflow-hidden shadow-2xl relative z-10">
+                <!-- Tabs -->
+                <div class="flex border-b border-white/10 bg-black/40 shrink-0">
+                    <button onclick="switchSubTab('theory')" id="sub-theory" class="flex-1 py-3 text-sm font-bold text-blue-400 border-b-2 border-blue-400 flex items-center justify-center gap-2 transition-colors">
+                        <i class="fa-solid fa-book-open"></i> Sách Giáo Khoa
+                    </button>
+                    <button onclick="switchSubTab('quiz')" id="sub-quiz" class="flex-1 py-3 text-sm font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-2 transition-colors">
+                        <i class="fa-solid fa-clipboard-check"></i> Trắc nghiệm
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-5 relative">
+                    <!-- Theory Tab -->
+                    <div id="tab-theory" class="text-sm text-slate-200 leading-relaxed flex flex-col gap-4"></div>
+                    
+                    <!-- Quiz Tab -->
+                    <div id="tab-quiz" class="hidden flex-col gap-4">
+                        <div class="bg-indigo-900/50 border border-indigo-400/50 text-indigo-100 p-4 rounded-lg text-sm mb-2 shadow-inner">
+                            <div class="flex items-start gap-3">
+                                <i class="fa-solid fa-circle-question mt-0.5 text-indigo-400 text-lg"></i>
+                                <div id="quiz-question" class="font-medium leading-relaxed"></div>
+                            </div>
+                        </div>
+                        <div id="quiz-options" class="flex flex-col gap-2"></div>
+                        <div id="quiz-feedback" class="mt-4 p-4 rounded-xl hidden flex-col gap-2 shadow-lg backdrop-blur-md border border-white/10">
+                            <div id="feedback-title" class="font-bold flex items-center gap-2 text-base"></div>
+                            <div id="feedback-text" class="text-sm text-slate-200 mt-1 leading-relaxed"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Center hint (bottom) -->
+        <div class="absolute bottom-6 left-1/2 -translate-x-1/2 glass-panel px-6 py-2 rounded-full flex items-center gap-3 bg-black/50 shadow-2xl pointer-events-auto border-white/10 z-20">
+            <i class="fa-solid fa-computer-mouse text-blue-400 animate-bounce"></i>
+            <span class="text-slate-300 text-sm font-medium tracking-wide">Kéo chuột trái để xoay 3D • Lăn chuột để thu phóng</span>
+        </div>
+    </div>
+
+    <script>
+        // --- UI COLLAPSE/EXPAND LOGIC ---
+        let leftOpen = true;
+        let rightOpen = true;
+
+        function toggleLeft() {
+            leftOpen = !leftOpen;
+            const sidebar = document.getElementById('left-sidebar');
+            const icon = document.getElementById('icon-left');
+            
+            if (leftOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-left';
+            } else {
+                sidebar.style.transform = 'translateX(calc(-100% - 1rem))';
+                icon.className = 'fa-solid fa-chevron-right';
+            }
+        }
+
+        function toggleRight() {
+            rightOpen = !rightOpen;
+            const sidebar = document.getElementById('right-sidebar');
+            const icon = document.getElementById('icon-right');
+            
+            if (rightOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-right';
+            } else {
+                sidebar.style.transform = 'translateX(calc(100% + 1rem))';
+                icon.className = 'fa-solid fa-chevron-left';
+            }
+        }
+
+        function switchSubTab(tab) {
+            document.getElementById('sub-theory').className = "flex-1 py-3 text-sm font-bold border-b-2 flex items-center justify-center gap-2 transition-colors " + (tab === 'theory' ? "text-blue-400 border-blue-400" : "text-slate-400 border-transparent hover:text-white");
+            document.getElementById('sub-quiz').className = "flex-1 py-3 text-sm font-bold border-b-2 flex items-center justify-center gap-2 transition-colors " + (tab === 'quiz' ? "text-blue-400 border-blue-400" : "text-slate-400 border-transparent hover:text-white");
+            
+            document.getElementById('tab-theory').style.display = tab === 'theory' ? 'flex' : 'none';
+            document.getElementById('tab-quiz').style.display = tab === 'quiz' ? 'flex' : 'none';
+        }
+
+        // --- MATH STATE & DATA (Bài 7: Oxyz) ---
+        let currentStation = 'axes';
+        
+        let mathState = {
+            axes: { showUnit: true },
+            point: { x: 3, y: 4, z: 5 },
+            vector: { x1: 1, y1: 1, z1: 1, x2: 4, y2: 3, z2: 5 },
+            spherical: { r: 5, theta: 45, phi: 45 }
+        };
+
+        const stationData = {
+            axes: {
+                title: "Hệ trục Oxyz & Vectơ đơn vị",
+                legend: `
+                    <div class="flex items-center gap-2"><div class="w-4 h-1.5 bg-red-500 rounded"></div> Trục Ox (\\( \\vec{i} \\))</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1.5 bg-emerald-500 rounded"></div> Trục Oy (\\( \\vec{j} \\))</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1.5 bg-blue-500 rounded"></div> Trục Oz (\\( \\vec{k} \\) - Hướng lên)</div>
+                `,
+                controls: `
+                    <div class="text-slate-300 text-xs mb-3 leading-relaxed">Hệ trục tọa độ vuông góc Descartes Oxyz gồm 3 trục đôi một vuông góc. Các vectơ đơn vị có độ dài bằng 1.</div>
+                    <div class="p-3 bg-blue-900/30 rounded-lg border border-blue-500/30 text-center">
+                        <div class="font-bold text-white text-base">\\( \\vec{i}(1;0;0), \\vec{j}(0;1;0), \\vec{k}(0;0;1) \\)</div>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-blue-400 font-bold text-lg mb-2 uppercase border-b border-blue-400/30 pb-2">1. Hệ trục tọa độ Oxyz</h3>
+                    <p class="mb-3 text-justify">Theo Bài 7 SGK (Trang 60), trong không gian, ba trục \\( Ox, Oy, Oz \\) đôi một vuông góc với nhau tại gốc \\( O \\).</p>
+                    <ul class="text-sm space-y-2 text-slate-300 list-disc pl-5 mb-4">
+                        <li>Các mặt phẳng \\( (Oxy), (Oyz), (Ozx) \\) đôi một vuông góc.</li>
+                        <li>Các vectơ đơn vị lần lượt trên các trục \\( Ox, Oy, Oz \\) là \\( \\vec{i}, \\vec{j}, \\vec{k} \\).</li>
+                    </ul>
+                `,
+                quiz: {
+                    q: "Trong không gian Oxyz, cho các vectơ đơn vị \\( \\vec{i}, \\vec{j}, \\vec{k} \\). Tọa độ của vectơ \\( \\vec{j} \\) là gì?",
+                    opts: ["\\( (1; 0; 0) \\)", "\\( (0; 1; 0) \\)", "\\( (0; 0; 1) \\)", "\\( (1; 1; 1) \\)"],
+                    ans: 1,
+                    exp: "Vectơ đơn vị \\( \\vec{j} \\) nằm trên trục tung Oy nên hoành độ và cao độ bằng 0, tung độ bằng 1. Vậy tọa độ là \\( (0; 1; 0) \\)."
+                }
+            },
+            point: {
+                title: "Tọa độ của Điểm M(x, y, z)",
+                legend: `
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-white shadow-[0_0_8px_white]"></div> Điểm M(x,y,z)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-cyan-400 rounded"></div> Vectơ \\( \\vec{OM} \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-0.5 border-b border-dashed border-slate-400"></div> Hình chiếu hộp</div>
+                `,
+                controls: `
+                    <div class="text-slate-300 font-semibold mb-2">Tọa độ điểm \\( M(x, y, z) \\):</div>
+                    <div class="bg-black/30 p-3 rounded-lg border border-white/5 flex flex-col gap-3">
+                        <label class="flex justify-between text-slate-400">Hoành độ x: <span id="val-px" class="font-bold text-rose-300">3</span></label>
+                        <input type="range" min="0" max="6" step="1" value="3" oninput="updateMath('point', 'x', this.value)">
+                        
+                        <label class="flex justify-between text-slate-400">Tung độ y: <span id="val-py" class="font-bold text-emerald-300">4</span></label>
+                        <input type="range" min="0" max="6" step="1" value="4" oninput="updateMath('point', 'y', this.value)">
+                        
+                        <label class="flex justify-between text-slate-400">Cao độ z: <span id="val-pz" class="font-bold text-blue-300">5</span></label>
+                        <input type="range" min="0" max="6" step="1" value="5" oninput="updateMath('point', 'z', this.value)">
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-rose-400 font-bold text-lg mb-2 uppercase border-b border-rose-400/30 pb-2">2. Tọa độ của điểm</h3>
+                    <p class="mb-3 text-justify">Trang 61 SGK: Trong không gian Oxyz, tọa độ của điểm \\( M \\) chính là tọa độ của vectơ \\( \\vec{OM} \\).</p>
+                    <div class="bg-rose-900/20 p-4 rounded-xl border-l-4 border-rose-500 shadow-inner mb-3">
+                        <div class="text-center font-bold text-white text-base">\\( \\vec{OM} = x\\vec{i} + y\\vec{j} + z\\vec{k} \\)</div>
+                    </div>
+                    <p class="text-xs text-slate-400 italic">Mô hình vẽ các đường nét đứt thể hiện hình chiếu vuông góc \\( M \\) xuống các mặt phẳng tọa độ \\( (Oxy), (Oyz), (Ozx) \\).</p>
+                `,
+                quiz: {
+                    q: "Trong không gian Oxyz, cho điểm \\( M(2; -3; 4) \\). Hình chiếu vuông góc của M lên mặt phẳng \\( (Oxy) \\) là điểm nào?",
+                    opts: ["\\( (2; 0; 4) \\)", "\\( (0; -3; 0) \\)", "\\( (2; -3; 0) \\)", "\\( (0; 0; 4) \\)"],
+                    ans: 2,
+                    exp: "Chiếu vuông góc lên mặt phẳng (Oxy) thì cao độ z bằng 0. Vậy hình chiếu là \\( (2; -3; 0) \\)."
+                }
+            },
+            vector: {
+                title: "Tọa độ của Vectơ (Hai đầu mút)",
+                legend: `
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-rose-400"></div> Điểm A \\( (x_1, y_1, z_1) \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-emerald-400"></div> Điểm B \\( (x_2, y_2, z_2) \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-cyan-400 rounded"></div> Vectơ \\( \\vec{AB} \\)</div>
+                `,
+                controls: `
+                    <div class="text-slate-300 text-xs mb-2">Kéo tọa độ điểm đầu A và điểm cuối B:</div>
+                    <div class="bg-black/30 p-3 rounded-lg border border-white/5 flex flex-col gap-3 text-xs">
+                        <div class="text-rose-300 font-bold">Điểm A (1; 1; 1):</div>
+                        <div class="flex gap-2">
+                            <input type="range" min="-3" max="3" value="1" oninput="updateVector('x1', this.value)">
+                            <input type="range" min="-3" max="3" value="1" oninput="updateVector('y1', this.value)">
+                            <input type="range" min="-3" max="3" value="1" oninput="updateVector('z1', this.value)">
+                        </div>
+                        <div class="text-emerald-300 font-bold">Điểm B (4; 3; 5):</div>
+                        <div class="flex gap-2">
+                            <input type="range" min="-3" max="5" value="4" oninput="updateVector('x2', this.value)">
+                            <input type="range" min="-3" max="5" value="3" oninput="updateVector('y2', this.value)">
+                            <input type="range" min="-3" max="5" value="5" oninput="updateVector('z2', this.value)">
+                        </div>
+                    </div>
+                    <div class="mt-3 text-center p-3 bg-emerald-900/30 rounded-lg border border-emerald-500/30 font-math">
+                        Vectơ \\( \\vec{AB} = \\) <span id="val-ab" class="font-bold text-emerald-300 text-base">(3; 2; 4)</span>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-emerald-400 font-bold text-lg mb-2 uppercase border-b border-emerald-400/30 pb-2">3. Tọa độ của vectơ qua hai điểm</h3>
+                    <p class="mb-3 text-justify">Trang 63 SGK: Nếu biết tọa độ hai điểm đầu mút \\( A(x_A; y_A; z_A) \\) và \\( B(x_B; y_B; z_B) \\), tọa độ vectơ \\( \\vec{AB} \\) được tính bằng hiệu tọa độ điểm sau trừ điểm đầu.</p>
+                    <div class="bg-emerald-900/20 p-4 rounded-xl border border-emerald-500/50 text-center">
+                        <div class="text-base font-bold text-white">\\( \\vec{AB} = (x_B - x_A; y_B - y_A; z_B - z_A) \\)</div>
+                    </div>
+                `,
+                quiz: {
+                    q: "Trong không gian Oxyz, cho hai điểm \\( A(1; 2; 3) \\) và \\( B(4; -1; 5) \\). Tọa độ của vectơ \\( \\vec{AB} \\) là:",
+                    opts: ["\\( (3; -3; 2) \\)", "\\( (5; 1; 8) \\)", "\\( (-3; 3; -2) \\)", "\\( (3; 3; 2) \\)"],
+                    ans: 0,
+                    exp: "Lấy tọa độ điểm B trừ điểm A: \\( \\vec{AB} = (4-1; -1-2; 5-3) = (3; -3; 2) \\)."
+                }
+            },
+            spherical: {
+                title: "Tọa độ Cầu (Ứng dụng thực tế)",
+                legend: `
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-white rounded"></div> Khoảng cách \\( r \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-amber-400 rounded"></div> Góc cực \\( \\theta \\) (trong mặt phẳng Oxy)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-pink-400 rounded"></div> Góc vĩ độ \\( \\phi \\) (từ trục Oz)</div>
+                `,
+                controls: `
+                    <div class="text-slate-300 text-xs mb-3 italic">Hệ tọa độ cầu dùng trong hàng không, vệ tinh (Trang 66 SGK):</div>
+                    
+                    <div class="bg-black/30 p-3 rounded-lg border border-white/5 flex flex-col gap-3">
+                        <label class="flex justify-between text-slate-400">Bán kính r: <span id="val-sr" class="font-bold text-white">5</span></label>
+                        <input type="range" min="1" max="10" step="1" value="5" oninput="updateSpherical('r', this.value)">
+                        
+                        <label class="flex justify-between text-amber-300">Góc cực \\( \\theta \\): <span id="val-st" class="font-bold">45°</span></label>
+                        <input type="range" min="0" max="360" step="5" value="45" oninput="updateSpherical('theta', this.value)">
+                        
+                        <label class="flex justify-between text-pink-300">Góc vĩ độ \\( \\phi \\): <span id="val-sp" class="font-bold">45°</span></label>
+                        <input type="range" min="0" max="180" step="5" value="45" oninput="updateSpherical('phi', this.value)">
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-amber-400 font-bold text-lg mb-2 uppercase border-b border-amber-400/30 pb-2">4. Tọa độ Cầu (Spherical)</h3>
+                    <p class="mb-3 text-justify">Trang 66 SGK: Tọa độ cầu \\( (r; \\theta; \\phi) \\) thuận tiện trong tính toán thiên văn, radar và định vị GPS.</p>
+                    <div class="bg-amber-900/20 p-4 rounded-xl border border-amber-500/50 text-center mb-3">
+                        <div class="text-xs text-slate-300 mb-1">Chuyển sang Descartes \\( (x,y,z) \\):</div>
+                        <div class="font-bold text-white text-sm inline-block text-left">
+                            <div>\\( x = r \\cdot \\cos\\theta \\cdot \\sin\\phi \\)</div>
+                            <div>\\( y = r \\cdot \\sin\\theta \\cdot \\sin\\phi \\)</div>
+                            <div>\\( z = r \\cdot \\cos\\phi \\)</div>
+                        </div>
+                    </div>
+                `,
+                quiz: {
+                    q: "Trong tọa độ cầu, ý nghĩa của góc \\( \\phi \\) (phi) tính từ đâu?",
+                    opts: ["Tính từ trục Ox trong mặt phẳng Oxy", "Tính từ trục Oz hướng xuống điểm M", "Tính từ gốc O đến điểm M", "Tính từ mặt phẳng Oxy lên trên"],
+                    ans: 1,
+                    exp: "Góc \\( \\phi \\) là góc gật gù tính từ chiều dương trục Oz hướng xuống vectơ vị trí OM."
+                }
+            }
+        };
+
+        // --- STREAMING_CHUNK: Setting up Three.js 3D Engine with Z-UP coordinate system... ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        
+        // Critical: Set Z axis to be UP globally to match textbook math notation!
+        THREE.Object3D.DefaultUp.set(0, 0, 1);
+        
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.up.set(0, 0, 1); 
+        camera.position.set(12, -15, 12); 
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 5;
+        controls.maxDistance = 40;
+        controls.target.set(0, 0, 0);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, -10, 20);
+        scene.add(dirLight);
+
+        // GridHelper on XY plane (Ground)
+        const gridHelper = new THREE.GridHelper(20, 20, 0x3b82f6, 0x475569);
+        gridHelper.rotation.x = Math.PI / 2; 
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.15;
+        scene.add(gridHelper);
+
+        const drawAxis = (dir, color) => scene.add(new THREE.ArrowHelper(dir, new THREE.Vector3(0,0,0), 10, color, 0.5, 0.3));
+        drawAxis(new THREE.Vector3(1,0,0), 0xef4444); // X (Red)
+        drawAxis(new THREE.Vector3(0,1,0), 0x22c55e); // Y (Green)
+        drawAxis(new THREE.Vector3(0,0,1), 0x3b82f6); // Z (Blue) - Up natively!
+
+        let activeObjects = [];
+
+        // --- STREAMING_CHUNK: 3D Drawing Helper Functions... ---
+        function createVector(start, end, colorHex, thickness = 2) {
+            const dir = new THREE.Vector3().subVectors(end, start);
+            const length = dir.length();
+            if (length < 0.01) return null;
+            dir.normalize();
+            const arrow = new THREE.ArrowHelper(dir, start, length, colorHex, 0.6, 0.4);
+            arrow.line.material.linewidth = thickness; 
+            scene.add(arrow);
+            activeObjects.push(arrow);
+            return arrow;
+        }
+
+        function createDashedLine(start, end, colorHex) {
+            const geometry = new THREE.BufferGeometry().setFromPoints([start, end]);
+            const material = new THREE.LineDashedMaterial({ color: colorHex, dashSize: 0.3, gapSize: 0.15 });
+            const line = new THREE.Line(geometry, material);
+            line.computeLineDistances();
+            scene.add(line);
+            activeObjects.push(line);
+            return line;
+        }
+
+        function createSphere(pos, radius, colorHex) {
+            const geo = new THREE.SphereGeometry(radius, 16, 16);
+            const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.2, metalness: 0.8 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(pos);
+            scene.add(mesh);
+            activeObjects.push(mesh);
+            return mesh;
+        }
+
+        function clearActiveObjects() {
+            activeObjects.forEach(obj => {
+                scene.remove(obj);
+                if(obj.geometry) obj.geometry.dispose();
+                if(obj.material) obj.material.dispose();
+                if(obj.line && obj.line.material) obj.line.material.dispose();
+            });
+            activeObjects = [];
+        }
+
+        // --- STREAMING_CHUNK: Render Logic for Bài 7 Stations... ---
+        function render3D() {
+            clearActiveObjects();
+            const O = new THREE.Vector3(0,0,0);
+
+            if (currentStation === 'axes') {
+                // Show unit vectors i, j, k explicitly
+                createVector(O, new THREE.Vector3(1,0,0), 0xef4444, 4);
+                createVector(O, new THREE.Vector3(0,1,0), 0x22c55e, 4);
+                createVector(O, new THREE.Vector3(0,0,1), 0x3b82f6, 4);
+
+            } else if (currentStation === 'point') {
+                const x = mathState.point.x, y = mathState.point.y, z = mathState.point.z;
+                const M = new THREE.Vector3(x, y, z);
+                
+                createSphere(M, 0.25, 0xffffff);
+                createVector(O, M, 0x22d3ee, 3); // OM vector
+                
+                // Projections box
+                const pxy = new THREE.Vector3(x, y, 0);
+                const pyz = new THREE.Vector3(0, y, z);
+                const pxz = new THREE.Vector3(x, 0, z);
+                
+                createDashedLine(M, pxy, 0x94a3b8);
+                createDashedLine(M, pyz, 0x94a3b8);
+                createDashedLine(M, pxz, 0x94a3b8);
+                
+                createDashedLine(pxy, new THREE.Vector3(x,0,0), 0x475569);
+                createDashedLine(pxy, new THREE.Vector3(0,y,0), 0x475569);
+                
+                controls.target.set(x/2, y/2, z/2);
+
+            } else if (currentStation === 'vector') {
+                const s = mathState.vector;
+                const A = new THREE.Vector3(s.x1, s.y1, s.z1);
+                const B = new THREE.Vector3(s.x2, s.y2, s.z2);
+                
+                createSphere(A, 0.2, 0xf43f5e);
+                createSphere(B, 0.2, 0x34d399);
+                createVector(A, B, 0x38bdf8, 4); // Vector AB
+
+                // Update text
+                const dx = (s.x2 - s.x1), dy = (s.y2 - s.y1), dz = (s.z2 - s.z1);
+                if(document.getElementById('val-ab')) {
+                    document.getElementById('val-ab').innerText = `(${dx}; ${dy}; ${dz})`;
+                }
+                controls.target.copy(A.clone().add(B).multiplyScalar(0.5));
+
+            } else if (currentStation === 'spherical') {
+                const r = mathState.spherical.r;
+                const theta = mathState.spherical.theta * Math.PI / 180;
+                const phi = mathState.spherical.phi * Math.PI / 180;
+                
+                const x = r * Math.cos(theta) * Math.sin(phi);
+                const y = r * Math.sin(theta) * Math.sin(phi);
+                const z = r * Math.cos(phi);
+                
+                const M = new THREE.Vector3(x, y, z);
+                const M_prime = new THREE.Vector3(x, y, 0);
+                
+                createVector(O, M, 0xffffff, 3);
+                createSphere(M, 0.25, 0xffffff);
+                
+                if(z !== 0) createDashedLine(M, M_prime, 0x94a3b8);
+                if(x !== 0 || y !== 0) createDashedLine(O, M_prime, 0x94a3b8);
+                
+                // Draw theta arc (Yellow)
+                const arcTheta = [];
+                for(let a = 0; a <= mathState.spherical.theta; a+=5) {
+                    const aRad = a * Math.PI / 180;
+                    arcTheta.push(new THREE.Vector3(Math.cos(aRad)*3, Math.sin(aRad)*3, 0));
+                }
+                if(arcTheta.length > 1) {
+                    const lineTheta = new THREE.Line(new THREE.BufferGeometry().setFromPoints(arcTheta), new THREE.LineBasicMaterial({color: 0xfbbf24, linewidth: 3}));
+                    scene.add(lineTheta); activeObjects.push(lineTheta);
+                }
+                
+                // Draw phi arc (Pink)
+                const Z_axis = new THREE.Vector3(0,0,1);
+                const OM_dir = M.clone().normalize();
+                const arcPhi = [];
+                for(let t = 0; t <= 1; t+=0.05) {
+                    arcPhi.push(new THREE.Vector3().lerpVectors(Z_axis, OM_dir, t).normalize().multiplyScalar(4));
+                }
+                if(arcPhi.length > 1 && phi !== 0) {
+                    const linePhi = new THREE.Line(new THREE.BufferGeometry().setFromPoints(arcPhi), new THREE.LineBasicMaterial({color: 0xf472b6, linewidth: 3}));
+                    scene.add(linePhi); activeObjects.push(linePhi);
+                }
+                controls.target.set(0,0,0);
+            }
+        }
+
+        function switchStation(station) {
+            currentStation = station;
+            const data = stationData[station];
+
+            document.querySelectorAll('.menu-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`btn-${station}`).classList.add('active');
+
+            document.getElementById('controls-container').innerHTML = data.controls;
+            document.getElementById('legend-container').innerHTML = data.legend;
+            document.getElementById('tab-theory').innerHTML = data.theory;
+            
+            document.getElementById('quiz-question').innerHTML = data.quiz.q;
+            let optsHtml = '';
+            data.quiz.opts.forEach((opt, idx) => {
+                const letter = String.fromCharCode(65 + idx);
+                optsHtml += `<div class="quiz-opt rounded-xl p-3 flex items-center gap-3 bg-white/5" onclick="checkAnswer(${idx})">
+                        <div class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold text-slate-300 shrink-0">${letter}</div>
+                        <div class="text-sm">${opt}</div></div>`;
+            });
+            document.getElementById('quiz-options').innerHTML = optsHtml;
+            document.getElementById('quiz-feedback').classList.add('hidden');
+
+            if (window.MathJax) MathJax.typesetPromise();
+            render3D();
+        }
+
+        function updateMath(station, variable, value) {
+            const val = parseFloat(value);
+            mathState.point[variable] = val;
+            if(document.getElementById(`val-p${variable}`)) document.getElementById(`val-p${variable}`).innerText = val;
+            render3D();
+        }
+
+        function updateVector(variable, value) {
+            mathState.vector[variable] = parseFloat(value);
+            render3D();
+        }
+
+        function updateSpherical(variable, value) {
+            const val = parseFloat(value);
+            mathState.spherical[variable] = val;
+            const idMap = { 'r': 'sr', 'theta': 'st', 'phi': 'sp' };
+            const suffix = variable !== 'r' ? '°' : '';
+            document.getElementById(`val-${idMap[variable]}`).innerText = val + suffix;
+            render3D();
+        }
+
+        function checkAnswer(selectedIdx) {
+            const qData = stationData[currentStation].quiz;
+            const options = document.querySelectorAll('.quiz-opt');
+            const feedback = document.getElementById('quiz-feedback');
+            
+            options.forEach(opt => opt.classList.add('locked'));
+            feedback.classList.remove('hidden'); feedback.classList.add('flex');
+
+            if (selectedIdx === qData.ans) {
+                options[selectedIdx].classList.add('correct');
+                feedback.className = 'mt-4 p-4 rounded-xl flex flex-col gap-2 border shadow-lg backdrop-blur-md bg-green-900/60 border-green-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-check text-green-400"></i> <span class="text-green-300">Chính xác!</span>';
+            } else {
+                options[selectedIdx].classList.add('wrong');
+                options[qData.ans].classList.add('correct');
+                feedback.className = 'mt-4 p-4 rounded-xl flex flex-col gap-2 border shadow-lg backdrop-blur-md bg-red-900/60 border-red-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-xmark text-red-400"></i> <span class="text-red-300">Chưa đúng!</span>';
+            }
+            document.getElementById('feedback-text').innerHTML = qData.exp;
+            if (window.MathJax) MathJax.typesetPromise([document.getElementById('feedback-text')]);
+        }
+
+        // Initialize First Station
+        switchStation('axes');
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        window.onload = animate;
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

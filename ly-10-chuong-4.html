@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Phòng Thí Nghiệm Vật Lý 10 - Chương 4: Năng Lượng & Công</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background-color: #050a15; color: white; }
+        #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        
+        /* UI Layer Overlay */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; }
+        .pointer-events-auto { pointer-events: auto; }
+        
+        /* Sci-Fi Glassmorphism */
+        .glass-panel { background: rgba(10, 15, 30, 0.75); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(147, 197, 253, 0.2); border-radius: 12px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6); }
+        .glass-btn { transition: all 0.3s ease; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; }
+        .glass-btn:hover { background: rgba(59, 130, 246, 0.3); border-color: rgba(147, 197, 253, 0.9); transform: translateY(-2px); box-shadow: 0 0 15px rgba(59, 130, 246, 0.4); color: white; }
+        .glass-btn.active { background: rgba(37, 99, 235, 0.6); border-color: #93c5fd; color: white; box-shadow: 0 0 20px rgba(59, 130, 246, 0.6); }
+        
+        /* Custom Input Range */
+        input[type=range] { -webkit-appearance: none; background: transparent; width: 100%; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%; background: #60a5fa; cursor: pointer; margin-top: -6px; box-shadow: 0 0 10px #60a5fa; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: rgba(255,255,255,0.2); border-radius: 2px; }
+        
+        /* 3D Labels */
+        #labels-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .label-3d { position: absolute; transform: translate(-50%, -50%); background: rgba(0, 5, 15, 0.85); border: 1px solid rgba(147, 197, 253, 0.4); padding: 5px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; text-align: center; white-space: nowrap; transition: opacity 0.2s; opacity: 0; color: #e2e8f0; pointer-events: none; text-shadow: 0 0 5px rgba(255,255,255,0.3); }
+        .label-3d.visible { opacity: 1; }
+        
+        /* Scrollbar */
+        .scroll-nav::-webkit-scrollbar { height: 6px; }
+        .scroll-nav::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); border-radius: 6px; }
+        .scroll-nav::-webkit-scrollbar-thumb { background: rgba(96, 165, 250, 0.5); border-radius: 6px; }
+        
+        /* Loading Screen */
+        #loader { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #050a15; z-index: 99; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.8s; }
+        .spinner { width: 60px; height: 60px; border: 4px solid rgba(96, 165, 250, 0.2); border-radius: 50%; border-top-color: #60a5fa; animation: spin 1s linear infinite; box-shadow: 0 0 20px rgba(96, 165, 250, 0.4); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Emphasize text colors */
+        .text-kinetic { color: #4ade80; } /* Green */
+        .text-potential { color: #60a5fa; } /* Blue */
+        .text-total { color: #facc15; } /* Yellow */
+        .text-heat { color: #f87171; } /* Red */
+    </style>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loader">
+        <div class="spinner mb-6"></div>
+        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 tracking-widest">TẢI TRẠM NĂNG LƯỢNG...</h2>
+        <p class="text-blue-200 mt-2 text-sm opacity-70">Khởi tạo Động năng, Thế năng & Công cơ học</p>
+    </div>
+
+    <!-- WebGL Canvas -->
+    <div id="webgl-container"></div>
+    <div id="labels-container"></div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer" class="p-4 md:p-6 pb-8">
+        
+        <!-- Top Section: Info & Controls -->
+        <div class="flex flex-col md:flex-row justify-between items-start gap-4 pointer-events-none">
+            
+            <!-- Left Info Panel -->
+            <div class="glass-panel p-5 w-full md:w-96 pointer-events-auto">
+                <div class="flex justify-between items-center mb-3 border-b border-blue-900 pb-3">
+                    <h1 class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-blue-400">Vật Lý 10 - Chương 4</h1>
+                    <span class="bg-blue-900 text-blue-200 text-xs px-2 py-1 rounded-sm border border-blue-700 font-mono">ENERGY.LAB</span>
+                </div>
+                <h2 id="station-title" class="text-lg font-bold text-white mb-2">Đang tải dữ liệu...</h2>
+                <div id="station-desc" class="text-sm text-gray-300 leading-relaxed min-h-[80px]">
+                    Vui lòng chờ.
+                </div>
+                
+                <!-- Dynamic Controls -->
+                <div id="controls-panel" class="mt-4 pt-4 border-t border-blue-900 hidden">
+                    
+                    <!-- Controls for Station 1: Work & Power -->
+                    <div id="ctrl-st1" class="hidden space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-blue-200 mb-1">
+                                <span>Lực kéo ($F$)</span>
+                                <span><span id="val-force" class="text-white font-mono text-sm">30</span> N</span>
+                            </div>
+                            <input type="range" id="slider-force" min="10" max="100" value="30" step="5">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-blue-200 mb-1">
+                                <span>Góc kéo ($\alpha$)</span>
+                                <span><span id="val-angle-st1" class="text-white font-mono text-sm">30</span>°</span>
+                            </div>
+                            <input type="range" id="slider-angle-st1" min="0" max="80" value="30" step="5">
+                        </div>
+                        
+                        <div class="bg-gray-900 bg-opacity-50 p-3 rounded-lg border border-blue-800 text-sm">
+                            <div class="flex justify-between mb-1"><span class="text-gray-400">Quãng đường (s):</span> <span class="font-mono text-white">15 m</span></div>
+                            <div class="flex justify-between mb-1"><span class="text-cyan-400 font-bold">CÔNG ($A$):</span> <span id="res-work" class="font-mono text-cyan-300 font-bold">0 J</span></div>
+                            <div class="flex justify-between"><span class="text-purple-400 font-bold">CÔNG SUẤT ($P$):</span> <span id="res-power" class="font-mono text-purple-300 font-bold">0 W</span></div>
+                        </div>
+
+                        <div class="flex gap-2 mt-2">
+                            <button id="btn-pull" class="flex-1 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold py-2 px-4 rounded shadow-[0_0_15px_rgba(6,182,212,0.5)] transition">▶ KÉO VẬT</button>
+                            <button id="btn-reset-st1" class="glass-btn px-4 py-2 rounded font-semibold text-sm">↺</button>
+                        </div>
+                    </div>
+
+                    <!-- Controls for Station 2: Pendulum -->
+                    <div id="ctrl-st2" class="hidden space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-blue-200 mb-1">
+                                <span>Góc thả ban đầu ($\alpha_0$)</span>
+                                <span><span id="val-angle-st2" class="text-white font-mono text-sm">45</span>°</span>
+                            </div>
+                            <input type="range" id="slider-angle-st2" min="10" max="90" value="45" step="5">
+                        </div>
+                        <p class="text-xs text-gray-400 italic mb-2">Bỏ qua mọi lực cản (Cơ năng bảo toàn tuyệt đối).</p>
+                        <div class="flex gap-2 mt-2">
+                            <button id="btn-drop-st2" class="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-bold py-2 px-4 rounded shadow-[0_0_15px_rgba(16,185,129,0.5)] transition">👇 THẢ CON LẮC</button>
+                        </div>
+                    </div>
+
+                    <!-- Controls for Station 3: U-Track -->
+                    <div id="ctrl-st3" class="hidden space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-blue-200 mb-1">
+                                <span>Hệ số ma sát ($\mu$)</span>
+                                <span><span id="val-mu" class="text-white font-mono text-sm">0.05</span></span>
+                            </div>
+                            <input type="range" id="slider-mu" min="0" max="0.2" value="0.05" step="0.01">
+                        </div>
+                        <p class="text-xs text-gray-400 italic mb-2">Lực ma sát thực hiện công cản, biến Cơ năng thành Nhiệt năng.</p>
+                        <div class="flex gap-2 mt-2">
+                            <button id="btn-drop-st3" class="flex-1 bg-gradient-to-r from-yellow-600 to-orange-600 hover:from-yellow-500 hover:to-orange-500 text-white font-bold py-2 px-4 rounded shadow-[0_0_15px_rgba(245,158,11,0.5)] transition">🎢 LĂN BÓNG</button>
+                            <button id="btn-reset-st3" class="glass-btn px-4 py-2 rounded font-semibold text-sm">↺</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Legend panel -->
+            <div class="glass-panel p-4 w-full md:w-auto pointer-events-auto hidden md:block">
+                <h3 class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3 border-b border-blue-900 pb-2">Chú giải Năng Lượng</h3>
+                <div class="grid grid-cols-1 gap-3 text-sm font-medium">
+                    <div class="flex items-center gap-3"><div class="w-4 h-4 rounded-sm bg-[#60a5fa] shadow-[0_0_10px_#60a5fa]"></div> Thế năng ($W_t$)</div>
+                    <div class="flex items-center gap-3"><div class="w-4 h-4 rounded-sm bg-[#4ade80] shadow-[0_0_10px_#4ade80]"></div> Động năng ($W_đ$)</div>
+                    <div class="flex items-center gap-3"><div class="w-4 h-4 rounded-sm bg-[#facc15] shadow-[0_0_10px_#facc15]"></div> Cơ năng Tổng ($W$)</div>
+                    <div class="flex items-center gap-3"><div class="w-4 h-4 rounded-sm bg-[#f87171] shadow-[0_0_10px_#f87171]"></div> Nhiệt / Hao phí ($Q$)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="w-full pointer-events-auto overflow-x-auto scroll-nav pb-2 mt-auto">
+            <div class="glass-panel p-2 flex gap-2 w-max mx-auto rounded-xl">
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide active" data-target="0">🌐 Không gian chung</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="1">1. Công & Công suất</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="2">2. Động năng & Thế năng</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="3">3. Bảo toàn Cơ năng</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CORE SETUP ---
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050a15, 0.005);
+
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 + 0.1;
+
+        // Grid
+        const gridHelper = new THREE.GridHelper(200, 100, 0x1e3a8a, 0x0f172a);
+        gridHelper.position.y = -0.01;
+        scene.add(gridHelper);
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(20, 50, 30);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.top = 60;
+        dirLight.shadow.camera.bottom = -60;
+        dirLight.shadow.camera.left = -60;
+        dirLight.shadow.camera.right = 60;
+        scene.add(dirLight);
+
+        // Constants & Globals
+        const clock = new THREE.Clock();
+        const activeLabels = [];
+        const stations = []; 
+        let currentStation = 0;
+        const g = 9.8; 
+
+        // State Machine
+        const state = {
+            st1: { active: false, box: null, m: 10, F: 30, angle: 30, x: 0, v: 0, t: 0, maxS: 15, arrowF: null, arrowFx: null, arrowS: null, trail: null },
+            st2: { active: false, pivot: null, bob: null, startAngle: 45, angle: 45, omega: 0, L: 15, m: 2, bars: {} },
+            st3: { active: false, pivot: null, sphere: null, startAngle: 70, angle: 70, v: 0, R: 18, m: 2, mu: 0.05, heat: 0, bars: {} }
+        };
+
+        // --- UTILITY FUNCTIONS ---
+        function createLabel(text, position, parent = scene, extraClass = "") {
+            const el = document.createElement('div');
+            el.className = `label-3d ${extraClass}`;
+            el.innerHTML = text;
+            document.getElementById('labels-container').appendChild(el);
+            const obj = { element: el, pos: position.clone(), parent: parent };
+            activeLabels.push(obj);
+            return obj;
+        }
+
+        // Tạo biểu đồ cột Năng lượng 3D
+        function createEnergyBar(colorHex, position, labelHTML, parentGroup, heightMax = 10) {
+            const group = new THREE.Group();
+            group.position.copy(position);
+
+            // Vỏ kính
+            const glassGeo = new THREE.CylinderGeometry(1, 1, heightMax, 16);
+            const glassMat = new THREE.MeshPhysicalMaterial({
+                color: 0xffffff, transparent: true, opacity: 0.15, 
+                roughness: 0.1, transmission: 0.9, depthWrite: false
+            });
+            const glass = new THREE.Mesh(glassGeo, glassMat);
+            glass.position.y = heightMax / 2;
+            group.add(glass);
+
+            // Lõi năng lượng
+            const fillGeo = new THREE.CylinderGeometry(0.8, 0.8, 1, 16);
+            const fillMat = new THREE.MeshStandardMaterial({
+                color: colorHex, emissive: colorHex, emissiveIntensity: 0.6
+            });
+            const fill = new THREE.Mesh(fillGeo, fillMat);
+            fill.position.y = 0.5; // Đáy ở 0
+            group.add(fill);
+
+            // Nhãn
+            createLabel(labelHTML, new THREE.Vector3(0, heightMax + 1.5, 0), group);
+
+            parentGroup.add(group);
+            return { group, fill, heightMax };
+        }
+
+        function updateEnergyBar(barObj, percentage) {
+            percentage = Math.max(0, Math.min(1, percentage));
+            if (percentage < 0.01) {
+                barObj.fill.visible = false;
+            } else {
+                barObj.fill.visible = true;
+                const h = percentage * barObj.heightMax;
+                barObj.fill.scale.y = h;
+                barObj.fill.position.y = h / 2;
+            }
+        }
+
+        function createForceArrow(colorHex, length = 1) {
+            return new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), length, colorHex, length * 0.2, length * 0.15);
+        }
+
+        // --- BUILD STATIONS ---
+
+        // TRẠM 1: CÔNG VÀ CÔNG SUẤT
+        function buildStation1(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Sàn
+            const ground = new THREE.Mesh(new THREE.BoxGeometry(40, 0.5, 10), new THREE.MeshStandardMaterial({color: 0x1e293b}));
+            ground.position.set(10, -0.25, 0);
+            ground.receiveShadow = true;
+            group.add(ground);
+
+            // Vạch xuất phát / Đích
+            const startLine = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 10), new THREE.MeshBasicMaterial({color: 0xffffff}));
+            startLine.position.set(0, 0, 0); group.add(startLine);
+            const endLine = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 10), new THREE.MeshBasicMaterial({color: 0x60a5fa}));
+            endLine.position.set(state.st1.maxS, 0, 0); group.add(endLine);
+            createLabel("S = 15m", new THREE.Vector3(state.st1.maxS, 0, 6), group);
+
+            // Hộp
+            const box = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial({color: 0x94a3b8, roughness: 0.3}));
+            box.position.set(0, 1, 0);
+            box.castShadow = true;
+            group.add(box);
+            state.st1.box = box;
+
+            // Mũi tên
+            state.st1.arrowF = createForceArrow(0xef4444); group.add(state.st1.arrowF); // Lực kéo F (Đỏ)
+            state.st1.arrowFx = createForceArrow(0xfacc15); group.add(state.st1.arrowFx); // Thành phần Fx (Vàng)
+            
+            // Trail (Vệt sáng quãng đường)
+            const trailMat = new THREE.MeshBasicMaterial({color: 0x06b6d4, transparent: true, opacity: 0.5});
+            const trail = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), trailMat);
+            trail.rotation.x = -Math.PI / 2;
+            trail.position.y = 0.02;
+            group.add(trail);
+            state.st1.trail = trail;
+
+            createLabel("CÔNG CƠ HỌC: $A = F \\cdot s \\cdot \\cos(\\alpha)$", new THREE.Vector3(10, 6, -3), group, "text-lg text-cyan-300");
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(7, 10, 25)) };
+        }
+
+        // TRẠM 2: ĐỘNG NĂNG & THẾ NĂNG (CON LẮC)
+        function buildStation2(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Trần nhà
+            const ceiling = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 10), new THREE.MeshStandardMaterial({color: 0x334155}));
+            ceiling.position.y = 16;
+            group.add(ceiling);
+
+            // Con lắc (Dùng Pivot)
+            const pivot = new THREE.Group();
+            pivot.position.y = 16; // Treo ở trần
+            group.add(pivot);
+            state.st2.pivot = pivot;
+
+            // Dây
+            const L = state.st2.L;
+            const stringMat = new THREE.LineBasicMaterial({color: 0xffffff});
+            const stringGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0, -L, 0)]);
+            const string = new THREE.Line(stringGeo, stringMat);
+            pivot.add(string);
+
+            // Quả nặng
+            const bob = new THREE.Mesh(new THREE.SphereGeometry(1.5, 32, 32), new THREE.MeshStandardMaterial({color: 0x60a5fa, metalness: 0.5, roughness: 0.2}));
+            bob.position.set(0, -L, 0);
+            bob.castShadow = true;
+            pivot.add(bob);
+            state.st2.bob = bob;
+
+            // Biểu đồ Năng lượng
+            const barGroup = new THREE.Group();
+            barGroup.position.set(12, 0, 0);
+            group.add(barGroup);
+            
+            state.st2.bars.PE = createEnergyBar(0x60a5fa, new THREE.Vector3(-4, 0, 0), "Thế năng", barGroup, 12);
+            state.st2.bars.KE = createEnergyBar(0x4ade80, new THREE.Vector3(0, 0, 0), "Động năng", barGroup, 12);
+            state.st2.bars.TE = createEnergyBar(0xfacc15, new THREE.Vector3(4, 0, 0), "Cơ năng", barGroup, 12);
+
+            createLabel("BẢO TOÀN CƠ NĂNG (Lý tưởng)", new THREE.Vector3(0, 18, 0), group, "text-lg text-green-300");
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(5, 10, 35)) };
+        }
+
+        // TRẠM 3: MÁNG TRƯỢT (CÓ MA SÁT)
+        function buildStation3(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            const R = state.st3.R;
+
+            // Máng trượt chữ U (Nửa Torus)
+            // TorusGeometry(radius, tube, radialSegments, tubularSegments, arc)
+            const trackGeo = new THREE.TorusGeometry(R, 1.5, 16, 64, Math.PI);
+            const trackMat = new THREE.MeshStandardMaterial({color: 0x334155, roughness: 0.4});
+            const track = new THREE.Mesh(trackGeo, trackMat);
+            // Xoay để tạo hình chữ U võng xuống
+            track.rotation.z = Math.PI; 
+            track.position.y = R; // Đẩy tâm lên R để đáy máng chạm y=0
+            group.add(track);
+
+            // Trục quay ảo (Pivot) ở tâm (0, R, 0)
+            const pivot = new THREE.Group();
+            pivot.position.set(0, R, 0);
+            group.add(pivot);
+            state.st3.pivot = pivot;
+
+            // Quả cầu trượt
+            const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.5, 32, 32), new THREE.MeshStandardMaterial({color: 0xf97316, metalness: 0.4}));
+            // Đặt quả cầu ở bán kính R (tính từ pivot)
+            sphere.position.set(0, -R, 0); 
+            sphere.castShadow = true;
+            pivot.add(sphere);
+            state.st3.sphere = sphere;
+
+            // Biểu đồ Năng lượng
+            const barGroup = new THREE.Group();
+            barGroup.position.set(0, 0, -10); // Đặt sau máng
+            group.add(barGroup);
+            
+            state.st3.bars.PE = createEnergyBar(0x60a5fa, new THREE.Vector3(-6, 0, 0), "Thế năng", barGroup, 15);
+            state.st3.bars.KE = createEnergyBar(0x4ade80, new THREE.Vector3(-2, 0, 0), "Động năng", barGroup, 15);
+            state.st3.bars.TE = createEnergyBar(0xfacc15, new THREE.Vector3(2, 0, 0), "Cơ năng", barGroup, 15);
+            state.st3.bars.Heat = createEnergyBar(0xf87171, new THREE.Vector3(6, 0, 0), "Nhiệt năng", barGroup, 15);
+
+            createLabel("BIẾN THIÊN CƠ NĂNG (Có ma sát)<br>$\\Delta W = A_{ms}$", new THREE.Vector3(0, R + 4, 0), group, "text-lg text-orange-300");
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 15, 45)) };
+        }
+
+        const infoData = [
+            { 
+                title: "Toàn cảnh Năng Lượng", 
+                desc: "Chào mừng đến phòng lab Động lực học & Năng lượng. Ở đây chúng ta khảo sát cách Năng lượng được chuyển hóa qua lại giữa Động năng, Thế năng và Công của các lực.<br><br><i>Nhấn vào các nút bên dưới để tới từng trạm thí nghiệm.</i>",
+                ctrlId: null
+            },
+            { 
+                title: "1. Công Cơ Học & Công Suất", 
+                desc: "Công $A = F \\cdot s \\cdot \\cos(\\alpha)$.<br>Chỉ thành phần lực cùng phương chuyển động ($F_x$) mới sinh công. Lực vuông góc (như Trọng lực, Phản lực) không sinh công.<br>Công suất $P = \\frac{A}{t}$ thể hiện tốc độ sinh công nhanh hay chậm.",
+                ctrlId: "ctrl-st1"
+            },
+            { 
+                title: "2. Con lắc đơn (Bảo toàn)", 
+                desc: "Khi bỏ qua lực cản môi trường, Cơ năng (tổng Động năng + Thế năng) của vật được <b>bảo toàn</b> (Cột màu vàng không đổi).<br>Tại vị trí cao nhất: Thế năng max, Động năng = 0.<br>Tại vị trí thấp nhất: Thế năng = 0, Động năng max.",
+                ctrlId: "ctrl-st2"
+            },
+            { 
+                title: "3. Máng trượt (Có ma sát)", 
+                desc: "Thực tế luôn có ma sát. Lực ma sát sinh công âm cản trở chuyển động, làm Cơ năng giảm dần và chuyển hóa thành <b>Nhiệt năng</b> (hao phí).<br>Khi Cơ năng cạn kiệt (chuyển hết thành Nhiệt), vật sẽ dừng lại ở đáy.",
+                ctrlId: "ctrl-st3"
+            }
+        ];
+
+        // Khởi tạo các Trạm
+        stations.push( { pos: new THREE.Vector3(0,0,0), camTarget: new THREE.Vector3(0, 40, 80) } ); // 0: Toàn cảnh
+        stations.push( buildStation1(new THREE.Vector3(-60, 0, 0)) );
+        stations.push( buildStation2(new THREE.Vector3(0, 0, -60)) );
+        stations.push( buildStation3(new THREE.Vector3(60, 0, 0)) );
+
+        function changeStation(index) {
+            currentStation = index;
+            
+            // UI Update
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.nav-btn[data-target="${index}"]`).classList.add('active');
+            
+            document.getElementById('station-title').innerHTML = infoData[index].title;
+            document.getElementById('station-desc').innerHTML = infoData[index].desc;
+
+            // Hide/Show controls
+            document.getElementById('controls-panel').classList.add('hidden');
+            ['ctrl-st1', 'ctrl-st2', 'ctrl-st3'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            
+            if(infoData[index].ctrlId) {
+                document.getElementById('controls-panel').classList.remove('hidden');
+                document.getElementById(infoData[index].ctrlId).classList.remove('hidden');
+            }
+
+            // Init state visually
+            if(index === 1) updateSt1Static();
+            if(index === 2) resetSt2();
+            if(index === 3) resetSt3();
+
+            // Camera Fly
+            const st = stations[index];
+            new TWEEN.Tween(camera.position)
+                .to({ x: st.camTarget.x, y: st.camTarget.y, z: st.camTarget.z }, 1500)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+                
+            new TWEEN.Tween(controls.target)
+                .to({ x: st.pos.x, y: st.pos.y, z: st.pos.z }, 1500)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => changeStation(parseInt(e.target.dataset.target)));
+        });
+
+        // --- STATION 1 LOGIC ---
+        function updateSt1Static() {
+            if(state.st1.active) return;
+            state.st1.F = parseFloat(document.getElementById('slider-force').value);
+            state.st1.angle = parseFloat(document.getElementById('slider-angle-st1').value);
+            
+            document.getElementById('val-force').innerText = state.st1.F;
+            document.getElementById('val-angle-st1').innerText = state.st1.angle;
+
+            // Draw Vectors
+            const rad = THREE.MathUtils.degToRad(state.st1.angle);
+            const pos = state.st1.box.position.clone().add(new THREE.Vector3(0, 0, 0)); // origin
+            
+            // F vector
+            const dirF = new THREE.Vector3(Math.cos(rad), Math.sin(rad), 0);
+            const lenF = state.st1.F * 0.1; // scale for visual
+            state.st1.arrowF.position.copy(pos);
+            state.st1.arrowF.setDirection(dirF);
+            state.st1.arrowF.setLength(lenF, lenF*0.2, lenF*0.2);
+
+            // Fx vector
+            const Fx = state.st1.F * Math.cos(rad);
+            const lenFx = Fx * 0.1;
+            state.st1.arrowFx.position.copy(pos);
+            state.st1.arrowFx.position.y -= 0.5; // offset slightly down
+            state.st1.arrowFx.setDirection(new THREE.Vector3(1,0,0));
+            if(lenFx > 0.1) {
+                state.st1.arrowFx.visible = true;
+                state.st1.arrowFx.setLength(lenFx, lenFx*0.2, lenFx*0.2);
+            } else {
+                state.st1.arrowFx.visible = false;
+            }
+
+            // Reset UI text
+            document.getElementById('res-work').innerText = "0 J";
+            document.getElementById('res-power').innerText = "0 W";
+            
+            // Trail
+            state.st1.trail.scale.set(0.01, 1, 1);
+            state.st1.trail.position.x = 0;
+        }
+
+        document.getElementById('slider-force').addEventListener('input', updateSt1Static);
+        document.getElementById('slider-angle-st1').addEventListener('input', updateSt1Static);
+
+        document.getElementById('btn-pull').addEventListener('click', () => {
+            if(state.st1.active) return;
+            state.st1.active = true;
+            state.st1.t = 0;
+            state.st1.v = 0;
+            // a = Fx / m
+            const rad = THREE.MathUtils.degToRad(state.st1.angle);
+            state.st1.a = (state.st1.F * Math.cos(rad)) / state.st1.m;
+        });
+
+        document.getElementById('btn-reset-st1').addEventListener('click', () => {
+            state.st1.active = false;
+            state.st1.box.position.x = 0;
+            updateSt1Static();
+        });
+
+
+        // --- STATION 2 LOGIC ---
+        function resetSt2() {
+            state.st2.active = false;
+            state.st2.startAngle = parseFloat(document.getElementById('slider-angle-st2').value);
+            document.getElementById('val-angle-st2').innerText = state.st2.startAngle;
+            
+            state.st2.angle = state.st2.startAngle;
+            state.st2.omega = 0;
+            
+            // Pivot rotation (z-axis)
+            state.st2.pivot.rotation.z = THREE.MathUtils.degToRad(state.st2.angle);
+
+            // Max Energy
+            const h_max = state.st2.L * (1 - Math.cos(THREE.MathUtils.degToRad(state.st2.startAngle)));
+            state.st2.maxEnergy = state.st2.m * g * h_max;
+
+            if(state.st2.maxEnergy > 0) {
+                updateEnergyBar(state.st2.bars.PE, 1.0);
+                updateEnergyBar(state.st2.bars.KE, 0.0);
+                updateEnergyBar(state.st2.bars.TE, 1.0);
+            } else {
+                updateEnergyBar(state.st2.bars.PE, 0);
+                updateEnergyBar(state.st2.bars.KE, 0);
+                updateEnergyBar(state.st2.bars.TE, 0);
+            }
+        }
+
+        document.getElementById('slider-angle-st2').addEventListener('input', resetSt2);
+
+        document.getElementById('btn-drop-st2').addEventListener('click', () => {
+            if(state.st2.startAngle > 0) state.st2.active = true;
+        });
+
+
+        // --- STATION 3 LOGIC ---
+        function resetSt3() {
+            state.st3.active = false;
+            state.st3.mu = parseFloat(document.getElementById('slider-mu').value);
+            document.getElementById('val-mu').innerText = state.st3.mu;
+
+            state.st3.angle = state.st3.startAngle; // 70 deg fixed start for visual impact
+            state.st3.v = 0;
+            state.st3.heat = 0;
+
+            state.st3.pivot.rotation.z = THREE.MathUtils.degToRad(state.st3.angle);
+
+            const h_max = state.st3.R * (1 - Math.cos(THREE.MathUtils.degToRad(state.st3.startAngle)));
+            state.st3.maxEnergy = state.st3.m * g * h_max;
+
+            updateEnergyBar(state.st3.bars.PE, 1.0);
+            updateEnergyBar(state.st3.bars.KE, 0.0);
+            updateEnergyBar(state.st3.bars.TE, 1.0);
+            updateEnergyBar(state.st3.bars.Heat, 0.0);
+        }
+
+        document.getElementById('slider-mu').addEventListener('input', () => {
+            if(!state.st3.active) resetSt3();
+        });
+
+        document.getElementById('btn-drop-st3').addEventListener('click', () => {
+            state.st3.active = true;
+        });
+        document.getElementById('btn-reset-st3').addEventListener('click', resetSt3);
+
+
+        // --- MAIN PHYSICS LOOP ---
+        function animatePhysics(delta) {
+            
+            // Trạm 1: Công
+            if(state.st1.active) {
+                state.st1.t += delta;
+                state.st1.v += state.st1.a * delta;
+                state.st1.box.position.x += state.st1.v * delta;
+                
+                let s = state.st1.box.position.x;
+
+                // Stop at finish line
+                if(s >= state.st1.maxS) {
+                    s = state.st1.maxS;
+                    state.st1.box.position.x = s;
+                    state.st1.active = false;
+                }
+
+                // Vectors follow box
+                const pos = state.st1.box.position;
+                state.st1.arrowF.position.copy(pos);
+                state.st1.arrowFx.position.copy(pos); state.st1.arrowFx.position.y -= 0.5;
+                
+                // Trail scale
+                state.st1.trail.scale.set(s, 2, 1);
+                state.st1.trail.position.x = s / 2;
+
+                // Calculate Work & Power
+                const rad = THREE.MathUtils.degToRad(state.st1.angle);
+                const Fx = state.st1.F * Math.cos(rad);
+                const Work = Fx * s;
+                const Power = (state.st1.t > 0) ? Work / state.st1.t : 0;
+
+                document.getElementById('res-work').innerText = `${Work.toFixed(1)} J`;
+                document.getElementById('res-power').innerText = `${Power.toFixed(1)} W`;
+            }
+
+            // Trạm 2: Con lắc
+            if(state.st2.active) {
+                let theta = THREE.MathUtils.degToRad(state.st2.angle);
+                // alpha = -(g/L) * sin(theta)
+                let alpha = -(g / state.st2.L) * Math.sin(theta);
+                state.st2.omega += alpha * delta;
+                theta += state.st2.omega * delta;
+                
+                state.st2.angle = THREE.MathUtils.radToDeg(theta);
+                state.st2.pivot.rotation.z = theta;
+
+                // Energies
+                let h = state.st2.L * (1 - Math.cos(theta));
+                let v = Math.abs(state.st2.omega * state.st2.L);
+                
+                let PE = state.st2.m * g * h;
+                let KE = 0.5 * state.st2.m * v * v;
+                
+                updateEnergyBar(state.st2.bars.PE, PE / state.st2.maxEnergy);
+                updateEnergyBar(state.st2.bars.KE, KE / state.st2.maxEnergy);
+            }
+
+            // Trạm 3: Máng trượt có ma sát
+            if(state.st3.active) {
+                let theta = THREE.MathUtils.degToRad(state.st3.angle);
+                
+                // Trọng lực tiếp tuyến: Pt = -mg*sin(theta)
+                let F_t = -state.st3.m * g * Math.sin(theta);
+                
+                // Phản lực N = mg*cos(theta) + m(v^2/R). Bỏ qua li tâm cho đơn giản hóa trực quan
+                let N = state.st3.m * g * Math.abs(Math.cos(theta));
+                let F_ms_max = state.st3.mu * N;
+
+                let at = F_t / state.st3.m;
+                
+                if (Math.abs(state.st3.v) > 0.1 || Math.abs(F_t) > F_ms_max) {
+                    // Đang chuyển động hoặc lực kéo thắng ma sát tĩnh
+                    let a_ms = (Math.sign(state.st3.v || F_t) * F_ms_max) / state.st3.m;
+                    at -= a_ms;
+                } else {
+                    // Dừng lại
+                    at = 0;
+                    state.st3.v = 0;
+                }
+
+                state.st3.v += at * delta;
+                theta += (state.st3.v / state.st3.R) * delta;
+                state.st3.angle = THREE.MathUtils.radToDeg(theta);
+
+                // Cập nhật vị trí
+                state.st3.pivot.rotation.z = theta;
+
+                // Tính năng lượng
+                let h = state.st3.R * (1 - Math.cos(theta));
+                let PE = state.st3.m * g * h;
+                let KE = 0.5 * state.st3.m * state.st3.v * state.st3.v;
+                
+                // Tích phân công của lực ma sát (Nhiệt năng tỏa ra)
+                let ds = Math.abs(state.st3.v * delta);
+                state.st3.heat += F_ms_max * ds;
+
+                // Cập nhật biểu đồ
+                updateEnergyBar(state.st3.bars.PE, PE / state.st3.maxEnergy);
+                updateEnergyBar(state.st3.bars.KE, KE / state.st3.maxEnergy);
+                updateEnergyBar(state.st3.bars.Heat, state.st3.heat / state.st3.maxEnergy);
+                
+                let TE = PE + KE;
+                updateEnergyBar(state.st3.bars.TE, TE / state.st3.maxEnergy);
+
+                // Dừng hẳn khi cơ năng siêu bé
+                if(TE < 0.5 && Math.abs(state.st3.v) < 0.1) {
+                    state.st3.active = false;
+                }
+            }
+        }
+
+
+        function updateLabels() {
+            const hw = window.innerWidth / 2;
+            const hh = window.innerHeight / 2;
+            
+            activeLabels.forEach(label => {
+                const pos = label.pos.clone();
+                if(label.parent && label.parent !== scene) { 
+                    label.parent.localToWorld(pos);
+                }
+                pos.project(camera);
+                
+                if (pos.z > 1 || pos.x < -1.2 || pos.x > 1.2 || pos.y < -1.2 || pos.y > 1.2) {
+                    label.element.classList.remove('visible');
+                } else {
+                    label.element.classList.add('visible');
+                    label.element.style.left = (pos.x * hw + hw) + 'px';
+                    label.element.style.top = (-(pos.y * hh) + hh) + 'px';
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            controls.update();
+
+            // Tăng tốc độ mô phỏng x1.5 cho trải nghiệm tốt hơn
+            const delta = Math.min(clock.getDelta() * 1.5, 0.1); 
+            animatePhysics(delta);
+            updateLabels();
+
+            renderer.render(scene, camera);
+        }
+
+        // Responsive
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Init
+        window.onload = () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 800);
+                
+                updateSt1Static();
+                resetSt2();
+                resetSt3();
+
+                changeStation(0); 
+                animate();
+            }, 1000);
+        };
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toán 12 - Lab Vectơ Trong Không Gian (Full)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- MathJax for rendering Mathematical Formulas -->
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at 50% 50%, #1e1b4b 0%, #020617 100%);
+            color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 1.25rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 10px rgba(255, 255, 255, 0.05);
+            pointer-events: auto;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            pointer-events: none;
+            padding: 1rem;
+            gap: 1rem;
+        }
+
+        .menu-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            transition: all 0.3s ease;
+        }
+        .menu-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+        .menu-btn.active {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+            border-color: #a78bfa;
+            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+            font-weight: bold;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #60a5fa;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(96, 165, 250, 0.8);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+
+        .quiz-opt {
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .quiz-opt:hover:not(.locked) {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: #60a5fa;
+        }
+        .quiz-opt.correct {
+            background: rgba(34, 197, 94, 0.2) !important;
+            border-color: #4ade80 !important;
+            color: #bbf7d0;
+        }
+        .quiz-opt.wrong {
+            background: rgba(239, 68, 68, 0.2) !important;
+            border-color: #f87171 !important;
+            color: #fecaca;
+        }
+        .locked { pointer-events: none; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+
+        .font-math { font-family: 'Times New Roman', Times, serif; }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        
+        <!-- Header -->
+        <header class="flex justify-center shrink-0">
+            <div class="glass-panel px-6 py-2 flex items-center gap-4 rounded-full border-t-2 border-t-blue-400">
+                <i class="fa-solid fa-cube text-xl text-blue-400"></i>
+                <h1 class="text-lg md:text-xl font-bold tracking-widest uppercase text-white drop-shadow-md">
+                    Lab: Vectơ Trong Không Gian
+                </h1>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="flex-1 flex justify-between items-stretch gap-4 overflow-hidden relative">
+            
+            <!-- Left Sidebar -->
+            <aside id="left-sidebar" class="w-full md:w-[340px] flex flex-col gap-4 shrink-0 h-full transition-transform duration-500 relative z-20">
+                <!-- Toggle Button Left -->
+                <button onclick="toggleLeft()" class="absolute top-4 w-10 h-10 glass-panel flex items-center justify-center text-white hover:bg-white/20 transition z-50 cursor-pointer" style="right: -40px; border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0;">
+                    <i id="icon-left" class="fa-solid fa-chevron-left"></i>
+                </button>
+                
+                <!-- Navigation -->
+                <nav class="glass-panel p-3 flex flex-col gap-2 shrink-0">
+                    <button onclick="switchStation('basic')" id="btn-basic" class="menu-btn active rounded-xl px-4 py-2.5 flex items-center gap-3 text-left font-semibold text-sm">
+                        <div class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-location-arrow text-blue-400"></i></div>
+                        <span>1. Khái niệm & Độ dài</span>
+                    </button>
+                    <button onclick="switchStation('add')" id="btn-add" class="menu-btn rounded-xl px-4 py-2.5 flex items-center gap-3 text-left font-semibold text-sm">
+                        <div class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-plus-minus text-emerald-400"></i></div>
+                        <span>2. Tổng & Hiệu vectơ</span>
+                    </button>
+                    <button onclick="switchStation('box')" id="btn-box" class="menu-btn rounded-xl px-4 py-2.5 flex items-center gap-3 text-left font-semibold text-sm">
+                        <div class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-cubes text-purple-400"></i></div>
+                        <span>3. Quy tắc Hình hộp</span>
+                    </button>
+                    <button onclick="switchStation('dot')" id="btn-dot" class="menu-btn rounded-xl px-4 py-2.5 flex items-center gap-3 text-left font-semibold text-sm">
+                        <div class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-angle-left text-amber-400"></i></div>
+                        <span>4. Góc & Tích vô hướng</span>
+                    </button>
+                    <!-- NEW STATION -->
+                    <button onclick="switchStation('physics')" id="btn-physics" class="menu-btn rounded-xl px-4 py-2.5 flex items-center gap-3 text-left font-semibold text-sm">
+                        <div class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-truck-fast text-rose-400"></i></div>
+                        <span>5. Ứng dụng Vật lý</span>
+                    </button>
+                </nav>
+
+                <!-- Dynamic Control Panel -->
+                <div class="glass-panel p-4 flex-1 flex flex-col overflow-y-auto">
+                    <div class="border-b border-white/20 pb-2 mb-3 flex items-center gap-2 text-blue-300 font-bold">
+                        <i class="fa-solid fa-sliders"></i> Bảng điều khiển
+                    </div>
+                    
+                    <div id="controls-container" class="flex flex-col gap-4 text-sm">
+                        <!-- Controls injected by JS -->
+                    </div>
+
+                    <!-- Legend -->
+                    <div class="mt-auto pt-4">
+                        <div class="text-xs text-slate-400 mb-2 uppercase font-bold tracking-wider">Chú giải 3D</div>
+                        <div id="legend-container" class="bg-black/30 p-3 rounded-lg flex flex-col gap-2 text-sm">
+                            <!-- Legend injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Center hint -->
+            <div class="absolute bottom-4 left-1/2 -translate-x-1/2 glass-panel px-6 py-2 pointer-events-auto rounded-full flex items-center gap-3 bg-blue-900/40">
+                <i class="fa-solid fa-computer-mouse text-blue-300"></i>
+                <span class="text-slate-200 text-sm font-medium">Kéo chuột để xoay 3D • Lăn để thu phóng</span>
+            </div>
+
+            <!-- Right Sidebar: Theory & Quiz -->
+            <aside id="right-sidebar" class="w-full md:w-[380px] flex flex-col shrink-0 h-full transition-transform duration-500 relative z-20">
+                <!-- Toggle Button Right -->
+                <button onclick="toggleRight()" class="absolute top-4 w-10 h-10 glass-panel flex items-center justify-center text-white hover:bg-white/20 transition z-50 cursor-pointer" style="left: -40px; border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0;">
+                    <i id="icon-right" class="fa-solid fa-chevron-right"></i>
+                </button>
+
+                <!-- Wrapper for content -->
+                <div class="glass-panel flex flex-col shrink-0 h-full overflow-hidden w-full">
+                    <div class="flex border-b border-white/10 bg-black/20">
+                        <button onclick="switchSubTab('theory')" id="sub-theory" class="flex-1 py-3 text-sm font-bold text-blue-400 border-b-2 border-blue-400 flex items-center justify-center gap-2 transition-colors pointer-events-auto">
+                            <i class="fa-solid fa-book-open"></i> Sách Giáo Khoa
+                        </button>
+                        <button onclick="switchSubTab('quiz')" id="sub-quiz" class="flex-1 py-3 text-sm font-bold text-slate-400 border-b-2 border-transparent hover:text-white flex items-center justify-center gap-2 transition-colors pointer-events-auto">
+                            <i class="fa-solid fa-clipboard-check"></i> Trắc nghiệm
+                        </button>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto relative p-5 pointer-events-auto">
+                        <!-- Theory Tab -->
+                        <div id="tab-theory" class="text-sm text-slate-200 leading-relaxed flex flex-col gap-4"></div>
+                        <!-- Quiz Tab -->
+                        <div id="tab-quiz" class="hidden flex-col gap-4">
+                            <div class="bg-indigo-900/50 border border-indigo-400/50 text-indigo-200 p-3 rounded-lg text-sm mb-2 flex items-start gap-3">
+                                <i class="fa-solid fa-circle-question mt-0.5 text-indigo-400"></i>
+                                <div id="quiz-question" class="font-medium leading-relaxed"></div>
+                            </div>
+                            <div id="quiz-options" class="flex flex-col gap-2"></div>
+                            <div id="quiz-feedback" class="mt-2 p-4 rounded-xl hidden flex-col gap-1 border border-white/10 shadow-lg backdrop-blur-md">
+                                <div id="feedback-title" class="font-bold flex items-center gap-2 text-base"></div>
+                                <div id="feedback-text" class="text-sm text-slate-200 mt-1"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <script>
+        // --- DATA & STATE ---
+        let currentStation = 'basic';
+        
+        let leftOpen = true;
+        let rightOpen = true;
+
+        function toggleLeft() {
+            leftOpen = !leftOpen;
+            const sidebar = document.getElementById('left-sidebar');
+            const icon = document.getElementById('icon-left');
+            if (leftOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-left';
+            } else {
+                sidebar.style.transform = 'translateX(calc(-100% - 1rem))';
+                icon.className = 'fa-solid fa-chevron-right';
+            }
+        }
+
+        function toggleRight() {
+            rightOpen = !rightOpen;
+            const sidebar = document.getElementById('right-sidebar');
+            const icon = document.getElementById('icon-right');
+            if (rightOpen) {
+                sidebar.style.transform = 'translateX(0)';
+                icon.className = 'fa-solid fa-chevron-right';
+            } else {
+                sidebar.style.transform = 'translateX(calc(100% + 1rem))';
+                icon.className = 'fa-solid fa-chevron-left';
+            }
+        }
+
+        let mathState = {
+            basic: { u: [3, 4, 2] },
+            add: { a: [3, 0, 0], b: [0, 4, 0] },
+            box: { l: 4, w: 3, h: 3 },
+            dot: { u: [4, 0, 0], v: [4, 0, 0] },
+            physics: { f_mag: 15, angle: 45, d_mag: 10 } // Lực, Góc, Quãng đường
+        };
+
+        const stationData = {
+            basic: {
+                title: "Khái niệm & Độ dài",
+                legend: `
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-sky-400 rounded"></div> Vectơ \\( \\vec{u} \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-0.5 border-b border-dashed border-red-400"></div> Trục Ox</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-0.5 border-b border-dashed border-green-400"></div> Trục Oy</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-0.5 border-b border-dashed border-blue-400"></div> Trục Oz</div>
+                `,
+                controls: `
+                    <div class="text-slate-300 font-semibold mb-1">Tọa độ Vectơ \\( \\vec{u}(x, y, z) \\):</div>
+                    <div class="bg-white/5 p-3 rounded border border-white/10 flex flex-col gap-3">
+                        <label class="flex justify-between">Hoành độ x: <span id="val-bx" class="font-bold text-sky-400">3</span></label>
+                        <input type="range" min="-5" max="5" step="1" value="3" oninput="updateMath('basic', 'u', 0, this.value)">
+                        
+                        <label class="flex justify-between">Tung độ y: <span id="val-by" class="font-bold text-sky-400">4</span></label>
+                        <input type="range" min="-5" max="5" step="1" value="4" oninput="updateMath('basic', 'u', 1, this.value)">
+                        
+                        <label class="flex justify-between">Cao độ z: <span id="val-bz" class="font-bold text-sky-400">2</span></label>
+                        <input type="range" min="-5" max="5" step="1" value="2" oninput="updateMath('basic', 'u', 2, this.value)">
+                    </div>
+                    <div class="mt-2 text-center p-2 bg-sky-900/30 rounded border border-sky-500/30">
+                        Độ dài: \\( |\\vec{u}| = \\) <span id="val-blen" class="font-bold text-sky-300">5.39</span>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-sky-400 font-bold text-lg mb-2 uppercase border-b border-sky-400/30 pb-1">1. Khái niệm Vectơ</h3>
+                    <p class="mb-3">Theo SGK Hình 2.2, <b>vectơ trong không gian</b> là một đoạn thẳng có hướng. Kí hiệu: \\( \\vec{AB} \\) hoặc \\( \\vec{u}, \\vec{v} \\).</p>
+                    <p class="mb-3"><b>Độ dài</b> của vectơ là khoảng cách giữa điểm đầu và điểm cuối: \\( |\\vec{AB}| = AB \\).</p>
+                    <div class="bg-sky-900/20 p-3 rounded-lg border-l-2 border-sky-500 italic text-sky-100">
+                        <b>Công thức tọa độ:</b> Nếu \\( \\vec{u} = (x; y; z) \\) thì độ dài được tính bằng định lý Pytago mở rộng:
+                        <div class="text-center mt-2 font-bold text-base">\\( |\\vec{u}| = \\sqrt{x^2 + y^2 + z^2} \\)</div>
+                    </div>
+                `,
+                quiz: {
+                    q: "Cho vectơ \\( \\vec{a} = (2; -1; 2) \\). Hãy tính độ dài của vectơ \\( \\vec{a} \\).",
+                    opts: ["\\( |\\vec{a}| = 3 \\)", "\\( |\\vec{a}| = \\sqrt{5} \\)", "\\( |\\vec{a}| = 9 \\)", "\\( |\\vec{a}| = 5 \\)"],
+                    ans: 0,
+                    exp: "Áp dụng công thức: \\( |\\vec{a}| = \\sqrt{2^2 + (-1)^2 + 2^2} = \\sqrt{4 + 1 + 4} = \\sqrt{9} = 3 \\)."
+                }
+            },
+            add: {
+                title: "Tổng Vectơ",
+                legend: `
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-red-400 rounded"></div> Vectơ \\( \\vec{a} \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-green-400 rounded"></div> Vectơ \\( \\vec{b} \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-amber-400 rounded"></div> Tổng \\( \\vec{c} = \\vec{a} + \\vec{b} \\)</div>
+                `,
+                controls: `
+                    <div class="text-red-300 font-semibold mb-1">Vectơ \\( \\vec{a} \\) (Chỉ trục x):</div>
+                    <input type="range" min="-5" max="5" step="1" value="3" oninput="updateMath('add', 'a', 0, this.value)">
+                    <div class="text-right text-xs text-red-200 mb-3">\\( a_x = \\) <span id="val-ax">3</span></div>
+
+                    <div class="text-green-300 font-semibold mb-1">Vectơ \\( \\vec{b} \\) (Chỉ trục y):</div>
+                    <input type="range" min="-5" max="5" step="1" value="4" oninput="updateMath('add', 'b', 1, this.value)">
+                    <div class="text-right text-xs text-green-200 mb-3">\\( b_y = \\) <span id="val-by2">4</span></div>
+                    
+                    <div class="mt-2 text-center p-2 bg-amber-900/30 rounded border border-amber-500/30">
+                        Vectơ tổng: \\( \\vec{c} = (\\)<span id="val-cx" class="text-red-300">3</span>\\(;\\) <span id="val-cy" class="text-green-300">4</span> \\(; 0) \\)
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-emerald-400 font-bold text-lg mb-2 uppercase border-b border-emerald-400/30 pb-1">2. Tổng hai vectơ</h3>
+                    <p class="mb-3">Việc cộng hai vectơ trong không gian hoàn toàn tương tự trong mặt phẳng (Hình 2.10 SGK).</p>
+                    <ul class="list-disc pl-5 space-y-2 mb-3">
+                        <li><b>Quy tắc 3 điểm:</b> \\( \\vec{AB} + \\vec{BC} = \\vec{AC} \\)</li>
+                        <li><b>Quy tắc hình bình hành:</b> \\( \\vec{AB} + \\vec{AD} = \\vec{AC} \\)</li>
+                    </ul>
+                `,
+                quiz: {
+                    q: "Nếu tứ giác MNPQ là hình bình hành thì đẳng thức nào sau đây đúng?",
+                    opts: ["\\( \\vec{MN} + \\vec{NP} = \\vec{MQ} \\)", "\\( \\vec{MN} + \\vec{MQ} = \\vec{MP} \\)", "\\( \\vec{NM} + \\vec{NP} = \\vec{MQ} \\)", "\\( \\vec{MN} - \\vec{MQ} = \\vec{MP} \\)"],
+                    ans: 1,
+                    exp: "Theo quy tắc HBH: \\( \\vec{MN} + \\vec{MQ} = \\vec{MP} \\)."
+                }
+            },
+            box: {
+                title: "Quy tắc Hình hộp",
+                legend: `
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-red-400 rounded"></div> \\( \\vec{AB} \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-green-400 rounded"></div> \\( \\vec{AD} \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-blue-400 rounded"></div> \\( \\vec{AA'} \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-fuchsia-400 rounded"></div> Đường chéo \\( \\vec{AC'} \\)</div>
+                `,
+                controls: `
+                    <div class="text-slate-300 text-xs mb-2 italic">Thay đổi kích thước hình hộp:</div>
+                    <div class="text-red-300 font-semibold mb-1">Chiều dài x: <span id="val-bl">4</span></div>
+                    <input type="range" min="2" max="6" step="1" value="4" oninput="updateMath('box', 'l', 0, this.value)" class="mb-3">
+                    
+                    <div class="text-green-300 font-semibold mb-1">Chiều rộng y: <span id="val-bw">3</span></div>
+                    <input type="range" min="2" max="6" step="1" value="3" oninput="updateMath('box', 'w', 0, this.value)" class="mb-3">
+                    
+                    <div class="text-blue-300 font-semibold mb-1">Chiều cao z: <span id="val-bh">3</span></div>
+                    <input type="range" min="2" max="6" step="1" value="3" oninput="updateMath('box', 'h', 0, this.value)">
+                `,
+                theory: `
+                    <h3 class="text-purple-400 font-bold text-lg mb-2 uppercase border-b border-purple-400/30 pb-1">3. Quy tắc Hình hộp</h3>
+                    <p class="mb-3">Đây là quy tắc mở rộng của quy tắc hình bình hành vào không gian (Hình 2.14 SGK).</p>
+                    <p class="mb-2">Cho hình hộp \\( ABCD.A'B'C'D' \\), tổng của 3 vectơ cạnh xuất phát từ một đỉnh bằng vectơ đường chéo chính xuất phát từ đỉnh đó.</p>
+                    <div class="bg-purple-900/30 p-4 rounded-xl border border-purple-500/50 text-center">
+                        <div class="text-lg font-bold text-white">\\( \\vec{AB} + \\vec{AD} + \\vec{AA'} = \\vec{AC'} \\)</div>
+                    </div>
+                `,
+                quiz: {
+                    q: "Cho hình hộp ABCD.A'B'C'D'. Khi cộng 3 vectơ \\( \\vec{BB'} + \\vec{BA} + \\vec{BC} \\), ta được:",
+                    opts: ["\\( \\vec{AC'} \\)", "\\( \\vec{BD'} \\)", "\\( \\vec{B'D} \\)", "\\( \\vec{CA'} \\)"],
+                    ans: 1,
+                    exp: "Áp dụng quy tắc hình hộp tại đỉnh B: Tổng 3 cạnh xuất phát từ B sẽ bằng đường chéo chính xuất phát từ B là \\( \\vec{BD'} \\)."
+                }
+            },
+            dot: {
+                title: "Tích Vô Hướng",
+                legend: `
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-red-400 rounded"></div> Vectơ \\( \\vec{a} \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-green-400 rounded"></div> Vectơ \\( \\vec{b} \\)</div>
+                    <div class="flex items-center gap-2"><i class="fa-solid fa-angle-right text-amber-400"></i> Góc \\( \\alpha \\)</div>
+                `,
+                controls: `
+                    <div class="text-slate-300 text-xs mb-2">Giữ \\( \\vec{a} \\) cố định. Di chuyển \\( \\vec{b} \\):</div>
+                    <div class="text-green-300 font-semibold mb-1 flex justify-between">
+                        Góc quay (độ): <span id="val-angle-ui" class="font-bold text-white">0°</span>
+                    </div>
+                    <input type="range" min="0" max="180" step="5" value="0" oninput="updateMath('dot', 'angle', 0, this.value)">
+                    
+                    <div class="mt-4 text-center p-3 bg-amber-900/30 rounded-lg border border-amber-500/30 font-math">
+                        <div class="mb-1 text-slate-300 text-sm">Tích vô hướng \\( \\vec{a} \\cdot \\vec{b} \\):</div>
+                        <div id="val-dot" class="text-xl font-bold text-amber-400">16.00</div>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-amber-400 font-bold text-lg mb-2 uppercase border-b border-amber-400/30 pb-1">4. Góc & Tích vô hướng</h3>
+                    <p class="mb-2">Góc giữa hai vectơ \\( \\widehat{AOB} \\) tuân theo quy ước: \\( 0^\\circ \\le (\\vec{a}, \\vec{b}) \\le 180^\\circ \\) (Hình 2.21).</p>
+                    <div class="bg-black/40 p-3 rounded-lg border border-amber-500/50 mb-3 text-center">
+                        <b>Tích vô hướng:</b><br>
+                        \\( \\vec{a} \\cdot \\vec{b} = |\\vec{a}| \\cdot |\\vec{b}| \\cdot \\cos(\\vec{a}, \\vec{b}) \\)
+                    </div>
+                    <ul class="text-sm space-y-1 text-slate-300 list-disc pl-5">
+                        <li>Góc nhọn: Tích vô hướng > 0.</li>
+                        <li>Góc vuông: Tích vô hướng = 0 (Hai vectơ vuông góc).</li>
+                        <li>Góc tù: Tích vô hướng < 0.</li>
+                    </ul>
+                `,
+                quiz: {
+                    q: "Nếu hai vectơ khác vectơ-không có tích vô hướng \\( \\vec{u} \\cdot \\vec{v} = 0 \\) thì hai vectơ đó:",
+                    opts: ["Cùng hướng", "Ngược hướng", "Vuông góc", "Song song"],
+                    ans: 2,
+                    exp: "Khi tích vô hướng bằng 0, nghĩa là \\( \\cos(\\vec{u}, \\vec{v}) = 0 \\). Suy ra góc giữa chúng bằng \\( 90^\\circ \\)."
+                }
+            },
+            physics: {
+                title: "Ứng dụng Vật lý (Tính công)",
+                legend: `
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-rose-400 rounded"></div> Lực kéo \\( \\vec{F} \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-1 bg-emerald-400 rounded"></div> Quãng đường di chuyển \\( \\vec{d} \\)</div>
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 border border-white/50 bg-white/20"></div> Vật nặng</div>
+                `,
+                controls: `
+                    <div class="text-rose-300 font-semibold mb-1 flex justify-between">
+                        Độ lớn Lực kéo F (N): <span id="val-f" class="font-bold text-white">15</span>
+                    </div>
+                    <input type="range" min="5" max="30" step="1" value="15" oninput="updateMath('physics', 'f', 0, this.value)" class="mb-3">
+
+                    <div class="text-amber-300 font-semibold mb-1 flex justify-between">
+                        Góc hợp bởi lực F và mặt phẳng (độ): <span id="val-f-angle" class="font-bold text-white">45°</span>
+                    </div>
+                    <input type="range" min="0" max="90" step="5" value="45" oninput="updateMath('physics', 'angle', 0, this.value)">
+                    
+                    <div class="mt-4 text-center p-3 bg-rose-900/30 rounded-lg border border-rose-500/30 font-math">
+                        <div class="mb-1 text-slate-300 text-sm">Công sinh ra \\( A = \\vec{F} \\cdot \\vec{d} \\):</div>
+                        <div id="val-work" class="text-2xl font-bold text-rose-400">106.07 J</div>
+                    </div>
+                `,
+                theory: `
+                    <h3 class="text-rose-400 font-bold text-lg mb-2 uppercase border-b border-rose-400/30 pb-1">5. Ứng dụng: Công của lực</h3>
+                    <p class="mb-3">Theo <b>Vận dụng 4 (trang 57 SGK)</b>, nếu một lực \\( \\vec{F} \\) tác động làm vật di chuyển một quãng đường biểu diễn bởi vectơ \\( \\vec{d} = \\vec{MN} \\), thì công sinh ra được tính bằng <b>tích vô hướng</b> của hai vectơ này.</p>
+                    <div class="bg-rose-900/20 p-3 rounded-lg border border-rose-500/50 mb-3 text-center shadow-[inset_0_0_10px_rgba(244,63,94,0.2)]">
+                        <div class="text-lg font-bold text-white">\\( A = \\vec{F} \\cdot \\vec{d} = |\\vec{F}| \\cdot |\\vec{d}| \\cdot \\cos\\alpha \\)</div>
+                    </div>
+                    <p class="text-sm text-slate-300">Trong mô phỏng này, vật di chuyển quãng đường \\( d = 10 \\text{ m} \\). Hãy thử kéo thanh trượt Góc kéo để xem Công A thay đổi thế nào!</p>
+                `,
+                quiz: {
+                    q: "Giữ nguyên độ lớn lực kéo F. Theo công thức tính công, công sinh ra sẽ đạt giá trị <b>lớn nhất</b> khi góc hợp bởi lực kéo và hướng di chuyển bằng bao nhiêu?",
+                    opts: ["\\( 90^\\circ \\)", "\\( 45^\\circ \\)", "\\( 0^\\circ \\)", "\\( 180^\\circ \\)"],
+                    ans: 2,
+                    exp: "Chính xác! Công \\( A = F \\cdot d \\cdot \\cos\\alpha \\). Hàm số \\( \\cos\\alpha \\) đạt GTLN bằng 1 khi \\( \\alpha = 0^\\circ \\). Lúc này lực kéo cùng hướng hoàn toàn với hướng di chuyển nên hiệu suất truyền lực là cao nhất."
+                }
+            }
+        };
+
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(10, 8, 12);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 5;
+        controls.maxDistance = 30;
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 20, 10);
+        scene.add(dirLight);
+
+        const gridHelper = new THREE.GridHelper(20, 20, 0x3b82f6, 0x475569);
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.2;
+        scene.add(gridHelper);
+
+        const drawAxis = (dir, color) => scene.add(new THREE.ArrowHelper(dir, new THREE.Vector3(0,0,0), 10, color, 0.5, 0.3));
+        drawAxis(new THREE.Vector3(1,0,0), 0xf87171); // X
+        drawAxis(new THREE.Vector3(0,1,0), 0x4ade80); // Y
+        drawAxis(new THREE.Vector3(0,0,1), 0x60a5fa); // Z
+
+        let activeObjects = [];
+
+        function createVector(start, end, colorHex, thickness = 2) {
+            const dir = new THREE.Vector3().subVectors(end, start);
+            const length = dir.length();
+            if (length < 0.01) return null;
+            dir.normalize();
+            const arrow = new THREE.ArrowHelper(dir, start, length, colorHex, 0.6, 0.4);
+            arrow.line.material.linewidth = thickness; 
+            scene.add(arrow);
+            activeObjects.push(arrow);
+            return arrow;
+        }
+
+        function createDashedLine(start, end, colorHex) {
+            const geometry = new THREE.BufferGeometry().setFromPoints([start, end]);
+            const material = new THREE.LineDashedMaterial({ color: colorHex, dashSize: 0.2, gapSize: 0.1 });
+            const line = new THREE.Line(geometry, material);
+            line.computeLineDistances();
+            scene.add(line);
+            activeObjects.push(line);
+            return line;
+        }
+
+        function clearActiveObjects() {
+            activeObjects.forEach(obj => {
+                scene.remove(obj);
+                if(obj.geometry) obj.geometry.dispose();
+                if(obj.material) obj.material.dispose();
+                if(obj.line && obj.line.material) obj.line.material.dispose();
+            });
+            activeObjects = [];
+        }
+
+        function render3D() {
+            clearActiveObjects();
+            const O = new THREE.Vector3(0,0,0);
+
+            if (currentStation === 'basic') {
+                const u = mathState.basic.u;
+                const end = new THREE.Vector3(u[0], u[1], u[2]);
+                createVector(O, end, 0x38bdf8);
+                const px = new THREE.Vector3(u[0], 0, 0), py = new THREE.Vector3(0, u[1], 0), pz = new THREE.Vector3(0, 0, u[2]);
+                const pxz = new THREE.Vector3(u[0], 0, u[2]);
+                createDashedLine(px, pxz, 0xffffff); createDashedLine(pz, pxz, 0xffffff); createDashedLine(pxz, end, 0xffffff);
+                
+                const len = Math.sqrt(u[0]*u[0] + u[1]*u[1] + u[2]*u[2]);
+                if(document.getElementById('val-blen')) document.getElementById('val-blen').innerText = len.toFixed(2);
+
+            } else if (currentStation === 'add') {
+                const a = mathState.add.a, b = mathState.add.b;
+                const ptA = new THREE.Vector3(a[0], a[1], a[2]), ptB = new THREE.Vector3(b[0], b[1], b[2]);
+                const ptC = new THREE.Vector3(a[0]+b[0], a[1]+b[1], a[2]+b[2]);
+                createVector(O, ptA, 0xf87171); createVector(O, ptB, 0x4ade80); createVector(O, ptC, 0xfbbf24);
+                createDashedLine(ptA, ptC, 0xffffff); createDashedLine(ptB, ptC, 0xffffff);
+                if(document.getElementById('val-cx')) {
+                    document.getElementById('val-cx').innerText = (a[0]+b[0]).toFixed(1);
+                    document.getElementById('val-cy').innerText = (a[1]+b[1]).toFixed(1);
+                }
+            } else if (currentStation === 'box') {
+                const l = mathState.box.l, w = mathState.box.w, h = mathState.box.h;
+                const A = O, B = new THREE.Vector3(l, 0, 0), D_3d = new THREE.Vector3(0, 0, w), A_prime = new THREE.Vector3(0, h, 0);
+                const C_prime = new THREE.Vector3(l, h, w);
+                createVector(A, B, 0xf87171); createVector(A, D_3d, 0x4ade80); createVector(A, A_prime, 0x60a5fa);
+                createVector(A, C_prime, 0xe879f9);
+                
+                const boxGeo = new THREE.BoxGeometry(l, h, w);
+                boxGeo.translate(l/2, h/2, w/2);
+                const line = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 }));
+                scene.add(line); activeObjects.push(line);
+            } else if (currentStation === 'dot') {
+                const u = mathState.dot.u, v = mathState.dot.v;
+                const endU = new THREE.Vector3(u[0], u[1], u[2]), endV = new THREE.Vector3(v[0], v[1], v[2]);
+                createVector(O, endU, 0xf87171); createVector(O, endV, 0x4ade80);
+                
+                const dotProduct = u[0]*v[0] + u[1]*v[1] + u[2]*v[2];
+                if(document.getElementById('val-dot')) document.getElementById('val-dot').innerText = dotProduct.toFixed(2);
+                
+                if (endU.length() > 0 && endV.length() > 0) {
+                    const normU = endU.clone().normalize(), normV = endV.clone().normalize();
+                    const points = [];
+                    for(let i=0; i<=20; i++) points.push(new THREE.Vector3().lerpVectors(normU, normV, i/20).normalize().multiplyScalar(1.5));
+                    const arc = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({color: 0xfbbf24, linewidth: 3}));
+                    scene.add(arc); activeObjects.push(arc);
+                }
+            } else if (currentStation === 'physics') {
+                // Trạm Vật Lý Mới: Tính Công
+                const f_mag = mathState.physics.f_mag;
+                const angleRad = mathState.physics.angle * Math.PI / 180;
+                const d_mag = mathState.physics.d_mag;
+
+                // Vật nặng (Crate)
+                const crateGeo = new THREE.BoxGeometry(2, 2, 2);
+                const crateMat = new THREE.MeshStandardMaterial({color: 0x94a3b8, roughness: 0.8});
+                const crate = new THREE.Mesh(crateGeo, crateMat);
+                crate.position.set(0, 1, 0); // Đặt trên mặt đất
+                scene.add(crate);
+                activeObjects.push(crate);
+
+                // Vectơ Quãng đường di chuyển (d) dọc theo trục X
+                const dEnd = new THREE.Vector3(d_mag, 1, 0);
+                createVector(new THREE.Vector3(0, 1, 0), dEnd, 0x34d399, 4); // Emerald thick
+
+                // Vectơ Lực (F) hợp với trục X một góc alpha
+                const fStart = new THREE.Vector3(0, 2, 0); // Từ nóc hộp
+                const fx = Math.cos(angleRad) * (f_mag/2); // Scale down cho UI
+                const fy = Math.sin(angleRad) * (f_mag/2);
+                const fEnd = new THREE.Vector3(fx, 2 + fy, 0);
+                createVector(fStart, fEnd, 0xfb7185, 4); // Rose thick
+
+                // Vẽ cung góc giữa d và F
+                const vecD_dir = new THREE.Vector3(1, 0, 0);
+                const vecF_dir = new THREE.Vector3(Math.cos(angleRad), Math.sin(angleRad), 0);
+                const arcPts = [];
+                for(let i=0; i<=10; i++) {
+                    arcPts.push(new THREE.Vector3().lerpVectors(vecD_dir, vecF_dir, i/10).normalize().multiplyScalar(1.5).add(fStart));
+                }
+                const arc = new THREE.Line(new THREE.BufferGeometry().setFromPoints(arcPts), new THREE.LineBasicMaterial({color: 0xfcd34d}));
+                scene.add(arc);
+                activeObjects.push(arc);
+
+                // Cập nhật UI tính Công A = F * d * cos(alpha)
+                const work = f_mag * d_mag * Math.cos(angleRad);
+                if(document.getElementById('val-work')) document.getElementById('val-work').innerText = work.toFixed(2) + " J";
+            }
+        }
+
+        function switchStation(station) {
+            currentStation = station;
+            const data = stationData[station];
+
+            document.querySelectorAll('.menu-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`btn-${station}`).classList.add('active');
+
+            document.getElementById('controls-container').innerHTML = data.controls;
+            document.getElementById('legend-container').innerHTML = data.legend;
+            document.getElementById('tab-theory').innerHTML = data.theory;
+            
+            document.getElementById('quiz-question').innerHTML = data.quiz.q;
+            let optsHtml = '';
+            data.quiz.opts.forEach((opt, idx) => {
+                const letter = String.fromCharCode(65 + idx);
+                optsHtml += `<div class="quiz-opt rounded-xl p-3 flex items-center gap-3 bg-white/5" onclick="checkAnswer(${idx})">
+                        <div class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold text-slate-300 shrink-0">${letter}</div>
+                        <div class="text-sm">${opt}</div></div>`;
+            });
+            document.getElementById('quiz-options').innerHTML = optsHtml;
+            document.getElementById('quiz-feedback').classList.add('hidden');
+
+            if (window.MathJax) MathJax.typesetPromise();
+
+            // Set camera
+            if(station === 'physics') {
+                camera.position.set(5, 5, 15);
+                controls.target.set(3, 1, 0);
+            } else if(station === 'box') {
+                camera.position.set(12, 10, 15);
+                controls.target.set(0, 0, 0);
+            } else {
+                camera.position.set(8, 8, 12);
+                controls.target.set(0, 0, 0);
+            }
+            render3D();
+        }
+
+        function switchSubTab(tab) {
+            document.getElementById('sub-theory').className = "flex-1 py-3 text-sm font-bold border-b-2 flex items-center justify-center gap-2 transition-colors pointer-events-auto " + (tab === 'theory' ? "text-blue-400 border-blue-400" : "text-slate-400 border-transparent hover:text-white");
+            document.getElementById('sub-quiz').className = "flex-1 py-3 text-sm font-bold border-b-2 flex items-center justify-center gap-2 transition-colors pointer-events-auto " + (tab === 'quiz' ? "text-blue-400 border-blue-400" : "text-slate-400 border-transparent hover:text-white");
+            
+            document.getElementById('tab-theory').style.display = tab === 'theory' ? 'flex' : 'none';
+            document.getElementById('tab-quiz').style.display = tab === 'quiz' ? 'flex' : 'none';
+        }
+
+        function updateMath(station, variable, axisIdx, value) {
+            const val = parseFloat(value);
+            
+            if(station === 'basic') {
+                mathState.basic.u[axisIdx] = val;
+                document.getElementById(`val-b${['x','y','z'][axisIdx]}`).innerText = val;
+            } else if (station === 'add') {
+                if(variable === 'a') { mathState.add.a[0] = val; document.getElementById('val-ax').innerText = val; }
+                else { mathState.add.b[1] = val; document.getElementById('val-by2').innerText = val; }
+            } else if (station === 'box') {
+                mathState.box[variable] = val;
+                document.getElementById(`val-b${variable}`).innerText = val;
+            } else if (station === 'dot') {
+                document.getElementById('val-angle-ui').innerText = val + "°";
+                const angleRad = val * Math.PI / 180;
+                mathState.dot.v = [4 * Math.cos(angleRad), 4 * Math.sin(angleRad), 0];
+            } else if (station === 'physics') {
+                if(variable === 'f') {
+                    mathState.physics.f_mag = val;
+                    document.getElementById('val-f').innerText = val;
+                } else if(variable === 'angle') {
+                    mathState.physics.angle = val;
+                    document.getElementById('val-f-angle').innerText = val + "°";
+                }
+            }
+            render3D();
+        }
+
+        function checkAnswer(selectedIdx) {
+            const qData = stationData[currentStation].quiz;
+            const options = document.querySelectorAll('.quiz-opt');
+            const feedback = document.getElementById('quiz-feedback');
+            
+            options.forEach(opt => opt.classList.add('locked'));
+            feedback.classList.remove('hidden'); feedback.classList.add('flex');
+
+            if (selectedIdx === qData.ans) {
+                options[selectedIdx].classList.add('correct');
+                feedback.className = 'mt-2 p-4 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-green-900/40 border-green-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-check text-green-400"></i> <span class="text-green-300">Chính xác!</span>';
+            } else {
+                options[selectedIdx].classList.add('wrong');
+                options[qData.ans].classList.add('correct');
+                feedback.className = 'mt-2 p-4 rounded-xl flex flex-col gap-1 border shadow-lg backdrop-blur-md bg-red-900/40 border-red-500/50';
+                document.getElementById('feedback-title').innerHTML = '<i class="fa-solid fa-xmark text-red-400"></i> <span class="text-red-300">Chưa đúng!</span>';
+            }
+            document.getElementById('feedback-text').innerHTML = qData.exp;
+            if (window.MathJax) MathJax.typesetPromise([document.getElementById('feedback-text')]);
+        }
+
+        switchStation('basic');
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        window.onload = animate;
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

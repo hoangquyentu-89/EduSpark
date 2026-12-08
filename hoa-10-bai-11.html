@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Phòng Thí Nghiệm Hóa Học 10 - Liên Kết Ion (NaCl)</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background-color: #060913; color: white; }
+        #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        
+        /* UI Layer Overlay */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; }
+        .pointer-events-auto { pointer-events: auto; }
+        
+        /* Cyber-Chem Glassmorphism */
+        .glass-panel { background: rgba(6, 9, 19, 0.75); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8); }
+        .glass-btn { transition: all 0.3s ease; background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.4); color: #c4b5fd; font-family: 'Inter', sans-serif; }
+        .glass-btn:hover { background: rgba(139, 92, 246, 0.3); border-color: rgba(167, 139, 250, 0.9); transform: translateY(-2px); box-shadow: 0 0 15px rgba(139, 92, 246, 0.4); color: white; }
+        .glass-btn.active { background: rgba(124, 58, 237, 0.6); border-color: #c4b5fd; color: white; box-shadow: 0 0 20px rgba(139, 92, 246, 0.6); }
+        
+        .font-math { font-family: 'JetBrains Mono', monospace; }
+        
+        /* 3D Labels */
+        #labels-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .label-3d { position: absolute; transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.85); border: 1px solid rgba(255,255,255,0.2); padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 13px; text-align: center; white-space: nowrap; transition: opacity 0.2s; opacity: 0; color: white; pointer-events: none; text-shadow: 0 0 5px rgba(255,255,255,0.3); }
+        .label-3d.visible { opacity: 1; }
+
+        /* Quiz Overlay Panel */
+        #quiz-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 50; display: none; justify-content: center; align-items: center; pointer-events: auto; }
+        .quiz-option { transition: all 0.2s; cursor: pointer; }
+        .quiz-option:hover { background: rgba(139, 92, 246, 0.2); border-color: #a78bfa; }
+        .quiz-option.selected { background: rgba(124, 58, 237, 0.8); border-color: #c4b5fd; }
+        .quiz-option.correct { background: rgba(22, 163, 74, 0.8); border-color: #4ade80; }
+        .quiz-option.wrong { background: rgba(220, 38, 38, 0.8); border-color: #f87171; }
+        
+        /* Scrollbar */
+        .scroll-custom::-webkit-scrollbar { height: 6px; width: 6px; }
+        .scroll-custom::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); border-radius: 6px; }
+        .scroll-custom::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.5); border-radius: 6px; }
+        
+        /* Loading Screen */
+        #loader { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #060913; z-index: 99; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.8s; }
+        .spinner { width: 70px; height: 70px; border: 4px solid rgba(167, 139, 250, 0.1); border-radius: 50%; border-top-color: #a78bfa; animation: spin 1.5s linear infinite; box-shadow: 0 0 30px rgba(167, 139, 250, 0.3); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner mb-6"></div>
+        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-fuchsia-500 tracking-widest">KHỞI TẠO LIÊN KẾT...</h2>
+        <p class="text-violet-200 mt-2 text-sm opacity-70">Xây dựng Mạng tinh thể Ion</p>
+    </div>
+
+    <div id="webgl-container"></div>
+    <div id="labels-container"></div>
+
+    <div id="ui-layer" class="p-4 md:p-6 pb-8">
+        
+        <!-- Top Section -->
+        <div class="flex flex-col md:flex-row justify-between items-start gap-4 pointer-events-none h-full">
+            
+            <!-- Left Info Panel -->
+            <div class="glass-panel p-5 w-full md:w-[420px] pointer-events-auto flex flex-col h-auto max-h-[85vh] overflow-y-auto scroll-custom">
+                <div class="flex justify-between items-center mb-4 border-b border-violet-900 pb-3">
+                    <h1 class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-violet-300 to-purple-400">Hóa 10 - Chương 3</h1>
+                    <span class="bg-violet-900 text-violet-200 text-xs px-2 py-1 rounded-sm border border-violet-700 font-math">IONIC.BOND</span>
+                </div>
+                
+                <h2 id="station-title" class="text-lg font-bold text-white mb-2">Đang tải...</h2>
+                <div id="station-desc" class="text-sm text-gray-300 mb-4 leading-relaxed min-h-[80px]">
+                    Vui lòng chờ.
+                </div>
+
+                <!-- Dynamic Controls -->
+                <div id="controls-panel" class="mt-4 pt-4 border-t border-violet-900 hidden">
+                    
+                    <!-- Controls cho Trạm 1: Nhường nhận E -->
+                    <div id="ctrl-st1" class="hidden space-y-4">
+                        <div class="bg-gray-900 bg-opacity-60 p-3 rounded-lg border border-gray-700 flex justify-between items-center text-sm font-math">
+                            <span class="text-purple-400 font-bold">Na</span> 
+                            <span>$\rightarrow$</span> 
+                            <span class="text-pink-400 font-bold">Na$^+$</span>
+                            <span>+</span>
+                            <span class="text-yellow-400">1e$^-$</span>
+                        </div>
+                        <div class="bg-gray-900 bg-opacity-60 p-3 rounded-lg border border-gray-700 flex justify-between items-center text-sm font-math">
+                            <span class="text-green-400 font-bold">Cl</span> 
+                            <span>+</span>
+                            <span class="text-yellow-400">1e$^-$</span>
+                            <span>$\rightarrow$</span> 
+                            <span class="text-teal-400 font-bold">Cl$^-$</span>
+                        </div>
+                        <div class="flex gap-2 mt-4">
+                            <button id="btn-transfer-e" class="flex-1 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white font-bold py-2 px-4 rounded-lg shadow-[0_0_15px_rgba(139,92,246,0.5)] transition">⚡ KÍCH HOẠT NHƯỜNG/NHẬN</button>
+                            <button id="btn-reset-st1" class="glass-btn px-4 py-2 rounded-lg font-semibold text-sm">↺</button>
+                        </div>
+                    </div>
+
+                    <!-- Controls cho Trạm 2: Lực hút tĩnh điện -->
+                    <div id="ctrl-st2" class="hidden space-y-4">
+                        <div class="bg-violet-900 bg-opacity-30 p-3 rounded-lg border border-violet-700 text-sm text-center">
+                            Ion mang điện trái dấu hút nhau bằng lực tĩnh điện, tạo thành phân tử.
+                        </div>
+                        <div class="flex gap-2 mt-2">
+                            <button id="btn-attract" class="flex-1 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-bold py-2 px-4 rounded-lg shadow-[0_0_15px_rgba(225,29,72,0.5)] transition">🧲 TẠO LỰC HÚT TĨNH ĐIỆN</button>
+                            <button id="btn-reset-st2" class="glass-btn px-4 py-2 rounded-lg font-semibold text-sm">↺</button>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="mt-auto pt-6">
+                    <button id="btn-open-quiz" class="w-full bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold py-3 px-6 rounded-xl shadow-[0_0_20px_rgba(79,70,229,0.4)] transition transform hover:scale-105">
+                        📝 ÔN TẬP BÀI 11 (QUIZ)
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Right Legend -->
+            <div class="glass-panel p-4 pointer-events-auto hidden md:block w-64">
+                <h3 class="text-xs font-bold text-violet-400 uppercase tracking-widest mb-3 border-b border-violet-900 pb-2">Chú giải Nguyên tử / Ion</h3>
+                <div class="grid grid-cols-1 gap-3 text-xs font-medium text-gray-200">
+                    <div class="flex items-center gap-3"><div class="w-4 h-4 rounded-full bg-[#c084fc] shadow-[0_0_8px_#c084fc]"></div> Nguyên tử Sodium (Na)</div>
+                    <div class="flex items-center gap-3"><div class="w-4 h-4 rounded-full bg-[#f472b6] shadow-[0_0_8px_#f472b6]"></div> Cation Sodium (Na$^+$)</div>
+                    <div class="flex items-center gap-3"><div class="w-4 h-4 rounded-full bg-[#4ade80] shadow-[0_0_8px_#4ade80]"></div> Nguyên tử Chlorine (Cl)</div>
+                    <div class="flex items-center gap-3"><div class="w-4 h-4 rounded-full bg-[#2dd4bf] shadow-[0_0_8px_#2dd4bf]"></div> Anion Chloride (Cl$^-$)</div>
+                    <div class="flex items-center gap-3"><div class="w-2 h-2 rounded-full bg-[#facc15] shadow-[0_0_8px_#facc15]"></div> Electron ($e^-$)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="w-full pointer-events-auto overflow-x-auto scroll-custom pb-2 mt-auto">
+            <div class="glass-panel p-2 flex gap-2 w-max mx-auto rounded-xl">
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide active" data-target="0">0. Tổng quan</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="1">1. Nhường - Nhận Electron</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="2">2. Lực hút Tĩnh điện</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="3">3. Mạng tinh thể Ion</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="quiz-overlay">
+        <div class="glass-panel p-6 w-full max-w-2xl mx-4 relative max-h-[90vh] overflow-y-auto scroll-custom">
+            <button id="btn-close-quiz" class="absolute top-4 right-4 text-gray-400 hover:text-white text-2xl font-bold leading-none">&times;</button>
+            <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-pink-500 mb-6 border-b border-gray-700 pb-2">📝 BÀI TẬP: LIÊN KẾT ION</h2>
+            
+            <div id="quiz-container" class="space-y-6">
+                <!-- Questions injected via JS -->
+            </div>
+            
+            <div class="mt-6 pt-4 border-t border-gray-700 flex justify-between items-center">
+                <div class="text-lg font-math font-bold">Điểm: <span id="quiz-score" class="text-green-400">0</span> / 5</div>
+                <button id="btn-submit-quiz" class="bg-violet-600 hover:bg-violet-500 text-white font-bold py-2 px-6 rounded-lg transition">Nộp bài</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x060913, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 5;
+        controls.maxDistance = 100;
+
+        // Lights
+        scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+        const pointLight = new THREE.PointLight(0xffffff, 1, 100);
+        pointLight.position.set(10, 20, 10);
+        scene.add(pointLight);
+
+        // Core data
+        const activeLabels = [];
+        const stations = []; 
+        let currentStation = 0;
+        const clock = new THREE.Clock();
+
+        // State Machine
+        const state = {
+            st1: { active: false, naAtom: null, clAtom: null, electron: null, eAngle: 0 },
+            st2: { active: false, naIon: null, clIon: null },
+            st3: { group: null, atoms: [] }
+        };
+
+        // Utility: Create HTML Labels
+        function createLabel(text, position, parent = scene, extraClass = "") {
+            const el = document.createElement('div');
+            el.className = `label-3d ${extraClass}`;
+            el.innerHTML = text;
+            document.getElementById('labels-container').appendChild(el);
+            const obj = { element: el, pos: position.clone(), parent: parent };
+            activeLabels.push(obj);
+            return obj;
+        }
+
+        // --- STREAMING_CHUNK:Station 1 Builder (Electron Transfer) ---
+        function buildStation1(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Sodium Atom (Na)
+            const naGroup = new THREE.Group();
+            naGroup.position.set(-6, 0, 0);
+            
+            const naCore = new THREE.Mesh(new THREE.SphereGeometry(1.5, 32, 32), new THREE.MeshStandardMaterial({color: 0xc084fc, metalness: 0.3, roughness: 0.4, emissive: 0x4c1d95, emissiveIntensity: 0.2}));
+            naGroup.add(naCore);
+            
+            // Na outer shell (orbit)
+            const naOrbit = new THREE.Mesh(new THREE.TorusGeometry(3.5, 0.05, 16, 64), new THREE.MeshBasicMaterial({color: 0xc084fc, transparent: true, opacity: 0.5}));
+            naOrbit.rotation.x = Math.PI / 2;
+            naGroup.add(naOrbit);
+
+            // The transferring electron
+            const electron = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), new THREE.MeshStandardMaterial({color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1}));
+            electron.position.set(3.5, 0, 0); // On the orbit
+            naGroup.add(electron);
+            
+            state.st1.naAtom = naGroup;
+            state.st1.naCore = naCore;
+            state.st1.electron = electron;
+            state.st1.naLabel = createLabel("<span class='text-purple-300 text-lg'>Na</span><br>Nguyên tử Sodium<br><span class='text-xs'>(2, 8, 1)</span>", new THREE.Vector3(0, -2.5, 0), naGroup);
+            group.add(naGroup);
+
+            // Chlorine Atom (Cl)
+            const clGroup = new THREE.Group();
+            clGroup.position.set(6, 0, 0);
+            
+            const clCore = new THREE.Mesh(new THREE.SphereGeometry(1.2, 32, 32), new THREE.MeshStandardMaterial({color: 0x4ade80, metalness: 0.2, roughness: 0.5, emissive: 0x14532d, emissiveIntensity: 0.2}));
+            clGroup.add(clCore);
+            
+            // Cl outer shell
+            const clOrbit = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.05, 16, 64), new THREE.MeshBasicMaterial({color: 0x4ade80, transparent: true, opacity: 0.5}));
+            clOrbit.rotation.x = Math.PI / 2;
+            clGroup.add(clOrbit);
+
+            // Existing 7 electrons on Cl
+            for(let i=0; i<7; i++) {
+                const angle = (i/7) * Math.PI * 2;
+                const eMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), new THREE.MeshStandardMaterial({color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 0.5}));
+                eMesh.position.set(Math.cos(angle)*3.2, 0, Math.sin(angle)*3.2);
+                clGroup.add(eMesh);
+            }
+
+            state.st1.clAtom = clGroup;
+            state.st1.clCore = clCore;
+            state.st1.clLabel = createLabel("<span class='text-green-300 text-lg'>Cl</span><br>Nguyên tử Chlorine<br><span class='text-xs'>(2, 8, 7)</span>", new THREE.Vector3(0, -2.5, 0), clGroup);
+            group.add(clGroup);
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 8, 25)) };
+        }
+
+        // --- STREAMING_CHUNK:Station 2 Builder (Electrostatic Attraction) ---
+        function buildStation2(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            // Na+ Cation
+            const naIon = new THREE.Mesh(new THREE.SphereGeometry(1.2, 32, 32), new THREE.MeshStandardMaterial({color: 0xf472b6, emissive: 0xbe185d, emissiveIntensity: 0.5}));
+            naIon.position.set(-8, 0, 0);
+            group.add(naIon);
+            state.st2.naIon = naIon;
+            state.st2.naLabel = createLabel("<span class='text-pink-300 text-lg font-math'>Na$^+$</span><br>Cation", new THREE.Vector3(0, 2.5, 0), naIon);
+
+            // Cl- Anion
+            const clIon = new THREE.Mesh(new THREE.SphereGeometry(1.6, 32, 32), new THREE.MeshStandardMaterial({color: 0x2dd4bf, emissive: 0x0f766e, emissiveIntensity: 0.5}));
+            clIon.position.set(8, 0, 0);
+            group.add(clIon);
+            state.st2.clIon = clIon;
+            state.st2.clLabel = createLabel("<span class='text-teal-300 text-lg font-math'>Cl$^-$</span><br>Anion", new THREE.Vector3(0, 2.5, 0), clIon);
+
+            // Invisible line connecting them to show force field later
+            const forceLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,0)]);
+            const forceLineMat = new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.5, gapSize: 0.5 });
+            const forceLine = new THREE.Line(forceLineGeo, forceLineMat);
+            group.add(forceLine);
+            state.st2.forceLine = forceLine;
+
+            state.st2.resultLabel = createLabel("<span class='text-yellow-300 text-xl font-math'>Phân tử NaCl</span>", new THREE.Vector3(0, -3, 0), group);
+            state.st2.resultLabel.element.classList.remove('visible'); // Hidden initially
+            state.st2.resultLabel.element.style.opacity = 0;
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(0, 5, 25)) };
+        }
+
+        // --- STREAMING_CHUNK:Station 3 Builder (Crystal Lattice) ---
+        function buildStation3(pos) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+            state.st3.group = group;
+
+            const gridSize = 3; // 3x3x3 cube
+            const spacing = 3;
+            const offset = (gridSize - 1) * spacing / 2;
+
+            const naMat = new THREE.MeshStandardMaterial({color: 0xf472b6, emissive: 0xbe185d, emissiveIntensity: 0.3}); // Pinkish Na+
+            const clMat = new THREE.MeshStandardMaterial({color: 0x2dd4bf, emissive: 0x0f766e, emissiveIntensity: 0.3}); // Teal Cl-
+            
+            const lineMat = new THREE.LineBasicMaterial({color: 0x64748b, transparent: true, opacity: 0.3});
+
+            for(let x = 0; x < gridSize; x++) {
+                for(let y = 0; y < gridSize; y++) {
+                    for(let z = 0; z < gridSize; z++) {
+                        const isNa = (x + y + z) % 2 === 0;
+                        const mat = isNa ? naMat : clMat;
+                        const radius = isNa ? 0.6 : 0.9; // Cl- is larger than Na+
+
+                        const sphere = new THREE.Mesh(new THREE.SphereGeometry(radius, 16, 16), mat);
+                        sphere.position.set(x * spacing - offset, y * spacing - offset, z * spacing - offset);
+                        group.add(sphere);
+                        state.st3.atoms.push(sphere);
+
+                        // Draw lines to adjacent atoms to visualize lattice
+                        if (x < gridSize - 1) {
+                            const p1 = sphere.position;
+                            const p2 = new THREE.Vector3((x+1)*spacing - offset, y*spacing - offset, z*spacing - offset);
+                            const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), lineMat);
+                            group.add(line);
+                        }
+                        if (y < gridSize - 1) {
+                            const p1 = sphere.position;
+                            const p2 = new THREE.Vector3(x*spacing - offset, (y+1)*spacing - offset, z*spacing - offset);
+                            const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), lineMat);
+                            group.add(line);
+                        }
+                        if (z < gridSize - 1) {
+                            const p1 = sphere.position;
+                            const p2 = new THREE.Vector3(x*spacing - offset, y*spacing - offset, (z+1)*spacing - offset);
+                            const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), lineMat);
+                            group.add(line);
+                        }
+                    }
+                }
+            }
+
+            createLabel("<span class='text-white text-lg'>Mạng tinh thể muối ăn (NaCl)</span>", new THREE.Vector3(0, offset + 2, 0), group);
+
+            scene.add(group);
+            return { group, pos, camTarget: pos.clone().add(new THREE.Vector3(12, 10, 20)) };
+        }
+
+        // --- STREAMING_CHUNK:Info Data and Interactions ---
+        const infoData = [
+            { 
+                title: "Toàn cảnh Liên kết Ion", 
+                desc: "Chào mừng đến phòng Lab Hóa học. Liên kết ion được hình thành bởi lực hút tĩnh điện giữa các ion mang điện tích trái dấu.<br>Loại liên kết này thường xảy ra giữa Kim loại điển hình (nhường e) và Phi kim điển hình (nhận e).",
+                ctrlId: null
+            },
+            { 
+                title: "1. Quá trình Nhường - Nhận Electron", 
+                desc: "Nguyên tử Natri (Na) có 1 electron lớp ngoài cùng, dễ dàng <b>nhường</b> đi để đạt cấu hình bền của khí hiếm, trở thành cation $Na^+$.<br>Nguyên tử Clo (Cl) có 7 electron lớp ngoài cùng, dễ dàng <b>nhận</b> 1 e để thành anion $Cl^-$.",
+                ctrlId: "ctrl-st1"
+            },
+            { 
+                title: "2. Lực hút tĩnh điện", 
+                desc: "Sau khi nhường nhận electron, ta có 2 ion trái dấu: Cation $Na^+$ và Anion $Cl^-$.<br>Hai ion này sẽ hút nhau bằng <b>lực tĩnh điện</b> rất mạnh để tạo thành phân tử $NaCl$.",
+                ctrlId: "ctrl-st2"
+            },
+            { 
+                title: "3. Mạng tinh thể Ion", 
+                desc: "Trong thực tế, các ion không đứng độc lập từng đôi một mà tập hợp thành một mạng lưới 3D khổng lồ gọi là <b>Mạng tinh thể</b>.<br>Trong tinh thể $NaCl$, mỗi ion $Na^+$ được bao quanh bởi 6 ion $Cl^-$ và ngược lại, tạo cấu trúc lập phương rất vững chắc.",
+                ctrlId: null
+            }
+        ];
+
+        stations.push( { group: new THREE.Group(), pos: new THREE.Vector3(0,0,0), camTarget: new THREE.Vector3(0, 30, 60) } ); // 0: Overview
+        stations.push( buildStation1(new THREE.Vector3(-40, 0, 0)) );
+        stations.push( buildStation2(new THREE.Vector3(0, 0, -40)) );
+        stations.push( buildStation3(new THREE.Vector3(40, 0, 0)) );
+
+        function changeStation(index) {
+            currentStation = index;
+            
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.nav-btn[data-target="${index}"]`).classList.add('active');
+            
+            document.getElementById('station-title').innerHTML = infoData[index].title;
+            document.getElementById('station-desc').innerHTML = infoData[index].desc;
+
+            document.getElementById('controls-panel').classList.add('hidden');
+            ['ctrl-st1', 'ctrl-st2'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            
+            if(infoData[index].ctrlId) {
+                document.getElementById('controls-panel').classList.remove('hidden');
+                document.getElementById(infoData[index].ctrlId).classList.remove('hidden');
+            }
+
+            const st = stations[index];
+            new TWEEN.Tween(camera.position)
+                .to({ x: st.camTarget.x, y: st.camTarget.y, z: st.camTarget.z }, 1500)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+                
+            new TWEEN.Tween(controls.target)
+                .to({ x: st.pos.x, y: st.pos.y, z: st.pos.z }, 1500)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => changeStation(parseInt(e.target.dataset.target)));
+        });
+
+        // --- STREAMING_CHUNK:Station 1 Interactions (Transfer e) ---
+        document.getElementById('btn-transfer-e').addEventListener('click', () => {
+            if(state.st1.active) return;
+            state.st1.active = true;
+
+            // Stop rotating locally for the transfer
+            
+            // Transform local coordinates of electron to global, then to Cl local
+            const startPos = state.st1.electron.position.clone();
+            const endPosWorld = new THREE.Vector3(-3.2, 0, 0); // Position on Cl orbit
+            
+            // Convert to world then to Na local to tween properly
+            const targetLocal = state.st1.naAtom.worldToLocal(state.st1.clAtom.localToWorld(endPosWorld));
+
+            // Tween Electron movement
+            new TWEEN.Tween(state.st1.electron.position)
+                .to({ x: targetLocal.x, y: targetLocal.y, z: targetLocal.z }, 2000)
+                .easing(TWEEN.Easing.Quadratic.InOut)
+                .onComplete(() => {
+                    // Reparent to Cl for cleanliness (optional visually, but good logic)
+                    // Update Colors and Sizes
+                    new TWEEN.Tween(state.st1.naCore.scale).to({x: 0.8, y: 0.8, z: 0.8}, 500).start();
+                    state.st1.naCore.material.color.setHex(0xf472b6); // Change to Na+ color
+                    state.st1.naCore.material.emissive.setHex(0xbe185d);
+                    state.st1.naLabel.element.innerHTML = "<span class='text-pink-300 text-xl font-math'>Na$^+$</span><br>Cation Sodium<br><span class='text-xs'>(2, 8)</span>";
+
+                    new TWEEN.Tween(state.st1.clCore.scale).to({x: 1.3, y: 1.3, z: 1.3}, 500).start();
+                    state.st1.clCore.material.color.setHex(0x2dd4bf); // Change to Cl- color
+                    state.st1.clCore.material.emissive.setHex(0x0f766e);
+                    state.st1.clLabel.element.innerHTML = "<span class='text-teal-300 text-xl font-math'>Cl$^-$</span><br>Anion Chloride<br><span class='text-xs'>(2, 8, 8)</span>";
+                })
+                .start();
+        });
+
+        document.getElementById('btn-reset-st1').addEventListener('click', () => {
+            state.st1.active = false;
+            state.st1.electron.position.set(3.5, 0, 0); // Reset local pos
+
+            state.st1.naCore.scale.set(1, 1, 1);
+            state.st1.naCore.material.color.setHex(0xc084fc);
+            state.st1.naCore.material.emissive.setHex(0x4c1d95);
+            state.st1.naLabel.element.innerHTML = "<span class='text-purple-300 text-lg'>Na</span><br>Nguyên tử Sodium<br><span class='text-xs'>(2, 8, 1)</span>";
+
+            state.st1.clCore.scale.set(1, 1, 1);
+            state.st1.clCore.material.color.setHex(0x4ade80);
+            state.st1.clCore.material.emissive.setHex(0x14532d);
+            state.st1.clLabel.element.innerHTML = "<span class='text-green-300 text-lg'>Cl</span><br>Nguyên tử Chlorine<br><span class='text-xs'>(2, 8, 7)</span>";
+        });
+
+        // --- STREAMING_CHUNK:Station 2 Interactions (Electrostatic Attraction) ---
+        document.getElementById('btn-attract').addEventListener('click', () => {
+            if(state.st2.active) return;
+            state.st2.active = true;
+
+            const targetX = 1.4; // They meet in middle, radius ~1.2 and 1.6
+
+            // Draw Dashed line
+            const pts = [new THREE.Vector3(-8,0,0), new THREE.Vector3(8,0,0)];
+            state.st2.forceLine.geometry.setFromPoints(pts);
+            state.st2.forceLine.computeLineDistances();
+
+            new TWEEN.Tween(state.st2.naIon.position)
+                .to({ x: -targetX }, 2000)
+                .easing(TWEEN.Easing.Cubic.In)
+                .start();
+
+            new TWEEN.Tween(state.st2.clIon.position)
+                .to({ x: targetX }, 2000)
+                .easing(TWEEN.Easing.Cubic.In)
+                .onUpdate(() => {
+                    // Update force line
+                    const p1 = state.st2.naIon.position;
+                    const p2 = state.st2.clIon.position;
+                    state.st2.forceLine.geometry.setFromPoints([p1, p2]);
+                    state.st2.forceLine.computeLineDistances();
+                })
+                .onComplete(() => {
+                    state.st2.forceLine.visible = false;
+                    state.st2.resultLabel.element.style.opacity = 1;
+                    
+                    // Shake effect on collide
+                    const group = stations[2].group;
+                    new TWEEN.Tween(group.rotation)
+                        .to({ z: 0.1 }, 50)
+                        .yoyo(true)
+                        .repeat(5)
+                        .start();
+                })
+                .start();
+        });
+
+        document.getElementById('btn-reset-st2').addEventListener('click', () => {
+            state.st2.active = false;
+            state.st2.naIon.position.set(-8, 0, 0);
+            state.st2.clIon.position.set(8, 0, 0);
+            state.st2.forceLine.geometry.setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,0)]);
+            state.st2.forceLine.visible = true;
+            state.st2.resultLabel.element.style.opacity = 0;
+            stations[2].group.rotation.set(0,0,0);
+        });
+
+        // --- STREAMING_CHUNK:Quiz Logic ---
+        const quizData = [
+            {
+                q: "Liên kết ion thường được hình thành giữa các nguyên tố nào?",
+                options: ["Phi kim và Phi kim", "Kim loại điển hình và Phi kim điển hình", "Kim loại và Kim loại", "Khí hiếm và Kim loại"],
+                ans: 1
+            },
+            {
+                q: "Nguyên tử Na (Z=11) nhường 1 electron sẽ tạo thành ion có cấu hình electron giống khí hiếm nào?",
+                options: ["Helium (He)", "Argon (Ar)", "Neon (Ne)", "Krypton (Kr)"],
+                ans: 2
+            },
+            {
+                q: "Trong mạng tinh thể NaCl, mỗi ion Na+ được bao quanh bởi bao nhiêu ion Cl-?",
+                options: ["4", "6", "8", "12"],
+                ans: 1
+            },
+            {
+                q: "Đặc điểm nào sau đây KHÔNG phải là đặc điểm của hợp chất ion?",
+                options: ["Tồn tại ở trạng thái khí ở điều kiện thường", "Có nhiệt độ nóng chảy cao", "Dễ tan trong nước", "Dẫn điện khi nóng chảy hoặc hòa tan"],
+                ans: 0
+            },
+            {
+                q: "Bản chất của liên kết ion là gì?",
+                options: ["Sự dùng chung electron", "Lực hút tĩnh điện giữa các ion mang điện tích trái dấu", "Sự nhường hoàn toàn proton", "Lực hấp dẫn giữa các khối lượng lớn"],
+                ans: 1
+            }
+        ];
+
+        let userAnswers = new Array(quizData.length).fill(null);
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+            quizData.forEach((item, qIndex) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = "mb-6 bg-gray-900 bg-opacity-70 p-4 rounded-xl border border-gray-700";
+                
+                const qTitle = document.createElement('h3');
+                qTitle.className = "text-lg font-bold mb-3 text-violet-300";
+                qTitle.innerHTML = `Câu ${qIndex + 1}: ${item.q}`;
+                qDiv.appendChild(qTitle);
+
+                const optsGrid = document.createElement('div');
+                optsGrid.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
+                
+                item.options.forEach((optText, oIndex) => {
+                    const optBtn = document.createElement('div');
+                    optBtn.className = "quiz-option bg-gray-800 border border-gray-600 rounded-lg p-3 text-center";
+                    optBtn.innerHTML = optText;
+                    optBtn.onclick = () => selectOption(qIndex, oIndex, optsGrid);
+                    optsGrid.appendChild(optBtn);
+                });
+                
+                qDiv.appendChild(optsGrid);
+                container.appendChild(qDiv);
+            });
+        }
+
+        function selectOption(qIndex, oIndex, gridEl) {
+            userAnswers[qIndex] = oIndex;
+            Array.from(gridEl.children).forEach((child, idx) => {
+                child.classList.remove('selected');
+                if (idx === oIndex) child.classList.add('selected');
+            });
+        }
+
+        document.getElementById('btn-open-quiz').addEventListener('click', () => {
+            renderQuiz();
+            userAnswers.fill(null);
+            document.getElementById('quiz-score').innerText = "0";
+            document.getElementById('btn-submit-quiz').style.display = 'block';
+            document.getElementById('quiz-overlay').style.display = 'flex';
+        });
+
+        document.getElementById('btn-close-quiz').addEventListener('click', () => {
+            document.getElementById('quiz-overlay').style.display = 'none';
+        });
+
+        document.getElementById('btn-submit-quiz').addEventListener('click', () => {
+            let score = 0;
+            const qDivs = document.getElementById('quiz-container').children;
+            
+            quizData.forEach((item, qIndex) => {
+                const optsGrid = qDivs[qIndex].children[1];
+                const selectedIdx = userAnswers[qIndex];
+                
+                Array.from(optsGrid.children).forEach((child, idx) => {
+                    child.classList.remove('selected', 'correct', 'wrong');
+                    if (idx === item.ans) {
+                        child.classList.add('correct');
+                    } else if (idx === selectedIdx) {
+                        child.classList.add('wrong');
+                    }
+                });
+
+                if (selectedIdx === item.ans) score++;
+            });
+            
+            document.getElementById('quiz-score').innerText = score;
+            document.getElementById('btn-submit-quiz').style.display = 'none';
+        });
+
+        // --- STREAMING_CHUNK:Render Loop & Label Projection ---
+        function updateLabels() {
+            const hw = window.innerWidth / 2;
+            const hh = window.innerHeight / 2;
+            
+            activeLabels.forEach(label => {
+                const pos = label.pos.clone();
+                if(label.parent && label.parent !== scene) {
+                    label.parent.localToWorld(pos);
+                }
+                pos.project(camera);
+                
+                if (pos.z > 1 || pos.x < -1.2 || pos.x > 1.2 || pos.y < -1.2 || pos.y > 1.2) {
+                    label.element.classList.remove('visible');
+                } else {
+                    label.element.classList.add('visible');
+                    label.element.style.left = (pos.x * hw + hw) + 'px';
+                    label.element.style.top = (-(pos.y * hh) + hh) + 'px';
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            controls.update();
+
+            const delta = clock.getDelta();
+            const elapsedTime = clock.getElapsedTime();
+
+            // Rotate atoms in Station 1 (if not actively transferring)
+            if(!state.st1.active) {
+                state.st1.eAngle -= delta * 2; // Rotate electron around Na
+                state.st1.electron.position.set(Math.cos(state.st1.eAngle)*3.5, 0, Math.sin(state.st1.eAngle)*3.5);
+            }
+
+            // Slowly rotate Crystal Lattice in Station 3
+            if(state.st3.group) {
+                state.st3.group.rotation.y = elapsedTime * 0.2;
+                state.st3.group.rotation.x = Math.sin(elapsedTime * 0.5) * 0.1;
+            }
+
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start
+        window.onload = () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 800);
+                
+                changeStation(0); 
+                animate();
+            }, 1000);
+        };
+    </script>
+</body>
+</html>

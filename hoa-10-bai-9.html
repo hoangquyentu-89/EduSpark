@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Phòng Thí Nghiệm Hóa Học 10 - Ôn tập Chương 2: Bảng Tuần Hoàn</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background-color: #020617; color: white; }
+        #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        
+        /* UI Layer Overlay */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; }
+        .pointer-events-auto { pointer-events: auto; }
+        
+        /* Cyber-Chem Glassmorphism */
+        .glass-panel { background: rgba(2, 6, 23, 0.75); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(14, 165, 233, 0.3); border-radius: 12px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8); }
+        .glass-btn { transition: all 0.3s ease; background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(14, 165, 233, 0.4); color: #7dd3fc; font-family: 'Inter', sans-serif; }
+        .glass-btn:hover { background: rgba(14, 165, 233, 0.3); border-color: rgba(56, 189, 248, 0.9); transform: translateY(-2px); box-shadow: 0 0 15px rgba(14, 165, 233, 0.4); color: white; }
+        .glass-btn.active { background: rgba(2, 132, 199, 0.6); border-color: #7dd3fc; color: white; box-shadow: 0 0 20px rgba(14, 165, 233, 0.6); }
+        
+        .font-math { font-family: 'JetBrains Mono', monospace; }
+        
+        /* 3D Labels */
+        #labels-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .label-3d { position: absolute; transform: translate(-50%, -100%); background: rgba(0, 0, 0, 0.85); border: 1px solid rgba(255,255,255,0.2); padding: 4px 8px; border-radius: 6px; font-weight: 700; text-align: center; white-space: nowrap; transition: opacity 0.2s; opacity: 0; color: white; pointer-events: none; text-shadow: 0 0 5px rgba(255,255,255,0.3); }
+        .label-3d.visible { opacity: 1; }
+
+        /* Quiz Overlay Panel */
+        #quiz-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 50; display: none; justify-content: center; align-items: center; pointer-events: auto; }
+        .quiz-option { transition: all 0.2s; cursor: pointer; }
+        .quiz-option:hover { background: rgba(14, 165, 233, 0.2); border-color: #38bdf8; }
+        .quiz-option.selected { background: rgba(2, 132, 199, 0.8); border-color: #7dd3fc; }
+        .quiz-option.correct { background: rgba(22, 163, 74, 0.8); border-color: #4ade80; }
+        .quiz-option.wrong { background: rgba(220, 38, 38, 0.8); border-color: #f87171; }
+        
+        /* Scrollbar */
+        .scroll-custom::-webkit-scrollbar { height: 6px; width: 6px; }
+        .scroll-custom::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); border-radius: 6px; }
+        .scroll-custom::-webkit-scrollbar-thumb { background: rgba(14, 165, 233, 0.5); border-radius: 6px; }
+        
+        /* Loading Screen */
+        #loader { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #020617; z-index: 99; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.8s; }
+        .spinner { width: 70px; height: 70px; border: 4px solid rgba(56, 189, 248, 0.1); border-radius: 50%; border-top-color: #38bdf8; animation: spin 1.5s linear infinite; box-shadow: 0 0 30px rgba(56, 189, 248, 0.3); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loader">
+        <div class="spinner mb-6"></div>
+        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-500 tracking-widest">TẢI DỮ LIỆU TUẦN HOÀN...</h2>
+        <p class="text-sky-200 mt-2 text-sm opacity-70">Khởi tạo Bảng Tuần Hoàn 3D</p>
+    </div>
+
+    <!-- WebGL Canvas -->
+    <div id="webgl-container"></div>
+    <div id="labels-container"></div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer" class="p-4 md:p-6 pb-8">
+        
+        <!-- Top Section -->
+        <div class="flex flex-col md:flex-row justify-between items-start gap-4 pointer-events-none h-full">
+            
+            <!-- Left Info Panel -->
+            <div class="glass-panel p-5 w-full md:w-[400px] pointer-events-auto flex flex-col h-auto max-h-[85vh] overflow-y-auto scroll-custom">
+                <div class="flex justify-between items-center mb-4 border-b border-sky-900 pb-3">
+                    <h1 class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-blue-400">Hóa 10 - Chương 2</h1>
+                    <span class="bg-sky-900 text-sky-200 text-xs px-2 py-1 rounded-sm border border-sky-700 font-math">PERIODIC.3D</span>
+                </div>
+                
+                <h2 id="station-title" class="text-lg font-bold text-white mb-2">Đang tải...</h2>
+                <div id="station-desc" class="text-sm text-gray-300 mb-4 leading-relaxed min-h-[80px]">
+                    Vui lòng chờ.
+                </div>
+
+                <div class="mt-auto pt-4 border-t border-sky-900">
+                    <button id="btn-open-quiz" class="w-full bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold py-3 px-6 rounded-xl shadow-[0_0_20px_rgba(79,70,229,0.4)] transition transform hover:scale-105">
+                        📝 ÔN TẬP CHƯƠNG 2 (QUIZ)
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Right Legend -->
+            <div class="glass-panel p-4 pointer-events-auto hidden md:block w-64">
+                <h3 class="text-xs font-bold text-sky-400 uppercase tracking-widest mb-3 border-b border-sky-900 pb-2">Chú giải Loại nguyên tố</h3>
+                <div class="grid grid-cols-1 gap-2 text-xs font-medium text-gray-200">
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 rounded-sm bg-[#ef4444]"></div> Kim loại kiềm (Nhóm IA)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 rounded-sm bg-[#f97316]"></div> Kim loại kiềm thổ (IIA)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 rounded-sm bg-[#14b8a6]"></div> Á kim (Metalloids)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 rounded-sm bg-[#22c55e]"></div> Phi kim (Nonmetals)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 rounded-sm bg-[#3b82f6]"></div> Halogen (Nhóm VIIA)</div>
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 rounded-sm bg-[#a855f7]"></div> Khí hiếm (Nhóm VIIIA)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="w-full pointer-events-auto overflow-x-auto scroll-custom pb-2 mt-auto">
+            <div class="glass-panel p-2 flex gap-2 w-max mx-auto rounded-xl">
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide active" data-target="0">0. Bảng Tuần Hoàn Cơ Bản</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="1">1. Quy luật Bán kính Nguyên tử</button>
+                <button class="nav-btn glass-btn px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide" data-target="2">2. Quy luật Độ âm điện</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Overlay Panel -->
+    <div id="quiz-overlay">
+        <div class="glass-panel p-6 w-full max-w-2xl mx-4 relative max-h-[90vh] overflow-y-auto scroll-custom">
+            <button id="btn-close-quiz" class="absolute top-4 right-4 text-gray-400 hover:text-white text-2xl font-bold leading-none">&times;</button>
+            <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-500 mb-6 border-b border-gray-700 pb-2">📝 BÀI TẬP: ÔN TẬP CHƯƠNG 2</h2>
+            
+            <div id="quiz-container" class="space-y-6">
+                <!-- Questions injected via JS -->
+            </div>
+            
+            <div class="mt-6 pt-4 border-t border-gray-700 flex justify-between items-center">
+                <div class="text-lg font-math font-bold">Điểm: <span id="quiz-score" class="text-green-400">0</span> / 5</div>
+                <button id="btn-submit-quiz" class="bg-sky-600 hover:bg-sky-500 text-white font-bold py-2 px-6 rounded-lg transition">Nộp bài</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x020617, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 25, 40); 
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2.2; // Không cho nhìn từ dưới đất lên
+        controls.minDistance = 10;
+        controls.maxDistance = 80;
+
+        // Lights
+        scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 30, 20);
+        scene.add(dirLight);
+
+        // Core data
+        const activeLabels = [];
+        const clock = new THREE.Clock();
+        const tableGroup = new THREE.Group();
+        scene.add(tableGroup);
+
+        // Lưới nền trang trí
+        const gridHelper = new THREE.GridHelper(100, 50, 0x0ea5e9, 0x0f172a);
+        gridHelper.position.y = -0.5;
+        scene.add(gridHelper);
+
+        const elementsData = [
+            { z: 1, sym: 'H', p: 1, g: 1, type: 'nonmetal', r: 53, en: 2.2 },
+            { z: 2, sym: 'He', p: 1, g: 18, type: 'noble', r: 31, en: 0 },
+            { z: 3, sym: 'Li', p: 2, g: 1, type: 'alkali', r: 167, en: 0.98 },
+            { z: 4, sym: 'Be', p: 2, g: 2, type: 'alkaline', r: 112, en: 1.57 },
+            { z: 5, sym: 'B', p: 2, g: 13, type: 'metalloid', r: 87, en: 2.04 },
+            { z: 6, sym: 'C', p: 2, g: 14, type: 'nonmetal', r: 67, en: 2.55 },
+            { z: 7, sym: 'N', p: 2, g: 15, type: 'nonmetal', r: 56, en: 3.04 },
+            { z: 8, sym: 'O', p: 2, g: 16, type: 'nonmetal', r: 48, en: 3.44 },
+            { z: 9, sym: 'F', p: 2, g: 17, type: 'halogen', r: 42, en: 3.98 },
+            { z: 10, sym: 'Ne', p: 2, g: 18, type: 'noble', r: 38, en: 0 },
+            { z: 11, sym: 'Na', p: 3, g: 1, type: 'alkali', r: 190, en: 0.93 },
+            { z: 12, sym: 'Mg', p: 3, g: 2, type: 'alkaline', r: 145, en: 1.31 },
+            { z: 13, sym: 'Al', p: 3, g: 13, type: 'metalloid', r: 118, en: 1.61 }, // Xếp Al là metalloid/post-transition để màu đẹp
+            { z: 14, sym: 'Si', p: 3, g: 14, type: 'metalloid', r: 111, en: 1.90 },
+            { z: 15, sym: 'P', p: 3, g: 15, type: 'nonmetal', r: 98, en: 2.19 },
+            { z: 16, sym: 'S', p: 3, g: 16, type: 'nonmetal', r: 88, en: 2.58 },
+            { z: 17, sym: 'Cl', p: 3, g: 17, type: 'halogen', r: 79, en: 3.16 },
+            { z: 18, sym: 'Ar', p: 3, g: 18, type: 'noble', r: 71, en: 0 },
+            { z: 19, sym: 'K', p: 4, g: 1, type: 'alkali', r: 243, en: 0.82 },
+            { z: 20, sym: 'Ca', p: 4, g: 2, type: 'alkaline', r: 194, en: 1.0 }
+        ];
+
+        // Ánh xạ Nhóm (Group) sang Cột (Column) để vẽ Grid
+        // Ta có 8 cột chính cho nhóm A: IA, IIA, IIIA... VIIIA
+        const mapGroupToCol = { 1:0, 2:1, 13:2, 14:3, 15:4, 16:5, 17:6, 18:7 };
+
+        function getTypeColor(type) {
+            switch(type) {
+                case 'nonmetal': return 0x22c55e; // Green
+                case 'noble': return 0xa855f7; // Purple
+                case 'alkali': return 0xef4444; // Red
+                case 'alkaline': return 0xf97316; // Orange
+                case 'metalloid': return 0x14b8a6; // Teal
+                case 'halogen': return 0x3b82f6; // Blue
+                default: return 0x94a3b8; // Slate
+            }
+        }
+
+        // Tạo Label
+        function createLabel(text, parentMesh) {
+            const el = document.createElement('div');
+            el.className = 'label-3d';
+            el.innerHTML = text;
+            document.getElementById('labels-container').appendChild(el);
+            const obj = { element: el, mesh: parentMesh };
+            activeLabels.push(obj);
+            return obj;
+        }
+
+        const elementMeshes = [];
+
+        function buildTable() {
+            const spacingX = 3.5;
+            const spacingZ = 3.5;
+            // Tính toán offset để căn giữa bảng (8 cột x 4 hàng)
+            const offsetX = - (7 * spacingX) / 2;
+            const offsetZ = - (3 * spacingZ) / 2;
+
+            elementsData.forEach(el => {
+                let col = mapGroupToCol[el.g];
+                let row = el.p - 1;
+                let x = col * spacingX + offsetX;
+                let z = row * spacingZ + offsetZ;
+                
+                // Base Tile (Đế)
+                const baseGeo = new THREE.BoxGeometry(3, 0.4, 3);
+                const colorHex = getTypeColor(el.type);
+                const baseMat = new THREE.MeshStandardMaterial({color: colorHex, roughness: 0.3, metalness: 0.2});
+                const base = new THREE.Mesh(baseGeo, baseMat);
+                base.position.set(x, 0, z);
+                tableGroup.add(base);
+                
+                // Bar (Cột biểu đồ)
+                const barGeo = new THREE.BoxGeometry(2.4, 1, 2.4);
+                barGeo.translate(0, 0.5, 0); // Đẩy tâm geometry xuống đáy để khi scale.y, nó mọc lên trên
+                const barMat = new THREE.MeshStandardMaterial({color: colorHex, roughness: 0.2, emissive: colorHex, emissiveIntensity: 0.2});
+                const bar = new THREE.Mesh(barGeo, barMat);
+                bar.position.set(x, 0.2, z);
+                tableGroup.add(bar);
+                
+                // Label
+                const labelObj = createLabel(`<span class="text-xl">${el.sym}</span><br><span class="text-xs text-gray-300">Z=${el.z}</span>`, bar);
+                
+                elementMeshes.push({ el: el, bar: bar, base: base, labelObj: labelObj, defaultColor: colorHex });
+            });
+
+            // Vẽ text dán trên sàn cho Chu kì và Nhóm
+            // (Đơn giản hóa bằng các label 3D cố định)
+            for(let i=1; i<=4; i++) {
+                const z = (i-1) * spacingZ + offsetZ;
+                const el = document.createElement('div');
+                el.className = 'label-3d text-gray-400 text-xs italic border-none bg-transparent';
+                el.innerHTML = `Chu kì ${i}`;
+                document.getElementById('labels-container').appendChild(el);
+                activeLabels.push({ element: el, mesh: null, fixedPos: new THREE.Vector3(offsetX - 3, 0, z) });
+            }
+        }
+
+        // Hàm hỗ trợ Tween màu sắc
+        function tweenColor(materialColor, targetColor, duration = 1000) {
+            new TWEEN.Tween(materialColor)
+                .to({ r: targetColor.r, g: targetColor.g, b: targetColor.b }, duration)
+                .easing(TWEEN.Easing.Cubic.Out)
+                .start();
+        }
+
+        const infoData = [
+            { 
+                title: "Tổng quan Bảng Tuần Hoàn", 
+                desc: "Các nguyên tố được sắp xếp theo chiều tăng dần của Điện tích hạt nhân (Z).<br>Các khối màu đại diện cho loại nguyên tố (Kim loại, Phi kim, Khí hiếm...).<br><i>Bấm vào các nút bên dưới để xem sự biến đổi của các đại lượng.</i>"
+            },
+            { 
+                title: "Quy luật Bán kính Nguyên tử", 
+                desc: "<b>Trong 1 chu kì (trái -> phải):</b> Bán kính <b>giảm dần</b>. Do Z tăng, lực hút hạt nhân với lớp vỏ tăng.<br><b>Trong 1 nhóm A (trên -> xuống):</b> Bán kính <b>tăng dần</b>. Do số lớp electron tăng lên.<br><i>Quan sát chiều cao của các cột 3D để thấy rõ quy luật này.</i>"
+            },
+            { 
+                title: "Quy luật Độ âm điện", 
+                desc: "Độ âm điện đặc trưng cho khả năng hút electron.<br><b>Trong 1 chu kì:</b> Độ âm điện <b>tăng dần</b>.<br><b>Trong 1 nhóm A:</b> Độ âm điện <b>giảm dần</b>.<br><i>Lưu ý: Fluorine (F) là nguyên tố có độ âm điện lớn nhất. Khí hiếm thường không có độ âm điện đặc trưng.</i>"
+            }
+        ];
+
+        function changeStation(index) {
+            // UI Update
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.nav-btn[data-target="${index}"]`).classList.add('active');
+            
+            document.getElementById('station-title').innerHTML = infoData[index].title;
+            document.getElementById('station-desc').innerHTML = infoData[index].desc;
+
+            // Logic 3D
+            if (index === 0) {
+                elementMeshes.forEach(item => {
+                    new TWEEN.Tween(item.bar.scale).to({y: 0.2}, 1000).easing(TWEEN.Easing.Cubic.Out).start();
+                    tweenColor(item.bar.material.color, new THREE.Color(item.defaultColor), 1000);
+                    item.bar.material.emissiveIntensity = 0.2;
+                    item.labelObj.element.innerHTML = `<span class="text-xl">${item.el.sym}</span><br><span class="text-xs text-gray-300">Z=${item.el.z}</span>`;
+                });
+            } 
+            else if (index === 1) { // Bán kính
+                elementMeshes.forEach(item => {
+                    let h = item.el.r / 12; // Tỉ lệ chiều cao
+                    new TWEEN.Tween(item.bar.scale).to({y: h}, 1000).easing(TWEEN.Easing.Cubic.Out).start();
+                    
+                    // Gradient màu: Nhỏ = Xanh lơ, To = Đỏ
+                    let ratio = (item.el.r - 30) / 220;
+                    ratio = Math.max(0, Math.min(1, ratio));
+                    let c = new THREE.Color().lerpColors(new THREE.Color(0x06b6d4), new THREE.Color(0xef4444), ratio);
+                    
+                    tweenColor(item.bar.material.color, c, 1000);
+                    item.bar.material.emissive.copy(c);
+                    item.bar.material.emissiveIntensity = 0.5;
+                    
+                    item.labelObj.element.innerHTML = `<span class="text-xl">${item.el.sym}</span><br><span class="text-xs font-math text-red-200">${item.el.r} pm</span>`;
+                });
+            }
+            else if (index === 2) { // Độ âm điện
+                elementMeshes.forEach(item => {
+                    let h = item.el.en > 0 ? item.el.en * 4 : 0.2; // Tỉ lệ chiều cao
+                    new TWEEN.Tween(item.bar.scale).to({y: h}, 1000).easing(TWEEN.Easing.Cubic.Out).start();
+                    
+                    // Gradient màu: Thấp = Xanh lá, Cao = Tím/Hồng
+                    let ratio = item.el.en > 0 ? (item.el.en / 4.0) : 0;
+                    let c = new THREE.Color().lerpColors(new THREE.Color(0x22c55e), new THREE.Color(0xd946ef), ratio);
+                    if (item.el.en === 0) c = new THREE.Color(0x475569); // Xám cho khí hiếm
+                    
+                    tweenColor(item.bar.material.color, c, 1000);
+                    item.bar.material.emissive.copy(c);
+                    item.bar.material.emissiveIntensity = 0.5;
+                    
+                    let txt = item.el.en > 0 ? item.el.en : '-';
+                    item.labelObj.element.innerHTML = `<span class="text-xl">${item.el.sym}</span><br><span class="text-xs font-math text-fuchsia-200">${txt}</span>`;
+                });
+            }
+
+            // Camera Fly nhẹ để tạo cảm giác chuyển động
+            new TWEEN.Tween(camera.position)
+                .to({ x: 0, y: index === 0 ? 30 : 20, z: index === 0 ? 35 : 45 }, 1500)
+                .easing(TWEEN.Easing.Cubic.InOut)
+                .start();
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => changeStation(parseInt(e.target.dataset.target)));
+        });
+
+        const quizData = [
+            {
+                q: "Theo chiều tăng của điện tích hạt nhân trong một chu kì, bán kính nguyên tử thường thay đổi như thế nào?",
+                options: ["Tăng dần", "Giảm dần", "Không thay đổi", "Tăng rồi giảm"],
+                ans: 1
+            },
+            {
+                q: "Nguyên tố nào sau đây có độ âm điện lớn nhất trong bảng tuần hoàn?",
+                options: ["Oxygen (O)", "Chlorine (Cl)", "Fluorine (F)", "Nitrogen (N)"],
+                ans: 2
+            },
+            {
+                q: "Trong một nhóm A, theo chiều từ trên xuống dưới, tính kim loại của các nguyên tố biến đổi như thế nào?",
+                options: ["Tăng dần", "Giảm dần", "Không đổi", "Biến đổi không có quy luật"],
+                ans: 0
+            },
+            {
+                q: "Các nguyên tố chu kì 3 (từ Na đến Ar) có mấy lớp electron trong nguyên tử?",
+                options: ["1 lớp", "2 lớp", "3 lớp", "4 lớp"],
+                ans: 2
+            },
+            {
+                q: "Tính acid của các oxide và hydroxide tương ứng của các nguyên tố nhóm A trong một chu kì (từ trái sang phải) biến đổi như thế nào?",
+                options: ["Giảm dần", "Tăng dần", "Không đổi", "Vừa tăng vừa giảm"],
+                ans: 1
+            }
+        ];
+
+        let userAnswers = new Array(quizData.length).fill(null);
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+            quizData.forEach((item, qIndex) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = "mb-6 bg-slate-900 bg-opacity-70 p-4 rounded-xl border border-slate-700";
+                
+                const qTitle = document.createElement('h3');
+                qTitle.className = "text-lg font-bold mb-3 text-sky-200";
+                qTitle.innerHTML = `Câu ${qIndex + 1}: ${item.q}`;
+                qDiv.appendChild(qTitle);
+
+                const optsGrid = document.createElement('div');
+                optsGrid.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
+                
+                item.options.forEach((optText, oIndex) => {
+                    const optBtn = document.createElement('div');
+                    optBtn.className = "quiz-option bg-slate-800 border border-slate-600 rounded-lg p-3 text-center";
+                    optBtn.innerHTML = optText;
+                    optBtn.onclick = () => selectOption(qIndex, oIndex, optsGrid);
+                    optsGrid.appendChild(optBtn);
+                });
+                
+                qDiv.appendChild(optsGrid);
+                container.appendChild(qDiv);
+            });
+        }
+
+        function selectOption(qIndex, oIndex, gridEl) {
+            userAnswers[qIndex] = oIndex;
+            Array.from(gridEl.children).forEach((child, idx) => {
+                child.classList.remove('selected');
+                if (idx === oIndex) child.classList.add('selected');
+            });
+        }
+
+        document.getElementById('btn-open-quiz').addEventListener('click', () => {
+            renderQuiz();
+            userAnswers.fill(null);
+            document.getElementById('quiz-score').innerText = "0";
+            document.getElementById('btn-submit-quiz').style.display = 'block';
+            document.getElementById('quiz-overlay').style.display = 'flex';
+        });
+
+        document.getElementById('btn-close-quiz').addEventListener('click', () => {
+            document.getElementById('quiz-overlay').style.display = 'none';
+        });
+
+        document.getElementById('btn-submit-quiz').addEventListener('click', () => {
+            let score = 0;
+            const qDivs = document.getElementById('quiz-container').children;
+            
+            quizData.forEach((item, qIndex) => {
+                const optsGrid = qDivs[qIndex].children[1];
+                const selectedIdx = userAnswers[qIndex];
+                
+                Array.from(optsGrid.children).forEach((child, idx) => {
+                    child.classList.remove('selected', 'correct', 'wrong');
+                    if (idx === item.ans) {
+                        child.classList.add('correct');
+                    } else if (idx === selectedIdx) {
+                        child.classList.add('wrong');
+                    }
+                });
+
+                if (selectedIdx === item.ans) score++;
+            });
+            
+            document.getElementById('quiz-score').innerText = score;
+            document.getElementById('btn-submit-quiz').style.display = 'none';
+        });
+
+
+        function updateLabels() {
+            const hw = window.innerWidth / 2;
+            const hh = window.innerHeight / 2;
+            
+            activeLabels.forEach(label => {
+                let pos;
+                if(label.fixedPos) {
+                    pos = label.fixedPos.clone();
+                } else {
+                    // Đỉnh của cột Bar
+                    const topY = 0.2 + label.mesh.scale.y;
+                    pos = new THREE.Vector3(label.mesh.position.x, topY, label.mesh.position.z);
+                }
+                
+                pos.project(camera);
+                
+                if (pos.z > 1 || pos.x < -1.2 || pos.x > 1.2 || pos.y < -1.2 || pos.y > 1.2) {
+                    label.element.classList.remove('visible');
+                } else {
+                    label.element.classList.add('visible');
+                    label.element.style.left = (pos.x * hw + hw) + 'px';
+                    label.element.style.top = (-(pos.y * hh) + hh) + 'px';
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            controls.update();
+            
+            // Xoay nhẹ cả nhóm bảng để tạo cảm giác 3D sống động
+            const time = clock.getElapsedTime();
+            tableGroup.position.y = Math.sin(time * 0.5) * 0.5;
+
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        // Responsive
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Khởi động
+        window.onload = () => {
+            setTimeout(() => {
+                buildTable();
+                
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 800);
+                
+                changeStation(0); 
+                animate();
+            }, 1000);
+        };
+    </script>
+</body>
+</html>
